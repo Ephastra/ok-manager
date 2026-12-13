@@ -56,7 +56,8 @@ public sealed class ReleaseResolverService
         if (manifest.AppAdapter == ScriptAppAdapter.Maa)
             return TryReadMaaVersion(installDir);
 
-        var app = FindIncrementalApp(manifest);
+        // Any pyappify app (ok-script projects) updates itself, whichever source installed it.
+        var app = File.Exists(_paths.ResolveExecutablePath(manifest)) ? PyAppifyUpdateService.FindApp(installDir) : null;
         if (app is not null)
         {
             try
