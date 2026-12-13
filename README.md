@@ -1,6 +1,8 @@
 <div align="center">
 
-<img src="docs/images/ok-manager.svg" width="160" alt="OK脚本管家图标">
+<a href="https://www.bilibili.com/video/BV1GKCTzeEmB/"><img src="docs/images/video-cover.jpg" width="640" alt="OK脚本管家介绍视频（点击在B站观看）"></a>
+
+<img src="docs/images/bilibili.svg" width="16" alt="B站"> [点击在B站观看介绍视频](https://www.bilibili.com/video/BV1GKCTzeEmB/)
 
 # OK脚本管家（OK-Manager）
 
