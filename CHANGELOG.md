@@ -3,6 +3,11 @@
 Each release has a `## vX.Y.Z (YYYY-MM-DD)` section. The release workflow copies the section of the
 tagged version into the GitHub release notes, and OK-Manager shows it as the update notes.
 
+## v0.1.46 (2026-12-13)
+- Queue: a project that runs on an emulator (for example MAA on MuMu) is no longer skipped with "no run target selected" when the queue starts right after OK-Manager launches. The queue now waits for the first emulator scan before it checks the targets, and a skipped project now writes the reason to its own log.
+- Updates: projects added from an existing folder show their installed version, so the installed release is no longer offered as an update: MaaFramework projects (MaaEnd, M9A, Maa_bbb, MPA, MaaFgo, MaaPetit, MRA) read it from interface.json, March7thAssistant and AALC from assets/config/version.txt.
+- Updates: an ok-script app installed from Mirror酱 that updated itself shows its current version instead of the one it was installed with. BetterGI and ZenlessZoneZero-OneDragon, which update themselves, read their version from their own files.
+
 ## v0.1.45 (2026-12-13)
 - New projects: Maa_bbb (Honkai Impact 3rd) and MRA (Warship Girls R). Maa_bbb runs on the main desktop by default and can run its PC client in a Child Session; the queue runs its current configuration (turn on exit-after-run in Maa_bbb's settings). MRA uses its MXU build and runs on the main desktop. Both install from Mirror酱 or GitHub and have Baidu and Quark download links (#57, #58).
 - Queue: MaaEnd, MaaFgo, M9A, MaaPetit and MRA stop and count the run as failed when MXU reports 「任务启动失败」 (for example, no tasks enabled in the instance), so the queue moves on instead of waiting forever (#56).

@@ -2,6 +2,11 @@
 
 每个版本对应一个 `## vX.Y.Z (YYYY-MM-DD)` 小节。发布流程会把对应版本的小节写入 GitHub Release 说明，OK-Manager 内也会将其作为更新说明显示。
 
+## v0.1.46 (2026-12-13)
+- 队列：OK-Manager 启动后立即运行队列时，在模拟器上运行的项目（例如使用 MuMu 的 MAA）不再因「未选择运行目标」被跳过。队列会等待首次模拟器扫描完成后再检查运行目标；项目被跳过时，原因也会写入该项目自己的日志。
+- 更新：从已有目录添加的项目会显示已安装的版本，不再把已安装的版本当作更新：MaaFramework 项目（MaaEnd、M9A、Maa_bbb、MPA、MaaFgo、MaaPetit、MRA）从 interface.json 读取，March7thAssistant 和 AALC 从 assets/config/version.txt 读取。
+- 更新：从 Mirror酱 安装后自行更新过的 ok-script 应用会显示当前版本，而不是安装时的版本。会自行更新的 BetterGI 和绝区零一条龙从它们自己的文件中读取版本。
+
 ## v0.1.45 (2026-12-13)
 - 新项目：Maa_bbb（崩坏3）和 MRA（战舰少女R）。Maa_bbb 默认在主桌面运行，也可以在子会话中运行 PC 端，队列中运行当前配置（请在 Maa_bbb 设置中开启任务完成后退出）；MRA 使用 MXU 版本，在主桌面运行。两者都可以从 Mirror酱 或 GitHub 安装，并提供百度网盘和夸克网盘下载链接（#57、#58）。
 - 队列：MaaEnd、MaaFgo、M9A、MaaPetit 和 MRA 输出「任务启动失败」（例如实例中没有启用的任务）时，会直接结束并把本次运行记为失败，继续下一个项目，不再一直等待（#56）。
