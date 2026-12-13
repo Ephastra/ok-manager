@@ -1041,6 +1041,12 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
         try
         {
+            // Emulator targets resolve against the scanned instance list. Right after startup (auto-run on launch,
+            // a wake-timer run) the first scan may still be running, and a project whose only target is an emulator
+            // would be skipped as having no target.
+            if (initialQueued.Any(s => s.SupportsEmulator && s.SelectedEmulatorInstanceKeys.Count > 0))
+                await EmulatorVm.EnsureScannedAsync();
+
             await RunPreQueueAutoUpdatesAsync(initialQueued, ct);
             if (!single)
                 QueueVm.QueueStatusText = Loc.Format("Main_QueueRunningCount", initialQueued.Count);
@@ -1109,6 +1115,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                     script.QueueStatus = QueueItemStatus.Failed;
                     script.RunState = ScriptRunState.Error;
                     script.StatusMessage = Loc.Get("Main_QueueSkipNoTarget");
+                    _logHub.LogWarning(script.Id, script.StatusMessage, "队列");
                     failed = true;
                     var now = DateTimeOffset.Now;
                     runItems.Add(new RunHistoryItem

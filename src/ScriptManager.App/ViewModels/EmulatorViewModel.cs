@@ -267,11 +267,35 @@ public sealed partial class EmulatorViewModel : ViewModelBase
     public bool CanRefresh => !IsScanning;
     public bool ShowEmptyInstancesHint => !HasInstances && !IsScanning;
 
-    [RelayCommand]
-    public async Task RefreshAsync()
-    {
-        if (IsScanning) return;
+    private Task? _scanTask;
 
+    /// <summary>
+    /// Scans for emulators. A call made while a scan is running waits for that scan instead of returning at once,
+    /// so a caller that needs the instance list (the queue resolving its emulator targets) sees the result.
+    /// </summary>
+    [RelayCommand]
+    public Task RefreshAsync()
+    {
+        if (_scanTask is { IsCompleted: false })
+            return _scanTask;
+
+        _scanTask = ScanAsync();
+        return _scanTask;
+    }
+
+    /// <summary>
+    /// Makes sure the instance list has been loaded at least once: waits for the scan that is running, or starts
+    /// one if none has finished yet. Saved emulator targets only resolve once the instances are known.
+    /// </summary>
+    public Task EnsureScannedAsync()
+    {
+        if (_hasScanned && _scanTask is not { IsCompleted: false })
+            return Task.CompletedTask;
+        return RefreshAsync();
+    }
+
+    private async Task ScanAsync()
+    {
         IsScanning = true;
         StatusMessage = Loc.Get("Emulator_Scanning");
         OnPropertyChanged(nameof(ShowEmptyInstancesHint));
