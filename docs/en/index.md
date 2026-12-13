@@ -31,18 +31,21 @@ Keep your daily game scripts in one place: install with one click, update automa
 | Honkai Impact 3rd | [Maa_bbb](https://github.com/miaojiuqing/Maa_bbb) | Warship Girls R | [MRA](https://github.com/Saratoga-Official/MRA) |
 | Any game | [Custom script](getting-started.md#add-a-custom-script) | | |
 
-Every project except M9A, MaaFgo, MRA, NKAS, ALAS and BAAH can run in a child session; for MAA, MAA_Punish and Maa_bbb, that means their PC clients.
+Every project except M9A, MaaFgo, MRA, NKAS, ALAS and BAAH can run in a [child session](child-session.md); for MAA, MAA_Punish and Maa_bbb, that means their PC clients.
 
 Your script is not listed? [Add it as a custom script](getting-started.md#add-a-custom-script).
 
 ## Next steps
 
-- [Download and install](getting-started.md)
-- [Queue and run targets](queue.md)
-- [FAQ](faq.md)
+| Page | What it covers |
+|---|---|
+| [Download and install](getting-started.md) | Requirements, install, quick start, custom scripts |
+| [Queue and run targets](queue.md) | The queue, run targets, run timeout, scheduling, emulators, run reports |
+| [Child session](child-session.md) | First connection, signing in, preview and game mouse, GPU |
+| [FAQ](faq.md) | Downloads and updates, a queue that does nothing or gets stuck, child session problems, reporting a problem |
 
 ## Feedback and contributing
 
-Join the [community](https://ok-script.com/community/?project=ok-manager) or [open an issue](https://github.com/ok-oldking/ok-manager/issues) with a run report or log screenshot, after hiding personal information such as account names. Report problems with a script itself to the project listed above.
+Join the [community](https://ok-script.com/community/?project=ok-manager) or [open an issue](https://github.com/ok-oldking/ok-manager/issues) with a run report or log screenshot, after hiding personal information such as account names. Report problems with a script itself to its project under "Supported games".
 
 To build the app or add a project, see the [developer documentation (Chinese)](https://github.com/ok-oldking/ok-manager/blob/main/docs/DEVELOPMENT.md).

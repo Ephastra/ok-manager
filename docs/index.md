@@ -29,20 +29,23 @@
 | 无限暖暖 | [奇想盒](https://nikkigallery.vip/whimbox/) | 战双帕弥什 | [MAA_Punish](https://github.com/overflow65537/MAA_Punish) |
 | 星布谷地 | [MaaPetit](https://github.com/architect9331/MaaPetit) | 命运-冠位指定 | [MaaFgo](https://github.com/xlxyvergil/MaaFgo) |
 | 崩坏3 | [Maa_bbb](https://github.com/miaojiuqing/Maa_bbb) | 战舰少女R | [MRA](https://github.com/Saratoga-Official/MRA) |
-| 任意游戏 | [自定义脚本](getting-started.md#custom-script) | | |
+| 任意游戏 | [自定义脚本](getting-started.md#添加自定义脚本) | | |
 
-除 M9A、MaaFgo、MRA、NKAS、ALAS 与 BAAH 外，其余项目都支持在子会话中运行；MAA、MAA_Punish 与 Maa_bbb 在子会话中运行的是对应的 PC 端。
+除 M9A、MaaFgo、MRA、NKAS、ALAS 与 BAAH 外，其余项目都支持在[子会话](child-session.md)中运行；MAA、MAA_Punish 与 Maa_bbb 在子会话中运行的是对应的 PC 端。
 
-列表里没有你的脚本？可以[添加自定义脚本](getting-started.md#custom-script)。
+列表里没有你的脚本？可以[添加自定义脚本](getting-started.md#添加自定义脚本)。
 
 ## 下一步
 
-- [下载与安装](getting-started.md)
-- [队列与运行位置](queue.md)
-- [常见问题](faq.md)
+| 页面 | 内容 |
+|---|---|
+| [下载与安装](getting-started.md) | 系统要求、安装、快速上手、添加自定义脚本 |
+| [队列与运行位置](queue.md) | 执行队列、运行位置、运行超时、定时计划、模拟器、运行报告 |
+| [子会话](child-session.md) | 第一次连接、登录密码、预览与游戏鼠标、显卡设置 |
+| [常见问题](faq.md) | 下载更新、队列不执行或卡住、子会话连接失败、反馈问题 |
 
 ## 反馈与参与
 
-遇到问题或有建议，欢迎到[社区](https://ok-script.com/community/?project=ok-manager)交流，或[提交 Issue](https://github.com/ok-oldking/ok-manager/issues)，并附上运行报告或日志截图（请先遮住账号等个人信息）。某个脚本自身的功能问题，请到上表中对应的项目页面反馈。
+遇到问题或有建议，欢迎到[社区](https://ok-script.com/community/?project=ok-manager)交流，或[提交 Issue](https://github.com/ok-oldking/ok-manager/issues)，并附上运行报告或日志截图（请先遮住账号等个人信息）。某个脚本自身的功能问题，请到「支持的游戏」中对应的项目页面反馈。
 
 想自行编译、参与开发或添加新项目？请看[开发者文档](https://github.com/ok-oldking/ok-manager/blob/main/docs/DEVELOPMENT.md)。

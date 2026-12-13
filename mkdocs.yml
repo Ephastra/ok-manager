@@ -24,8 +24,10 @@ plugins:
 markdown_extensions:
   - attr_list
   - tables
+  # Unicode heading ids (登录子会话), the same ids GitHub and ok-script.com give, so no { #id } attributes.
   - toc:
       permalink: true
+      slugify: !!python/name:markdown.extensions.toc.slugify_unicode
 
 validation:
   nav:
@@ -41,9 +43,11 @@ nav:
       - 首页: index.md
       - 下载与安装: getting-started.md
       - 队列与运行位置: queue.md
+      - 子会话: child-session.md
       - 常见问题: faq.md
   - English:
       - Home: en/index.md
       - Download and Install: en/getting-started.md
       - Queue and Run Targets: en/queue.md
+      - Child Session: en/child-session.md
       - FAQ: en/faq.md

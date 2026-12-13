@@ -1,67 +1,84 @@
 # FAQ
 
-## GitHub downloads are slow. What can I do?
+## Download and updates
+
+### GitHub downloads are slow. What can I do?
 
 Use [MirrorChyan](https://mirrorchyan.com/en/projects?rid=ok-manager&source=ok-manager_docs). It needs a CDK, and one CDK works for every project that supports MirrorChyan. Enter it in "Settings"; it is stored only on your PC. You do not need a CDK otherwise.
 
-## How do I update?
+### How do I update?
 
-For projects, click "Check All Updates" on the "Projects" page. For the app, click "Check for Updates" in "About", then "Update & Restart". Your installed projects and settings are kept. Updating stops running projects and the queue.
+| What | How |
+|---|---|
+| Projects | Click "Check All Updates" on the "Projects" page |
+| OK-Manager itself | Click "Check for Updates" in "About", then "Update & Restart" |
 
-## Why does it need administrator permission?
+The app restarts after updating, and your installed projects and settings are kept. Updating stops running projects and the queue.
+
+### Why does it need administrator permission?
 
 Many games and scripts run as administrator, and starting and controlling them needs the same permission.
 
-## A project failed. Where do I find out why?
+## Queue and runs
+
+### A queued project only opens its window and does nothing
+
+- Start the project once on its own and finish its first-time setup in its own window, so you know it works.
+- **MXU-based projects such as MaaEnd and MaaFgo**: the queue runs the instance set to run automatically at start, or the first instance if none is set. Make sure that instance has tasks ticked; you can also pick the instance for the project in the queue.
+- **MAA_Punish and Maa_bbb**: turn on their "exit when tasks finish" setting, or the queue keeps waiting for them to close.
+
+### A project is stuck and the queue does not move on
+
+Set a run timeout in the drop-down at the bottom of the project card (1 hour by default). When it runs out, the project is stopped and marked failed, and the queue moves on. The run report shows screenshots of where it got stuck.
+
+### A project failed. Where do I find out why?
 
 Open the run report from the project card, or the "Reports" page for the last 7 days. "Live Logs" shows the output of running projects.
 
-## When does "completed today" reset?
+### When does "completed today" reset?
 
 At 05:00 local time by default. Change "Daily Reset Hour" in "Settings".
 
-## What does uninstalling a project delete?
+## Child session
 
-It permanently deletes the project's install folder, including its configuration. A local Git clone is only removed from the list; its files are kept.
+For setup and signing in, see [Child Session](child-session.md).
 
-## Can I change the language and theme?
-
-Yes. "Settings" offers Simplified Chinese, Traditional Chinese, and English, plus dark and light themes.
-
-## The child session fails to connect, or goes black and disconnects. What can I do?
+### The child session fails to connect, or goes black and disconnects
 
 1. On the "Child Session" page, click "Check Environment". If it is not ready, click "One-Click Repair" and restart the PC when asked.
-2. If your password is rejected, see [Signing in to the child session](queue.md#signing-in-to-the-child-session).
+2. If your password is rejected, see [Signing in to the child session](child-session.md#signing-in-to-the-child-session).
 3. If you installed RDP Wrapper or another tool that modifies Remote Desktop (the usual sign is error 516), uninstall it, then run One-Click Repair again.
 4. Home editions cannot host Remote Desktop. If connecting fails there, upgrading to Pro is recommended.
 5. Open Windows' own "Remote Desktop Connection" (mstsc), connect to `127.0.0.2`, and sign in with the same account. If that also goes black or disconnects, the problem is in Windows Remote Desktop itself, and it has to be fixed before the child session can work.
 
-## I don't want to use the child session, or it conflicts with other software
+### I don't want to use the child session, or it conflicts with other software
 
 Set the project's run target to "Main Desktop" on its card. It then runs on your current desktop, just as if you started it yourself. The virtual display of some remote-control apps can conflict with the child session; Main Desktop avoids that too.
 
-## A queued project only opens its window and does nothing
-
-- Start the project once on its own and finish its first-time setup in its own window, so you know it works.
-- MXU-based projects such as MaaEnd and MaaFgo: the queue runs the instance set to run automatically at start, or the first instance if none is set. Make sure that instance has tasks ticked; you can also pick the instance for the project in the queue.
-- MAA_Punish and Maa_bbb: turn on their "exit when tasks finish" setting, or the queue keeps waiting for them to close.
-
-## A project is stuck and the queue does not move on
-
-Set a run timeout in the drop-down at the bottom of the project card (1 hour by default). When it runs out, the project is stopped and marked failed, and the queue moves on. The run report shows screenshots of where it got stuck.
-
-## The child session preview freezes, but the run report shows the game running
+### The preview freezes, but the run report shows the game running
 
 Turn off "Direct view" in the "Child Session" page's settings to use the Remote Desktop picture instead. The preview only changes what you see; it does not affect the scripts.
 
-## Moving the mouse in the preview does not turn the game camera
+### Moving the mouse in the preview does not turn the game camera
 
 Click "Game mouse" in the preview's title bar so mouse movement goes into the child session; hold Alt to release the mouse. To play yourself, click "Full Screen".
 
-## Games in the child session are slow, or use the integrated GPU
+### Games in the child session are slow, or use the integrated GPU
 
 In "Settings → Game GPU", pick the dedicated GPU for every supported game at once; it applies on the main desktop and in the child session. You can also lower the frame rate on the "Child Session" page to use less GPU and CPU.
 
-## What should I attach when reporting a problem?
+## Other
 
-On the "Live Logs" page, click "Export Logs" and upload the `.zip` it makes to your issue. For problems with the picture or a hang inside the child session, also attach the matching screenshot from the run report. Cover account names and other personal details first.
+### What does uninstalling a project delete?
+
+It permanently deletes the project's install folder, including its configuration. A local Git clone is only removed from the list; its files are kept.
+
+### Can I change the language and theme?
+
+Yes. "Settings" offers Simplified Chinese, Traditional Chinese, and English, plus dark and light themes.
+
+### What should I attach when reporting a problem?
+
+1. On the "Live Logs" page, click "Export Logs" and upload the `.zip` it makes to your [issue](https://github.com/ok-oldking/ok-manager/issues).
+2. For problems with the picture or a hang inside the child session, also attach the matching screenshot from the run report.
+3. Cover account names and other personal details first.
