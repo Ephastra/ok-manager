@@ -38,6 +38,30 @@ public sealed class MaaAndTargetTests : IDisposable
         Assert.Equal(expected, ReleaseResolverService.TryReadMaaVersion(_tempDir));
     }
 
+    [Fact]
+    public void TryReadInstallFileVersion_ReadsMaaFrameworkInterfaceVersion()
+    {
+        Assert.Null(ReleaseResolverService.TryReadInstallFileVersion(_tempDir));
+
+        File.WriteAllText(Path.Combine(_tempDir, "interface.json"), """{ "name": "MaaEnd", "version": "v3.5.0" }""");
+        Assert.Equal("v3.5.0", ReleaseResolverService.TryReadInstallFileVersion(_tempDir));
+
+        // The placeholder of an untagged build is no version.
+        File.WriteAllText(Path.Combine(_tempDir, "interface.json"), """{ "name": "MaaEnd", "version": "v0.1.0" }""");
+        Assert.Null(ReleaseResolverService.TryReadInstallFileVersion(_tempDir));
+    }
+
+    [Fact]
+    public void TryReadInstallFileVersion_ReadsMarch7thVersionTxt()
+    {
+        var config = Path.Combine(_tempDir, "assets", "config");
+        Directory.CreateDirectory(config);
+        File.WriteAllText(Path.Combine(config, "version.txt"), "v2026.12.12\n");
+
+        Assert.Equal("v2026.12.12", ReleaseResolverService.TryReadInstallFileVersion(_tempDir));
+        Assert.False(AppUpdateService.IsUpdateAvailable("v2026.12.12", "v2026.12.12"));
+    }
+
     private static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

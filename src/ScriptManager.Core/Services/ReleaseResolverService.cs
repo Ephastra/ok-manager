@@ -45,23 +45,70 @@ public sealed class ReleaseResolverService
         => GitCli.IsAvailable() ? FindIncrementalApp(manifest) : null;
 
     /// <summary>
-    /// Reads the installed version from a local pyappify app.json when available.
+    /// Reads the installed version from the install's own files: MAA's assembly version, a pyappify
+    /// app.json, a MaaFramework interface.json (MaaEnd, MXU projects) or March7th's version.txt.
+    /// Without it an install that was not installed by OK-Manager (auto-detected, or updated by itself)
+    /// has no known version, and every release counts as an update.
     /// </summary>
     public string? TryReadLocalInstalledVersion(ScriptManifest manifest)
     {
+        var installDir = _paths.ResolveInstallDirectory(manifest);
         if (manifest.AppAdapter == ScriptAppAdapter.Maa)
-            return TryReadMaaVersion(_paths.ResolveInstallDirectory(manifest));
+            return TryReadMaaVersion(installDir);
 
         var app = FindIncrementalApp(manifest);
-        if (app is null) return null;
-        try
+        if (app is not null)
         {
-            var version = PyAppifyUpdateService.ReadAppJson(app).CurrentVersion;
-            return string.IsNullOrWhiteSpace(version) ? null : version.Trim();
+            try
+            {
+                var version = PyAppifyUpdateService.ReadAppJson(app).CurrentVersion;
+                return string.IsNullOrWhiteSpace(version) ? null : version.Trim();
+            }
+            catch
+            {
+                return null;
+            }
         }
-        catch
+
+        return TryReadInstallFileVersion(installDir);
+    }
+
+    /// <summary>
+    /// The version a packaged install writes into its own files: <c>interface.json</c> of a MaaFramework
+    /// project (its release CI stamps the release tag there) or <c>assets/config/version.txt</c> of
+    /// March7thAssistant. Placeholder versions of untagged builds are ignored.
+    /// </summary>
+    public static string? TryReadInstallFileVersion(string installDir)
+    {
+        if (string.IsNullOrWhiteSpace(installDir) || !Directory.Exists(installDir)) return null;
+
+        if (Normalize(RunAdapters.MaaFrameworkInterfaceReader.TryRead(installDir)?.Version) is { } interfaceVersion)
+            return interfaceVersion;
+
+        var versionTxt = Path.Combine(installDir, "assets", "config", "version.txt");
+        if (File.Exists(versionTxt))
         {
-            return null;
+            try
+            {
+                var line = File.ReadLines(versionTxt).FirstOrDefault();
+                if (Normalize(line) is { } textVersion) return textVersion;
+            }
+            catch
+            {
+                // Unreadable file: no version.
+            }
+        }
+
+        return null;
+
+        static string? Normalize(string? version)
+        {
+            version = version?.Trim();
+            if (string.IsNullOrEmpty(version)) return null;
+            // A version that does not parse, or the 0.0.x / 0.1.0 placeholders of local builds, says nothing.
+            if (AppUpdateService.CompareVersions(version, null) <= 0) return null;
+            var bare = version.TrimStart('v', 'V');
+            return bare is "0.0.0" or "0.0.1" or "0.1.0" ? null : version;
         }
     }
 
