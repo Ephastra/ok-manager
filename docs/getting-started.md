@@ -1,6 +1,11 @@
 # 下载与安装
 
-需要 64 位 Windows 10 或 Windows 11。
+需要 64 位 Windows 10 或 Windows 11，推荐使用已更新到最新版本的 **Windows 11 专业版**。
+
+在子会话中运行需要以下系统：
+
+- 64 位 Windows 10 / Windows 11 专业版、企业版或教育版：支持。
+- 64 位 Windows 10 / Windows 11 家庭版：不能作为远程桌面主机，但本机子会话通常仍可使用；如果连接失败，建议升级到专业版。
 
 1. 打开[下载页面](https://github.com/ok-oldking/ok-manager/releases/latest)，在 Assets 中下载文件名以 **`-setup.exe`** 结尾的安装包。
 2. 运行安装包，按提示完成安装。

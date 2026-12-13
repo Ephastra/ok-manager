@@ -1,6 +1,11 @@
 # Download and Install
 
-OK-Manager needs 64-bit Windows 10 or Windows 11.
+OK-Manager needs 64-bit Windows 10 or Windows 11. We recommend **Windows 11 Pro** with the latest updates.
+
+Running projects in a child session needs:
+
+- 64-bit Windows 10 / Windows 11 Pro, Enterprise or Education: supported.
+- 64-bit Windows 10 / Windows 11 Home: cannot host Remote Desktop, but the local child session usually still works. If connecting fails, upgrade to Pro.
 
 1. Open the [download page](https://github.com/ok-oldking/ok-manager/releases/latest) and, under Assets, download the file ending in **`-setup.exe`**.
 2. Run the installer and follow the steps.
