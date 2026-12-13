@@ -31,19 +31,19 @@
 | <img src="scripts/icons/okww.png" width="40" alt=""> | 鸣潮 | [OK-WW](https://github.com/ok-oldking/ok-wuthering-waves) | <img src="scripts/icons/bettergi.png" width="40" alt=""> | 原神 | [BetterGI](https://github.com/babalae/better-genshin-impact) |
 | <img src="scripts/icons/m7a.webp" width="40" alt=""> | 崩坏：星穹铁道 | [三月七小助手](https://github.com/moesnow/March7thAssistant) | <img src="scripts/icons/zzz-od.png" width="40" alt=""> | 绝区零 | [绝区零一条龙](https://github.com/OneDragon-Anything/ZenlessZoneZero-OneDragon) |
 | <img src="scripts/icons/maa.png" width="40" alt=""> | 明日方舟 | [MAA](https://github.com/MaaAssistantArknights/MaaAssistantArknights) | <img src="scripts/icons/m9a.png" width="40" alt=""> | 重返未来：1999 | [M9A](https://github.com/MAA1999/M9A) |
-| <img src="scripts/icons/nkas.png" width="40" alt=""> | 胜利女神：NIKKE | [NIKKEAutoScript](https://github.com/megumiss/NIKKEAutoScript) | <img src="scripts/icons/aalc.png" width="40" alt=""> | 边狱公司 | [AALC](https://github.com/KIYI671/AhabAssistantLimbusCompany) |
+| <img src="scripts/icons/nkas.png" width="40" alt=""> | 胜利女神：NIKKE | [NKAS](https://github.com/megumiss/NIKKEAutoScript) | <img src="scripts/icons/aalc.png" width="40" alt=""> | 边狱公司 | [AALC](https://github.com/KIYI671/AhabAssistantLimbusCompany) |
 | <img src="scripts/icons/baah.png" width="40" alt=""> | 蔚蓝档案 | [BAAH](https://github.com/sanmusen214/BAAH) | <img src="scripts/icons/alas.png" width="40" alt=""> | 碧蓝航线 | [ALAS](https://github.com/LmeSzinc/AzurLaneAutoScript) |
-| <img src="scripts/icons/ok-end-field.png" width="40" alt=""> | 明日方舟：终末地 | [OK-EndField](https://github.com/AliceJump/ok-end-field) | <img src="scripts/icons/maaend.png" width="40" alt=""> | 明日方舟：终末地 | [MaaEnd](https://github.com/MaaEnd/MaaEnd) |
+| <img src="scripts/icons/ok-end-field.png" width="40" alt=""> | 明日方舟：终末地 | [OK-EndField](https://github.com/AliceJump/ok-end-field) | <img src="scripts/icons/maaend.png" width="40" alt=""> | 明日方舟：终末地 | [MaaEnd](https://maaend.com/) |
 | <img src="scripts/icons/ok-nte.png" width="40" alt=""> | 异环 | [OK-NTE](https://github.com/BnanZ0/ok-nte) | <img src="scripts/icons/ok-duet-night-abyss.png" width="40" alt=""> | 二重螺旋 | [OK-DNA](https://github.com/BnanZ0/ok-duet-night-abyss) |
 | <img src="scripts/icons/ok-gf2.png" width="40" alt=""> | 少女前线2：追放 | [OK-GF2](https://github.com/ok-oldking/ok-gf2) | <img src="scripts/icons/ok-ap.png" width="40" alt=""> | 蓝色星原：旅谣 | [OK-AP](https://github.com/longer-sausage/ok-ap) |
 | <img src="scripts/icons/ok-bd2.png" width="40" alt=""> | 棕色尘埃2 | [OK-BD2](https://github.com/GodRaymond233/ok-bd2) | <img src="scripts/icons/ok-kes.png" width="40" alt=""> | 卡厄思梦境 | [OK-KES](https://github.com/baoxin1100/ok-kes) |
 | <img src="scripts/icons/ok-star-resonance.png" width="40" alt=""> | 星痕共鸣 | [OK-Star-Resonance](https://github.com/Sanheiii/ok-star-resonance) | <img src="scripts/icons/ok-onmyoji.png" width="40" alt=""> | 阴阳师 | [OK-Onmyoji](https://github.com/YunLiuZ/ok-Onmyoji) |
-| <img src="scripts/icons/whimbox.png" width="40" alt=""> | 无限暖暖 | [奇想盒](https://github.com/nikkigallery/Whimbox) | <img src="scripts/icons/maa-punish.png" width="40" alt=""> | 战双帕弥什 | [MAA_Punish](https://github.com/overflow65537/MAA_Punish) |
+| <img src="scripts/icons/whimbox.png" width="40" alt=""> | 无限暖暖 | [奇想盒](https://nikkigallery.vip/whimbox/) | <img src="scripts/icons/maa-punish.png" width="40" alt=""> | 战双帕弥什 | [MAA_Punish](https://github.com/overflow65537/MAA_Punish) |
 | <img src="scripts/icons/maapetit.png" width="40" alt=""> | 星布谷地 | [MaaPetit](https://github.com/architect9331/MaaPetit) | <img src="scripts/icons/maafgo.png" width="40" alt=""> | 命运-冠位指定 | [MaaFgo](https://github.com/xlxyvergil/MaaFgo) |
 | <img src="scripts/icons/maa-bbb.png" width="40" alt=""> | 崩坏3 | [Maa_bbb](https://github.com/miaojiuqing/Maa_bbb) | <img src="scripts/icons/mra.png" width="40" alt=""> | 战舰少女R | [MRA](https://github.com/Saratoga-Official/MRA) |
 | ➕ | 任意游戏 | [自定义脚本](#添加自定义脚本) | | | |
 
-除 M9A、MaaFgo、MRA、NIKKEAutoScript、ALAS 与 BAAH 外，其余项目都支持在子会话中运行；MAA、MAA_Punish 与 Maa_bbb 在子会话中运行的是对应的 PC 端。
+除 M9A、MaaFgo、MRA、NKAS、ALAS 与 BAAH 外，其余项目都支持在子会话中运行；MAA、MAA_Punish 与 Maa_bbb 在子会话中运行的是对应的 PC 端。
 
 列表里没有你的脚本？可以[添加自定义脚本](#添加自定义脚本)。
 
