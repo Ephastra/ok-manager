@@ -38,6 +38,7 @@
   ],
   "installDirectory": "installed/bettergi",
   "executable": "BetterGI.exe",
+  "versionFile": "BetterGI.exe",
   "arguments": "",
   "queueExecutable": "BetterGI.exe",
   "queueArguments": "startOneDragon",

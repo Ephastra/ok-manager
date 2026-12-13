@@ -169,6 +169,14 @@ public sealed class ScriptManifest
     public string Executable { get; set; } = string.Empty;
 
     /// <summary>
+    /// Optional file, relative to InstallDirectory, that holds the installed version of a project that updates
+    /// itself or was added from an existing folder: an .exe/.dll (its product version), a .py
+    /// (<c>__version__ = "..."</c>), a .json (its <c>version</c> field) or a text file (its first line).
+    /// Without it only pyappify's app.json, a MaaFramework interface.json and assets/config/version.txt are read.
+    /// </summary>
+    public string? VersionFile { get; set; }
+
+    /// <summary>
     /// Optional fallback executable paths relative to InstallDirectory (or absolute), checked in order
     /// when <see cref="Executable"/> is not present on disk (for projects that ship different launcher
     /// names across releases, such as OneDragon-RuntimeLauncher.exe vs OneDragon-Launcher.exe).

@@ -37,6 +37,7 @@
   ],
   "installDirectory": "installed/zzz-od",
   "executable": "OneDragon-RuntimeLauncher.exe",
+  "versionFile": "src/one_dragon/version.py",
   "alternateExecutables": [
     "OneDragon-Launcher.exe"
   ],

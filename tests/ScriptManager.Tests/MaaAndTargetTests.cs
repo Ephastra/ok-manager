@@ -62,6 +62,34 @@ public sealed class MaaAndTargetTests : IDisposable
         Assert.False(AppUpdateService.IsUpdateAvailable("v2026.12.12", "v2026.12.12"));
     }
 
+    [Fact]
+    public void TryReadInstallFileVersion_ReadsManifestVersionFile()
+    {
+        // zzz-od: CI writes the tag into a Python module (PowerShell 5 writes it with a BOM).
+        var module = Path.Combine(_tempDir, "src", "one_dragon");
+        Directory.CreateDirectory(module);
+        File.WriteAllText(Path.Combine(module, "version.py"), "__version__ = 'v2.6.2'\r\n", new System.Text.UTF8Encoding(true));
+        Assert.Equal("v2.6.2", ReleaseResolverService.TryReadInstallFileVersion(_tempDir, "src/one_dragon/version.py"));
+
+        // The source tree's placeholder (after a git self-update) is no version.
+        File.WriteAllText(Path.Combine(module, "version.py"), "__version__ = \"v0.0.0\"");
+        Assert.Null(ReleaseResolverService.TryReadInstallFileVersion(_tempDir, "src/one_dragon/version.py"));
+
+        // BetterGI: the product version of its exe.
+        var source = typeof(ReleaseResolverService).Assembly.Location;
+        File.Copy(source, Path.Combine(_tempDir, "BetterGI.exe"));
+        var expected = System.Diagnostics.FileVersionInfo.GetVersionInfo(source).ProductVersion!.Split('+')[0].Trim();
+        Assert.Equal(expected, ReleaseResolverService.TryReadInstallFileVersion(_tempDir, "BetterGI.exe"));
+    }
+
+    [Fact]
+    public void Manifests_VersionFile_IsSetForBetterGiAndZzzOd()
+    {
+        var manifests = new ManifestService(new AppPaths(FindRepoRoot())).LoadAll().Manifests;
+        Assert.Equal("BetterGI.exe", Assert.Single(manifests, m => m.Id == "bettergi").VersionFile);
+        Assert.Equal("src/one_dragon/version.py", Assert.Single(manifests, m => m.Id == "zzz-od").VersionFile);
+    }
+
     private static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

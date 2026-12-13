@@ -71,45 +71,78 @@ public sealed class ReleaseResolverService
             }
         }
 
-        return TryReadInstallFileVersion(installDir);
+        return TryReadInstallFileVersion(installDir, manifest.VersionFile);
     }
 
     /// <summary>
-    /// The version a packaged install writes into its own files: <c>interface.json</c> of a MaaFramework
-    /// project (its release CI stamps the release tag there) or <c>assets/config/version.txt</c> of
-    /// March7thAssistant. Placeholder versions of untagged builds are ignored.
+    /// The version a packaged install writes into its own files: the manifest's <paramref name="versionFile"/>,
+    /// <c>interface.json</c> of a MaaFramework project (its release CI stamps the release tag there) or
+    /// <c>assets/config/version.txt</c> (March7thAssistant, AALC). Placeholder versions of untagged builds
+    /// are ignored.
     /// </summary>
-    public static string? TryReadInstallFileVersion(string installDir)
+    public static string? TryReadInstallFileVersion(string installDir, string? versionFile = null)
     {
         if (string.IsNullOrWhiteSpace(installDir) || !Directory.Exists(installDir)) return null;
+
+        if (!string.IsNullOrWhiteSpace(versionFile))
+            return Normalize(TryReadVersionFile(Path.Combine(installDir, versionFile)));
 
         if (Normalize(RunAdapters.MaaFrameworkInterfaceReader.TryRead(installDir)?.Version) is { } interfaceVersion)
             return interfaceVersion;
 
-        var versionTxt = Path.Combine(installDir, "assets", "config", "version.txt");
-        if (File.Exists(versionTxt))
-        {
-            try
-            {
-                var line = File.ReadLines(versionTxt).FirstOrDefault();
-                if (Normalize(line) is { } textVersion) return textVersion;
-            }
-            catch
-            {
-                // Unreadable file: no version.
-            }
-        }
-
-        return null;
+        return Normalize(TryReadVersionFile(Path.Combine(installDir, "assets", "config", "version.txt")));
 
         static string? Normalize(string? version)
         {
-            version = version?.Trim();
+            version = version?.Trim().Trim('"', '\'').Trim();
             if (string.IsNullOrEmpty(version)) return null;
             // A version that does not parse, or the 0.0.x / 0.1.0 placeholders of local builds, says nothing.
             if (AppUpdateService.CompareVersions(version, null) <= 0) return null;
             var bare = version.TrimStart('v', 'V');
             return bare is "0.0.0" or "0.0.1" or "0.1.0" ? null : version;
+        }
+    }
+
+    private static string? TryReadVersionFile(string path)
+    {
+        if (!File.Exists(path)) return null;
+        try
+        {
+            switch (Path.GetExtension(path).ToLowerInvariant())
+            {
+                case ".exe":
+                case ".dll":
+                {
+                    var version = System.Diagnostics.FileVersionInfo.GetVersionInfo(path).ProductVersion;
+                    var plus = version?.IndexOf('+') ?? -1;
+                    return plus >= 0 ? version![..plus] : version;
+                }
+                case ".py":
+                {
+                    var match = System.Text.RegularExpressions.Regex.Match(
+                        File.ReadAllText(path), @"__version__\s*=\s*['""]([^'""]+)['""]");
+                    return match.Success ? match.Groups[1].Value : null;
+                }
+                case ".json":
+                {
+                    using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path), new System.Text.Json.JsonDocumentOptions
+                    {
+                        CommentHandling = System.Text.Json.JsonCommentHandling.Skip,
+                        AllowTrailingCommas = true
+                    });
+                    return doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object
+                           && doc.RootElement.TryGetProperty("version", out var v)
+                           && v.ValueKind == System.Text.Json.JsonValueKind.String
+                        ? v.GetString()
+                        : null;
+                }
+                default:
+                    return File.ReadLines(path).FirstOrDefault();
+            }
+        }
+        catch
+        {
+            return null; // Unreadable file: no version.
         }
     }
 
