@@ -11,8 +11,6 @@ Running projects in a child session needs:
 2. Run the installer and follow the steps.
 3. Start the app. Windows asks for administrator permission each time; choose "Yes".
 
-> Prefer a portable copy? Download the file ending in `-full.7z` and extract it to a normal folder, not Program Files. The `-update.7z` and `-files.json` files are for the built-in updater.
-
 ## Quick start
 
 1. **Add a project**: on the "Projects" page, click "+ Add Built-in Project" and choose your game.

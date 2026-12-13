@@ -62,8 +62,6 @@
 
 也可以从 [Mirror酱](https://mirrorchyan.com/zh/projects?rid=ok-manager&source=ok-manager_readme) 下载，或使用 v0.1.31 安装包的 [百度网盘（提取码 2b7c）](https://pan.baidu.com/s/11YqrgJnz6R07uhFeL9Ay9Q?pwd=2b7c)和 [夸克网盘](https://pan.quark.cn/s/dc3d3d611082)。
 
-> 不想安装？下载以 `-full.7z` 结尾的文件，解压到一个普通文件夹（不要放在 Program Files 里）即可使用。`-update.7z` 和 `-files.json` 供软件自动更新使用，不需要手动下载。
-
 ## 快速上手
 
 1. **添加项目**：在「项目管理」页点击「添加项目」→「内置项目…」，选择你的游戏。
