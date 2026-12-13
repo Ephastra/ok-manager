@@ -25,6 +25,29 @@ A child session is a separate desktop on the same PC, so scripts can run there w
 
 Every project except M9A, MaaFgo, MRA, NKAS, ALAS and BAAH can run in a child session. MAA can use the child session when it runs the Arknights PC client (OK-Manager finds Arknights.exe installed by the Hypergryph Launcher and fills it into MAA's startup settings so MAA opens the game; if it is not found, select it in MAA).
 
+### Signing in to the child session { #signing-in-to-the-child-session }
+
+The child session is a second Remote Desktop session on this PC, signed in with your current Windows account. The first time you connect, Windows shows a credentials window with your user name already filled in: enter your password. Tick "Remember my credentials" to save the password in Windows Credential Manager, so later connections sign in on their own.
+
+Enter your **account password**, not your Windows Hello PIN, fingerprint, or face.
+
+**Local account**: enter the password you use to sign in to Windows. If the account has no password, Windows does not let it sign in over Remote Desktop, and OK-Manager asks what to do:
+
+- Recommended: set a password in "Windows Settings → Accounts → Sign-in options → Password", then connect again.
+- Or click "Allow and Connect" to have OK-Manager turn off the Windows policy "Accounts: Limit local account use of blank passwords to console logon only". This lowers security: other devices on your network may be able to sign in to the account without a password. You can turn it back on with "Block Passwordless Remote Sign-In Again" on the "Child Session" page.
+
+**Microsoft account** (you sign in to Windows with an email address): enter your Microsoft account password, the one you use on outlook.com and other Microsoft sites. If you only ever sign in with a PIN and the password keeps being rejected:
+
+1. Open "Windows Settings → Accounts → Sign-in options" and turn off "For improved security, only allow Windows Hello sign-in for Microsoft accounts on this device".
+2. Sign out. On the lock screen, click "Sign-in options", choose the password, and sign in once with your Microsoft account password.
+3. Go back to OK-Manager and connect the child session again.
+
+If you made your Microsoft account passwordless (removed its password on the Microsoft account website), add a password back first, or use a local account instead.
+
+**Work or school account**: enter that account's password.
+
+**Changed your password?** OK-Manager clears a saved password that stops working and asks again on the next connection. If it still keeps failing with the old password, open "Control Panel → Credential Manager → Windows Credentials", remove `ok-script/child-session/localhost` and `TERMSRV/localhost` (if present), and connect again.
+
 ## Android emulators
 
 The "Emulators" page detects MuMu Player and LDPlayer instances. Click "Scan & Refresh" after adding one. MAA can run on several instances in turn.
