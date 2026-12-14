@@ -1,0 +1,59 @@
+using ScriptManager.Core.Services;
+
+namespace ScriptManager.Tests;
+
+public sealed class March7thQueueArgumentsTests : IDisposable
+{
+    private readonly string _tempRoot;
+
+    public March7thQueueArgumentsTests()
+    {
+        _tempRoot = Path.Combine(Path.GetTempPath(), "M7ATests_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_tempRoot);
+    }
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_tempRoot, recursive: true); } catch { }
+    }
+
+    private void WriteFile(string relativePath, string content)
+    {
+        var path = Path.Combine(_tempRoot, relativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, content);
+    }
+
+    [Fact]
+    public void SingleAccountDefault_LeavesQueueArgumentsUnchanged()
+    {
+        const string baseArgs = "main --non-interactive --after-finish Exit";
+        WriteFile("config.yaml", "after_finish: Exit\n");
+
+        Assert.Equal(baseArgs, March7thQueueArguments.Resolve(_tempRoot, baseArgs));
+    }
+
+    [Fact]
+    public void MultiAccountRotation_AppendsAccountAll()
+    {
+        WriteFile(Path.Combine("accounts", "accounts.yaml"), """
+            accounts:
+              - uid: "100001"
+                rotate: true
+              - uid: "100002"
+                rotate: true
+            """);
+
+        var resolved = March7thQueueArguments.Resolve(_tempRoot, "main --non-interactive --after-finish Exit");
+        Assert.Equal("main --non-interactive --after-finish Exit --account all", resolved);
+    }
+
+    [Fact]
+    public void RunScriptAfterFinish_DoesNotOverrideWithExit()
+    {
+        WriteFile("config.yaml", "after_finish: RunScript\n");
+
+        var resolved = March7thQueueArguments.Resolve(_tempRoot, "main --non-interactive --after-finish Exit");
+        Assert.Equal("main --non-interactive", resolved);
+    }
+}

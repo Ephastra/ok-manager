@@ -167,6 +167,12 @@ public static class CustomScriptService
                 return Loc.Format("Custom_BadPattern", ex.Message);
             }
         }
+        if (!string.IsNullOrWhiteSpace(definition.OutputEncoding))
+        {
+            _ = ProcessOutputEncoding.Resolve(definition.OutputEncoding, out var isUnknown);
+            if (isUnknown)
+                return Loc.Format("Custom_BadEncoding", definition.OutputEncoding.Trim());
+        }
         return null;
     }
 
@@ -195,7 +201,9 @@ public static class CustomScriptService
             WorkingDirectory = string.IsNullOrWhiteSpace(definition.WorkingDirectory) ? null : Path.GetFullPath(definition.WorkingDirectory),
             QueueCompletionPattern = string.IsNullOrWhiteSpace(definition.CompletionPattern) ? null : definition.CompletionPattern,
             GameWindow = game.IsEmpty ? null : game,
-            OutputEncoding = string.Equals(extension, ".py", StringComparison.OrdinalIgnoreCase) ? "utf-8" : null,
+            OutputEncoding = !string.IsNullOrWhiteSpace(definition.OutputEncoding)
+                ? definition.OutputEncoding.Trim()
+                : string.Equals(extension, ".py", StringComparison.OrdinalIgnoreCase) ? "utf-8" : null,
             SupportsDesktop = true,
             SupportsChildSession = true,
             DefaultSessionMode = ExecutionSessionMode.MainDesktop

@@ -319,4 +319,18 @@ public sealed class CustomScriptTests : IDisposable
 
         Assert.False(ExecutableIconExtractor.TrySave(WriteFile("a.bat", "@echo off"), Path.Combine(_tempRoot, "icons", "bat.png")));
     }
+
+    [Fact]
+    public void OutputEncoding_IsValidated_AndPassedToManifest()
+    {
+        var exe = WriteFile("tool.exe", "");
+        var py = WriteFile("tool.py", "");
+
+        Assert.Null(CustomScriptService.Validate(new CustomProjectDefinition { Id = "custom-1", Name = "A", ScriptPath = exe, OutputEncoding = "utf-8" }));
+        Assert.NotNull(CustomScriptService.Validate(new CustomProjectDefinition { Id = "custom-1", Name = "A", ScriptPath = exe, OutputEncoding = "not-a-real-encoding" }));
+
+        Assert.Equal("utf-8", CustomScriptService.CreateManifest(new CustomProjectDefinition { Id = "custom-1", Name = "A", ScriptPath = exe, OutputEncoding = " utf-8 " }).OutputEncoding);
+        Assert.Null(CustomScriptService.CreateManifest(new CustomProjectDefinition { Id = "custom-1", Name = "A", ScriptPath = exe }).OutputEncoding);
+        Assert.Equal("utf-8", CustomScriptService.CreateManifest(new CustomProjectDefinition { Id = "custom-1", Name = "A", ScriptPath = py }).OutputEncoding);
+    }
 }

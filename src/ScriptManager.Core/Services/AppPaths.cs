@@ -106,6 +106,11 @@ public sealed class AppPaths
     public ResolvedScriptLaunch ResolveLaunch(ScriptManifest manifest, string? argumentsOverride = null)
     {
         var effectiveArgs = argumentsOverride ?? manifest.Arguments ?? string.Empty;
+        if (string.Equals(manifest.Id, March7thQueueArguments.ScriptId, StringComparison.OrdinalIgnoreCase) &&
+            !string.IsNullOrWhiteSpace(effectiveArgs))
+        {
+            effectiveArgs = March7thQueueArguments.Resolve(ResolveInstallDirectory(manifest), effectiveArgs);
+        }
         var launcherPath = ResolveExecutablePath(manifest);
 
         if (manifest.Source.Type == DownloadSourceType.Custom)

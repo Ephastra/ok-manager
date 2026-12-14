@@ -202,7 +202,11 @@ internal static partial class Translations
         ["Custom_GameTitleLabel"] = "Game window title",
         ["Custom_GameTitlePlaceholder"] = "Optional, parts separated by |",
         ["Custom_CompletionLabel"] = "Finished when output matches",
-        ["Custom_CompletionHint"] = "For scripts that never exit: when a line of output matches this regular expression, the queue stops the script and counts the run as successful.",
+        ["Custom_CompletionHint"] = "For scripts that never exit: when a line of output matches this regular expression, the queue stops the script and counts the run as successful.",
+        ["Custom_EncodingLabel"] = "Output encoding (optional)",
+        ["Custom_EncodingHint"] = "Leave blank for default (utf-8 for .py, system encoding for others). Enter utf-8 if Chinese log output is garbled.",
+        ["Custom_EncodingPlaceholder"] = "e.g. utf-8 or gbk",
+        ["Custom_BadEncoding"] = "Unknown output encoding: {0}",
         ["Custom_CompletionPlaceholder"] = "Optional regular expression",
         ["Custom_PickScript"] = "Choose a script to run",
         ["Custom_PickWorkingDir"] = "Choose the working directory",

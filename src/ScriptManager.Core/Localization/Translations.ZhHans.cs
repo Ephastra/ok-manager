@@ -202,7 +202,11 @@ internal static partial class Translations
         ["Custom_GameTitleLabel"] = "游戏窗口标题",
         ["Custom_GameTitlePlaceholder"] = "可选，多个用 | 分隔",
         ["Custom_CompletionLabel"] = "输出匹配时视为完成",
-        ["Custom_CompletionHint"] = "适用于不会自行退出的脚本：队列运行时输出的某一行匹配此正则表达式后，即结束脚本并视为成功。",
+        ["Custom_CompletionHint"] = "适用于不会自行退出的脚本：队列运行时输出的某一行匹配此正则表达式后，即结束脚本并视为成功。",
+        ["Custom_EncodingLabel"] = "输出编码（可选）",
+        ["Custom_EncodingHint"] = "留空使用默认编码（.py 为 utf-8，其他为系统编码）；若日志中文乱码，可填写 utf-8。",
+        ["Custom_EncodingPlaceholder"] = "例如 utf-8 或 gbk",
+        ["Custom_BadEncoding"] = "不支持的输出编码：{0}",
         ["Custom_CompletionPlaceholder"] = "可选，正则表达式",
         ["Custom_PickScript"] = "选择要运行的脚本",
         ["Custom_PickWorkingDir"] = "选择工作目录",
