@@ -115,7 +115,7 @@ public sealed class CatalogProjectSupportTests : IDisposable
     public void MxuProjects_CanRunASavedInstance()
     {
         var catalog = LoadCatalog();
-        foreach (var id in new[] { "maafgo", "maaend", "m9a", "maapetit", "mra" })
+        foreach (var id in new[] { "maafgo", "maaend", "m9a", "maapetit", "mra", "maa-auto-naruto" })
             Assert.True(MaaInstanceService.SupportsInstances(catalog.Single(m => m.Id == id)), id);
     }
 
@@ -211,6 +211,39 @@ public sealed class CatalogProjectSupportTests : IDisposable
         Assert.False(mra.SupportsChildSession);
         Assert.Equal(ExecutionSessionMode.MainDesktop, mra.DefaultSessionMode);
         Assert.True(File.Exists(Path.Combine(_repoRoot, "scripts", mra.Icon!)));
+    }
+
+    [Fact]
+    public void MaaAutoNaruto_DownloadsWinX64Archive_AndAutoStartsOnMainDesktop()
+    {
+        var naruto = LoadCatalog().Single(m => m.Id == "maa-auto-naruto");
+
+        var sources = naruto.GetDownloadSources();
+        Assert.Equal(new[] { DownloadSourceType.MirrorChyan, DownloadSourceType.GitHubRelease }, sources.Select(s => s.Type));
+        Assert.Equal("MaaAutoNaruto", sources[0].ResourceId);
+        Assert.Equal("win", sources[0].Os);
+        Assert.Equal("x86_64", sources[0].Arch);
+        Assert.Equal("duorua/narutomobile", sources[1].Repo);
+        Assert.False(sources[1].IncludePrereleases);
+
+        var assets = new List<GitHubReleaseService.GitHubAssetDto>
+        {
+            new() { Name = "MaaAutoNaruto-android-public-release-arm64-v1.4.20.apk" },
+            new() { Name = "MaaAutoNaruto-linux-x86_64-v1.4.20.tar.gz" },
+            new() { Name = "MaaAutoNaruto-macos-aarch64-v1.4.20.tar.gz" },
+            new() { Name = "MaaAutoNaruto-win-aarch64-v1.4.20.zip" },
+            new() { Name = "MaaAutoNaruto-win-x86_64-v1.4.20.zip" }
+        };
+        Assert.Equal("MaaAutoNaruto-win-x86_64-v1.4.20.zip", GitHubReleaseService.SelectBestAsset(assets, sources[1].AssetPattern)!.Name);
+
+        Assert.Equal("MFAAvalonia.exe", naruto.Executable);
+        var queued = ManifestService.CreateQueueRunManifest(naruto);
+        Assert.Equal("--autostart --quit-after-run", queued.Arguments);
+        Assert.False(naruto.SupportsChildSession);
+        Assert.Equal(ExecutionSessionMode.MainDesktop, naruto.DefaultSessionMode);
+        Assert.NotNull(naruto.ShareLinks?.Baidu);
+        Assert.NotNull(naruto.ShareLinks?.Quark);
+        Assert.True(File.Exists(Path.Combine(_repoRoot, "scripts", naruto.Icon!)));
     }
 
     public void Dispose()

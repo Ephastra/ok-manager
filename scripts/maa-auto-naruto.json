@@ -1,0 +1,49 @@
+{
+  "id": "maa-auto-naruto",
+  "name": "MaaAutoNaruto（火影忍者手游小助手）",
+  "description": "火影忍者手游自动化工具（MaaFramework / MFAAvalonia）。点击启动打开图形界面配置模拟器与任务，队列中自动执行当前实例的任务并在完成后退出。",
+  "nameI18n": {
+    "en": "MaaAutoNaruto (Naruto Mobile)",
+    "zh-Hant": "MaaAutoNaruto（火影忍者手遊小助手）"
+  },
+  "descriptionI18n": {
+    "en": "Naruto Mobile automation tool (MaaFramework / MFAAvalonia). Start opens the GUI to configure the emulator and tasks; queue runs the current instance's tasks automatically and exits on completion.",
+    "zh-Hant": "火影忍者手遊自動化工具（MaaFramework / MFAAvalonia）。點擊啟動開啟圖形介面設定模擬器與任務，佇列中自動執行目前實例的任務並在完成後退出。"
+  },
+  "category": "游戏自动化",
+  "icon": "icons/maa-auto-naruto.png",
+  "homepageUrl": "https://github.com/duorua/narutomobile",
+  "shareLinks": {
+    "baidu": "https://pan.baidu.com/s/12oMOIXELr7e3K4FilNfZNw?pwd=dcms",
+    "quark": "https://pan.quark.cn/s/4c3c33c1ee05"
+  },
+  "sources": [
+    {
+      "type": "MirrorChyan",
+      "resourceId": "MaaAutoNaruto",
+      "channel": "stable",
+      "os": "win",
+      "arch": "x86_64",
+      "packageExtension": ".zip",
+      "installerType": "Archive",
+      "stripTopLevelDirectory": true
+    },
+    {
+      "type": "GitHubRelease",
+      "repo": "duorua/narutomobile",
+      "assetPattern": "MaaAutoNaruto-win-x86_64-v*.zip",
+      "includePrereleases": false,
+      "installerType": "Archive",
+      "stripTopLevelDirectory": true
+    }
+  ],
+  "installDirectory": "installed/maa-auto-naruto",
+  "executable": "MFAAvalonia.exe",
+  "arguments": "",
+  "queueArguments": "--autostart --quit-after-run",
+  "queueFailurePattern": "任务启动失败|任務啟動失敗|Failed to start tasks",
+  "workingDirectory": "",
+  "requiresAdmin": false,
+  "supportsChildSession": false,
+  "defaultSessionMode": "MainDesktop"
+}
