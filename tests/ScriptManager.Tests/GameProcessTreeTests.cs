@@ -225,6 +225,8 @@ public class GameProcessTreeTests
     [InlineData(@"D:\Nox\bin\nox_adb.exe", true)]
     [InlineData(@"C:\Program Files\BlueStacks_nxt\HD-Adb.exe", true)]
     [InlineData(@"C:\Program Files (x86)\SogouInput\SogouCloud.exe", true)]
+    [InlineData(@"C:\Program Files\Tencent\WeType\MetasequoiaImeServer.exe", true)]
+    [InlineData(@"C:\Program Files\Tencent\WeType\MetasequoiaImeWatchdog.exe", true)]
     [InlineData(@"C:\Windows\System32\ctfmon.exe", true)]
     [InlineData(@"C:\a\python.exe", false)]
     [InlineData(null, false)]

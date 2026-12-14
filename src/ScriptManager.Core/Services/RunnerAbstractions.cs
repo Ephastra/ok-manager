@@ -110,6 +110,8 @@ public static class BackgroundServiceProcesses
         "WeType.exe",          // WeChat IME
         "WeTypeRenderer.exe",  // WeChat IME renderer
         "WeTypeUpdate.exe",    // WeChat IME updater
+        "MetasequoiaImeServer.exe",   // WeChat IME background server (#60)
+        "MetasequoiaImeWatchdog.exe", // WeChat IME watchdog (#60)
         "iFlyIME.exe",         // iFlytek IME
         "iFlyVoice.exe",       // iFlytek IME voice helper
         "ctfmon.exe",          // Windows Text Services Framework
