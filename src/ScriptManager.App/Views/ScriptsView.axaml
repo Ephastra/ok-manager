@@ -11,6 +11,7 @@
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="ProjectSurface" Color="#24262A" />
+                    <SolidColorBrush x:Key="ProjectFooter" Color="#202226" />
                     <SolidColorBrush x:Key="ProjectStroke" Color="#36393F" />
                     <SolidColorBrush x:Key="ProjectField" Color="#303238" />
                     <SolidColorBrush x:Key="ProjectFieldStroke" Color="#42454C" />
@@ -24,6 +25,7 @@
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Light">
                     <SolidColorBrush x:Key="ProjectSurface" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="ProjectFooter" Color="#F6F8FB" />
                     <SolidColorBrush x:Key="ProjectStroke" Color="#DDE1E7" />
                     <SolidColorBrush x:Key="ProjectField" Color="#F6F8FA" />
                     <SolidColorBrush x:Key="ProjectFieldStroke" Color="#D3D9E1" />
@@ -47,7 +49,7 @@
         <Style Selector="Border.card.project">
             <Setter Property="Background" Value="{DynamicResource ProjectSurface}" />
             <Setter Property="BorderBrush" Value="{DynamicResource ProjectStroke}" />
-            <Setter Property="Padding" Value="14" />
+            <Setter Property="Padding" Value="14,12" />
         </Style>
         <Style Selector="Border.project.expanded">
             <Setter Property="BorderBrush" Value="{DynamicResource ProjectActionStroke}" />
@@ -59,9 +61,6 @@
             <Setter Property="Foreground" Value="{DynamicResource ProjectMuted}" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-        <Style Selector="Border.completed:not(.executing):not(.error) TextBlock.project-status">
-            <Setter Property="Foreground" Value="{DynamicResource ProjectSuccess}" />
         </Style>
         <Style Selector="Grid.run-options ComboBox, Border.card-footer ComboBox, Button.target">
             <Setter Property="FontSize" Value="13" />
@@ -75,6 +74,14 @@
             <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="Foreground" Value="{DynamicResource ProjectMuted}" />
             <Setter Property="CornerRadius" Value="6" />
+        </Style>
+        <Style Selector="Button.project-action">
+            <Setter Property="Height" Value="34" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="6,0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="13" />
         </Style>
         <Style Selector="Button.run-task">
             <Setter Property="Background" Value="{DynamicResource ProjectAction}" />
@@ -93,30 +100,43 @@
         <Style Selector="Button.run-task:pressed /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource ProjectAction}" />
         </Style>
+        <Style Selector="Border.card-footer">
+            <Setter Property="Background" Value="{DynamicResource ProjectFooter}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ProjectStroke}" />
+            <Setter Property="BorderThickness" Value="0,1,0,0" />
+            <Setter Property="CornerRadius" Value="0,0,9,9" />
+            <Setter Property="Margin" Value="-14,12,-14,-12" />
+            <Setter Property="Padding" Value="14,10" />
+        </Style>
         <Style Selector="Button.footer-action">
-            <Setter Property="Background" Value="{DynamicResource ProjectField}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource ProjectFieldStroke}" />
-            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{DynamicResource ProjectMuted}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
             <Setter Property="CornerRadius" Value="6" />
-            <Setter Property="Padding" Value="10,5" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="MinHeight" Value="30" />
+            <Setter Property="Padding" Value="9,5" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="MinHeight" Value="32" />
+        </Style>
+        <Style Selector="Button.footer-action:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
         </Style>
         <Style Selector="Button.footer-action:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource ProjectActionHover}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource ProjectActionStroke}" />
+            <Setter Property="Background" Value="{DynamicResource ProjectAction}" />
             <Setter Property="Foreground" Value="{DynamicResource ProjectActionText}" />
         </Style>
         <Style Selector="Button.footer-action.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="#26DC2626" />
-            <Setter Property="BorderBrush" Value="#66DC2626" />
             <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
         </Style>
-        <Style Selector="Border.project Border.card-footer">
-            <Setter Property="BorderBrush" Value="{DynamicResource ProjectStroke}" />
+        <Style Selector="WrapPanel.project-links">
+            <Setter Property="Grid.Column" Value="1" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
         </Style>
-        <Style Selector="ItemsControl.compact Border.card-footer">
-            <Setter Property="Padding" Value="0,10,0,0" />
+        <Style Selector="ItemsControl.compact WrapPanel.project-links">
+            <Setter Property="Grid.Column" Value="0" />
+            <Setter Property="Grid.Row" Value="1" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="Margin" Value="0,6,0,0" />
         </Style>
         <Style Selector="ItemsControl.compact Grid.column-headings">
             <Setter Property="IsVisible" Value="False" />
@@ -233,7 +253,7 @@
                         <DataTemplate x:DataType="vm:ScriptItemViewModel">
                             <StackPanel>
                             <!-- Group header above the first card of each group: queued cards always come first. -->
-                            <Grid ColumnDefinitions="*,Auto,98,108,28,1,60" ColumnSpacing="6" Margin="15,5,15,9"
+                            <Grid ColumnDefinitions="*,Auto,94,100,34,1,60" ColumnSpacing="6" Margin="15,5,15,9"
                                   IsVisible="{Binding ShowGroupHeader}">
                                 <TextBlock Classes="group-header" Margin="0" FontSize="13" Opacity="1"
                                            Text="{Binding GroupHeaderText}" VerticalAlignment="Center"
@@ -249,12 +269,11 @@
                             <Border Classes="card project"
                                     Classes.expanded="{Binding ShowRunSettings}"
                                     Classes.executing="{Binding IsRunning}"
-                                    Classes.completed="{Binding IsQueueCompleted}"
                                     Classes.error="{Binding IsCardError}"
                                     Classes.dragging="{Binding IsDragging}">
                                 <StackPanel>
-                                    <Grid ColumnDefinitions="*,Auto,98,108,28,1,60" RowDefinitions="Auto,Auto" ColumnSpacing="6">
-                                        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="3" VerticalAlignment="Center">
+                                    <Grid ColumnDefinitions="*,Auto,94,100,34,1,60" RowDefinitions="Auto,Auto" ColumnSpacing="6">
+                                        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="3" VerticalAlignment="Center">
                                             <Border Grid.RowSpan="2" Classes="project-icon" Width="44" Height="44" VerticalAlignment="Center">
                                                 <Panel>
                                                     <TextBlock Text="{Binding IconInitial}" FontSize="18" FontWeight="SemiBold"
@@ -262,6 +281,15 @@
                                                                IsVisible="{Binding !HasIcon}" />
                                                     <Image Source="{Binding Icon}" Stretch="UniformToFill" IsVisible="{Binding HasIcon}" />
                                                 </Panel>
+                                            </Border>
+                                            <!-- Queue completion and the most recent manual run can differ. -->
+                                            <Border Grid.RowSpan="2" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                                    Margin="0,0,-4,-3" Width="16" Height="16" CornerRadius="8"
+                                                    Background="{DynamicResource ProjectSuccess}" BorderThickness="2"
+                                                    BorderBrush="{DynamicResource ProjectSurface}" ToolTip.Tip="{Binding QueueBadgeText}"
+                                                    IsVisible="{Binding IsQueueCompleted}">
+                                                <PathIcon Width="8" Height="7" Foreground="{DynamicResource ProjectSurface}"
+                                                          Data="M0 6L1.2 4.8L5 8.6L13.2 0.4L14.4 1.6L5 11Z" />
                                             </Border>
                                             <Grid Grid.Column="1" ColumnDefinitions="*,Auto" VerticalAlignment="Center" ColumnSpacing="4">
                                                 <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="15">
@@ -284,21 +312,8 @@
                                                         CommandParameter="{Binding}"
                                                         IsEnabled="{Binding !IsBusy}" />
                                             </Grid>
-                                            <Grid Grid.Row="1" Grid.Column="1" ColumnDefinitions="Auto,*" VerticalAlignment="Center">
-                                                <PathIcon Width="13" Height="13" Margin="0,0,5,0"
-                                                          Foreground="{DynamicResource ProjectSuccess}" ToolTip.Tip="{Binding QueueBadgeText}"
-                                                          Data="M8 0A8 8 0 1 1 8 16A8 8 0 1 1 8 0ZM8 1.4A6.6 6.6 0 1 0 8 14.6A6.6 6.6 0 1 0 8 1.4ZM3.6 8L4.7 6.9L7 9.2L11.3 4.9L12.4 6L7 11.4Z">
-                                                    <PathIcon.IsVisible>
-                                                        <MultiBinding Converter="{x:Static BoolConverters.And}">
-                                                            <Binding Path="IsQueueCompleted" />
-                                                            <Binding Path="!IsCardError" />
-                                                            <Binding Path="!IsRunning" />
-                                                        </MultiBinding>
-                                                    </PathIcon.IsVisible>
-                                                </PathIcon>
-                                                <TextBlock Grid.Column="1" Text="{Binding CardSubtitle}" Classes="project-status"
-                                                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding StatusMessage}" />
-                                            </Grid>
+                                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CardSubtitle}" Classes="project-status"
+                                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding StatusMessage}" />
                                         </Grid>
                                         <!-- The same task and destination are used both inside and outside the queue. -->
                                         <Grid Classes="run-options" ColumnDefinitions="*,1.1*" ColumnSpacing="7" VerticalAlignment="Center">
@@ -409,7 +424,7 @@
                                             </Button>
                                         </Grid>
                                         <Panel Grid.Column="2" VerticalAlignment="Center">
-                                            <Button Classes="ghost"
+                                            <Button Classes="ghost project-action"
                                                     IsVisible="{Binding ShowOpenSlotStop}"
                                                     AutomationProperties.Name="{Binding StopTooltip}"
                                                     ToolTip.Tip="{Binding StopTooltip}"
@@ -420,7 +435,7 @@
                                                     <TextBlock Text="{Binding [Common_Stop], Source={x:Static loc:Loc.Instance}}" VerticalAlignment="Center" />
                                                 </StackPanel>
                                             </Button>
-                                            <Button Classes="ghost" Padding="4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                            <Button Classes="ghost project-action"
                                                     IsVisible="{Binding !ShowOpenSlotStop}"
                                                     AutomationProperties.Name="{Binding RunAloneTooltip}"
                                                     ToolTip.ShowOnDisabled="True"
@@ -435,15 +450,12 @@
                                                 </Button.IsEnabled>
                                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                                     <PathIcon Data="M1 3H8V4.5H2.5V13.5H11.5V8H13V15H1Z M9 1H15V7H13.5V3.6L7 10.1L5.9 9L12.4 2.5H9Z" Width="14" Height="14" />
-                                                    <StackPanel MaxWidth="68">
-                                                        <TextBlock Text="{Binding OpenButtonText}" FontWeight="SemiBold" FontSize="13" />
-                                                        <TextBlock Text="{Binding OpenUiSessionModeText}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis" />
-                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding OpenButtonText}" VerticalAlignment="Center" />
                                                 </StackPanel>
                                             </Button>
                                         </Panel>
                                         <Panel Grid.Column="3" VerticalAlignment="Center">
-                                            <Button Classes="ghost"
+                                            <Button Classes="ghost project-action"
                                                     IsVisible="{Binding IsSingleRun}"
                                                     IsEnabled="{Binding CanStop}"
                                                     AutomationProperties.Name="{Binding StopTooltip}"
@@ -455,7 +467,7 @@
                                                     <TextBlock Text="{Binding [Common_Stop], Source={x:Static loc:Loc.Instance}}" VerticalAlignment="Center" />
                                                 </StackPanel>
                                             </Button>
-                                            <Button Classes="run-task" CornerRadius="7" Padding="6,5" Height="46" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                            <Button Classes="run-task project-action"
                                                     AutomationProperties.Name="{Binding RunTaskName}"
                                                     IsVisible="{Binding !IsSingleRun}"
                                                     ToolTip.ShowOnDisabled="True"
@@ -472,21 +484,20 @@
                                                     </MultiBinding>
                                                 </Button.IsEnabled>
                                                 <StackPanel Orientation="Horizontal" Spacing="6">
-                                                    <TextBlock Text="&#x25B6;" FontSize="10" VerticalAlignment="Center" />
-                                                    <StackPanel MaxWidth="76">
-                                                        <TextBlock Text="{Binding [Scripts_RunTasks], Source={x:Static loc:Loc.Instance}}" FontSize="13" FontWeight="SemiBold" />
-                                                        <TextBlock Text="{Binding TargetSummaryText}" FontSize="11" TextTrimming="CharacterEllipsis" />
-                                                    </StackPanel>
+                                                    <PathIcon Width="9" Height="11" Data="M0 0L10 6L0 12Z" />
+                                                    <TextBlock Text="{Binding [Scripts_RunTasks], Source={x:Static loc:Loc.Instance}}"
+                                                               VerticalAlignment="Center" FontWeight="SemiBold" />
                                                 </StackPanel>
                                             </Button>
                                         </Panel>
-                                        <ToggleButton Grid.Column="4" Classes="more-expand" VerticalAlignment="Center" Padding="6"
+                                        <ToggleButton Grid.Column="4" Classes="more-expand" Width="34" Height="34" VerticalAlignment="Center" Padding="0" HorizontalContentAlignment="Center"
                                                       IsChecked="{Binding ShowRunSettings}"
                                                       AutomationProperties.Name="{Binding [Scripts_More], Source={x:Static loc:Loc.Instance}}"
                                                       ToolTip.Tip="{Binding [Scripts_MoreTip], Source={x:Static loc:Loc.Instance}}">
-                                            <PathIcon Width="15" Height="15" Data="{StaticResource MoreIcon}" />
+                                            <PathIcon Classes="chevron" Classes.expanded="{Binding ShowRunSettings}"
+                                                      Width="12" Height="8" Data="{StaticResource ChevronDownIcon}" />
                                         </ToggleButton>
-                                        <Border Grid.Column="5" Classes="v-divider" />
+                                        <Border Grid.Column="5" Classes="v-divider" Background="{DynamicResource ProjectStroke}" />
                                         <Panel Grid.Column="6" VerticalAlignment="Center">
                                             <ToggleSwitch Click="OnMembershipClick" IsChecked="{Binding IsQueueEnabled}" IsEnabled="{Binding CanEditRunSettings}"
                                                           AutomationProperties.Name="{Binding QueueToggleName}"
@@ -510,88 +521,75 @@
                                                  Margin="0,12,0,0" />
 
                                     <Border Classes="card-footer" IsVisible="{Binding ShowRunSettings}">
-                                        <StackPanel Spacing="10">
-                                            <!-- 运行设置 -->
-                                            <WrapPanel Orientation="Horizontal" ItemSpacing="10" LineSpacing="8"
+                                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                                            <WrapPanel Orientation="Horizontal" ItemSpacing="10" LineSpacing="8" VerticalAlignment="Center"
                                                        IsEnabled="{Binding CanEditRunSettings}">
-                                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,2,0">
-                                                    <PathIcon Width="13" Height="13" Foreground="{DynamicResource ProjectMuted}"
-                                                              Data="M0 3H3V1H7V3H16V4.5H7V6.5H3V4.5H0Z M0 11H9V9H13V11H16V12.5H13V14.5H9V12.5H0Z" />
-                                                    <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource ProjectMuted}"
-                                                               VerticalAlignment="Center"
-                                                               Text="{Binding [Scripts_RunSettings], Source={x:Static loc:Loc.Instance}}" />
-                                                </StackPanel>
                                                 <ComboBox Width="140"
                                                           VerticalAlignment="Center"
                                                           ItemsSource="{Binding QueueTimeoutOptions}"
                                                           SelectedItem="{Binding SelectedQueueTimeoutOption}"
+                                                          AutomationProperties.Name="{Binding [Scripts_QueueTimeoutTooltip], Source={x:Static loc:Loc.Instance}}"
                                                           ToolTip.Tip="{Binding [Scripts_QueueTimeoutTooltip], Source={x:Static loc:Loc.Instance}}" />
                                                 <ComboBox Width="140"
                                                           VerticalAlignment="Center"
                                                           IsVisible="{Binding ShowResolution}"
                                                           ItemsSource="{Binding ResolutionOptions}"
                                                           SelectedItem="{Binding SelectedResolutionOption}"
+                                                          AutomationProperties.Name="{Binding [Scripts_ResolutionTooltip], Source={x:Static loc:Loc.Instance}}"
                                                           ToolTip.Tip="{Binding [Scripts_ResolutionTooltip], Source={x:Static loc:Loc.Instance}}" />
-                                                <CheckBox Content="{Binding [Scripts_AutoUpdateBeforeQueue], Source={x:Static loc:Loc.Instance}}"
+                                                <CheckBox FontSize="13" Content="{Binding [Scripts_AutoUpdateBeforeQueue], Source={x:Static loc:Loc.Instance}}"
                                                           IsVisible="{Binding CanDownload}"
                                                           IsChecked="{Binding AutoUpdateBeforeQueue}"
                                                           VerticalAlignment="Center"
                                                           ToolTip.Tip="{Binding [Scripts_AutoUpdateBeforeQueueTooltip], Source={x:Static loc:Loc.Instance}}" />
                                             </WrapPanel>
 
-                                            <!-- 底部操作栏：自动保存提示 + 操作按钮 -->
-                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                                    <PathIcon Data="M0 6L1.2 4.8L5 8.6L13.2 0.4L14.4 1.6L5 11Z" Width="12" Height="10" Foreground="{DynamicResource ProjectMuted}" />
-                                                    <TextBlock FontSize="12" Foreground="{DynamicResource ProjectMuted}"
-                                                               TextTrimming="CharacterEllipsis"
-                                                               Text="{Binding [Scripts_RunSettingsHint], Source={x:Static loc:Loc.Instance}}" />
-                                                </StackPanel>
-                                                <WrapPanel Grid.Column="1" Orientation="Horizontal" ItemSpacing="6" LineSpacing="6" VerticalAlignment="Center">
-                                                    <Button Classes="footer-action"
-                                                            IsEnabled="{Binding HasReport}"
-                                                            ToolTip.ShowOnDisabled="True"
-                                                            ToolTip.Tip="{Binding ReportTooltip}"
-                                                            Command="{Binding $parent[UserControl].((vm:ScriptsViewModel)DataContext).OpenReportCommand}"
-                                                            CommandParameter="{Binding}">
-                                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                                            <PathIcon Width="13" Height="13" Data="{StaticResource ReportIcon}" />
-                                                            <TextBlock Text="{Binding [Scripts_RunReport], Source={x:Static loc:Loc.Instance}}" VerticalAlignment="Center" />
-                                                        </StackPanel>
-                                                    </Button>
-                                                    <Button Classes="footer-action"
-                                                            IsVisible="{Binding IsCustom}"
-                                                            IsEnabled="{Binding CanRemove}"
-                                                            ToolTip.Tip="{Binding [Custom_EditTooltip], Source={x:Static loc:Loc.Instance}}"
-                                                            Command="{Binding $parent[UserControl].((vm:ScriptsViewModel)DataContext).EditCustomScriptCommand}"
-                                                            CommandParameter="{Binding}">
-                                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                                            <PathIcon Width="13" Height="13" Data="{StaticResource EditIcon}" />
-                                                            <TextBlock Text="{Binding [Custom_Edit], Source={x:Static loc:Loc.Instance}}" VerticalAlignment="Center" />
-                                                        </StackPanel>
-                                                    </Button>
-                                                    <Button Classes="footer-action"
-                                                            IsVisible="{Binding HasHomepage}"
-                                                            ToolTip.Tip="{Binding [Scripts_OpenHomepage], Source={x:Static loc:Loc.Instance}}"
-                                                            Command="{Binding OpenHomepageCommand}">
-                                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                                            <PathIcon Width="13" Height="13" Data="{StaticResource GitHubMark}" />
-                                                            <TextBlock Text="GitHub" VerticalAlignment="Center" />
-                                                        </StackPanel>
-                                                    </Button>
-                                                    <Button Classes="footer-action danger"
-                                                            IsEnabled="{Binding CanRemove}"
-                                                            ToolTip.Tip="{Binding RemoveButtonTooltip}"
-                                                            Command="{Binding $parent[UserControl].((vm:ScriptsViewModel)DataContext).UninstallProjectCommand}"
-                                                            CommandParameter="{Binding}">
-                                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                                            <PathIcon Width="13" Height="13" Data="{StaticResource TrashIcon}" />
-                                                            <TextBlock Text="{Binding RemoveButtonText}" VerticalAlignment="Center" />
-                                                        </StackPanel>
-                                                    </Button>
-                                                </WrapPanel>
-                                            </Grid>
-                                        </StackPanel>
+                                            <WrapPanel Classes="project-links" Orientation="Horizontal" ItemSpacing="3"
+                                                       LineSpacing="4" VerticalAlignment="Center">
+                                                <Button Classes="footer-action"
+                                                        IsEnabled="{Binding HasReport}"
+                                                        ToolTip.ShowOnDisabled="True"
+                                                        ToolTip.Tip="{Binding ReportTooltip}"
+                                                        Command="{Binding $parent[UserControl].((vm:ScriptsViewModel)DataContext).OpenReportCommand}"
+                                                        CommandParameter="{Binding}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                                        <PathIcon Width="13" Height="13" Data="{StaticResource ReportIcon}" />
+                                                        <TextBlock Text="{Binding [Scripts_RunReport], Source={x:Static loc:Loc.Instance}}" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </Button>
+                                                <Button Classes="footer-action"
+                                                        IsVisible="{Binding IsCustom}"
+                                                        IsEnabled="{Binding CanRemove}"
+                                                        ToolTip.Tip="{Binding [Custom_EditTooltip], Source={x:Static loc:Loc.Instance}}"
+                                                        Command="{Binding $parent[UserControl].((vm:ScriptsViewModel)DataContext).EditCustomScriptCommand}"
+                                                        CommandParameter="{Binding}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                                        <PathIcon Width="13" Height="13" Data="{StaticResource EditIcon}" />
+                                                        <TextBlock Text="{Binding [Custom_Edit], Source={x:Static loc:Loc.Instance}}" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </Button>
+                                                <Button Classes="footer-action"
+                                                        IsVisible="{Binding HasHomepage}"
+                                                        ToolTip.Tip="{Binding [Scripts_OpenHomepage], Source={x:Static loc:Loc.Instance}}"
+                                                        Command="{Binding OpenHomepageCommand}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                                        <PathIcon Width="13" Height="13" Data="{StaticResource GitHubMark}" />
+                                                        <TextBlock Text="GitHub" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </Button>
+                                                <Border Classes="v-divider" Background="{DynamicResource ProjectStroke}" Height="16" Margin="5,0" />
+                                                <Button Classes="footer-action danger"
+                                                        IsEnabled="{Binding CanRemove}"
+                                                        ToolTip.Tip="{Binding RemoveButtonTooltip}"
+                                                        Command="{Binding $parent[UserControl].((vm:ScriptsViewModel)DataContext).UninstallProjectCommand}"
+                                                        CommandParameter="{Binding}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                                        <PathIcon Width="13" Height="13" Data="{StaticResource TrashIcon}" />
+                                                        <TextBlock Text="{Binding RemoveButtonText}" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </Button>
+                                            </WrapPanel>
+                                        </Grid>
                                     </Border>
                                 </StackPanel>
                             </Border>

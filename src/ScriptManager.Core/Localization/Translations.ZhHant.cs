@@ -125,7 +125,7 @@ internal static partial class Translations
         ["Scripts_BadgeInstalled"] = "已安裝",
         ["Scripts_BadgeNotInstalled"] = "未安裝",
         ["Scripts_QueueBadgeRunning"] = "執行中",
-        ["Scripts_QueueBadgeSucceeded"] = "已完成",
+        ["Scripts_QueueBadgeSucceeded"] = "佇列任務已完成",
         ["Scripts_QueueBadgeFailed"] = "執行失敗",
         ["Scripts_QueueBadgeCancelled"] = "已取消",
         ["Scripts_QueueBadgeQueued"] = "已加入佇列",
@@ -243,8 +243,6 @@ internal static partial class Translations
         ["Scripts_MissingTask"] = "{0} 無法使用，請重新選擇任務或執行個體",
         ["Scripts_TaskTarget"] = "任務執行位置",
         ["Scripts_TaskLabel"] = "任務 / 執行個體",
-        ["Scripts_RunSettings"] = "執行設定",
-        ["Scripts_RunSettingsHint"] = "自動儲存，手動執行和佇列共用",
         ["Scripts_RunAlone"] = "開啟介面",
         ["Scripts_RunAloneTip"] = "在{1}開啟「{0}」的介面，不執行任務",
         ["Scripts_RunTasks"] = "執行任務",
@@ -253,7 +251,7 @@ internal static partial class Translations
         ["Scripts_UpdateTip"] = "將{0}更新到最新版本",
         ["Scripts_ReinstallTip"] = "重新下載並安裝{0}",
         ["Scripts_StopTip"] = "停止{0}，結束它的所有處理程序",
-        ["Scripts_MoreTip"] = "更多：執行設定、執行報告、首頁、編輯、移除",
+        ["Scripts_MoreTip"] = "展開或收起專案選項",
         ["Queue_StartBlockedTip"] = "有專案正在單獨執行，結束後才能開始佇列",
         ["Queue_StopTip"] = "停止正在執行的專案，並取消佇列中剩餘的專案",
         ["Scripts_QueueTimeoutTooltip"] = "超過此時間後終止任務",

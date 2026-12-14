@@ -21,7 +21,7 @@ If GitHub is slow, download from [MirrorChyan](https://mirrorchyan.com/en/projec
 
 1. **Add a project**: on the "Projects" page, click "+ Add Built-in Project" and choose your game.
 2. **Choose a source**: pick GitHub or MirrorChyan (some projects only offer GitHub) to download and install it. If it is already installed, choose "Use Existing Local Install".
-3. Click **Open UI** to set up the app on the main desktop. This leaves the [task target](queue.md#run-targets) unchanged.
+3. Click **Open UI** to set up the app. Hover over the button to check [where it will open](queue.md#run-targets).
 4. Choose a task or instance if available, select a target, then click **Run task** to test it. You can do this with **In queue** turned off.
 5. Turn on **In queue** for the projects you want to automate together, then click **Start Queue**. To run it every day, set up [scheduling](queue.md#scheduling).
 
@@ -34,6 +34,6 @@ Besides the built-in projects, you can add your own scripts to the list. They ru
 3. Optional: under "Game to track", choose an open game window or browse to the game's program. As with built-in projects, run reports then screenshot the game window, and the run does not wait for the game to close.
 
 - A `.py` script runs with the `.venv` or `venv` in its folder (or a folder above it) when there is one, otherwise with the installed Python.
-- Click "Edit" on the card to change the settings; "Remove" only takes the script off the list and never deletes the file.
+- Click the down arrow beside **Run task** and choose **Edit** to change the settings. **Remove** takes the script off the list and keeps the file.
 
 Next, read about the [queue and run targets](queue.md) and the [child session](child-session.md).

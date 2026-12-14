@@ -125,7 +125,7 @@ internal static partial class Translations
         ["Scripts_BadgeInstalled"] = "Installed",
         ["Scripts_BadgeNotInstalled"] = "Not Installed",
         ["Scripts_QueueBadgeRunning"] = "Running",
-        ["Scripts_QueueBadgeSucceeded"] = "Completed",
+        ["Scripts_QueueBadgeSucceeded"] = "Queue run completed",
         ["Scripts_QueueBadgeFailed"] = "Failed",
         ["Scripts_QueueBadgeCancelled"] = "Cancelled",
         ["Scripts_QueueBadgeQueued"] = "Queued",
@@ -243,8 +243,6 @@ internal static partial class Translations
         ["Scripts_MissingTask"] = "Unavailable · {0}. Select another task or instance.",
         ["Scripts_TaskTarget"] = "Task target",
         ["Scripts_TaskLabel"] = "Task / instance",
-        ["Scripts_RunSettings"] = "Run settings",
-        ["Scripts_RunSettingsHint"] = "Saved for both manual and queue runs",
         ["Scripts_RunAlone"] = "Open UI",
         ["Scripts_RunAloneTip"] = "Open {0} ({1}) without starting a task",
         ["Scripts_RunTasks"] = "Run task",
@@ -253,7 +251,7 @@ internal static partial class Translations
         ["Scripts_UpdateTip"] = "Update {0} to the latest version",
         ["Scripts_ReinstallTip"] = "Download and reinstall {0}",
         ["Scripts_StopTip"] = "Stop {0} and end all of its processes",
-        ["Scripts_MoreTip"] = "More: run settings, run report, homepage, edit, remove",
+        ["Scripts_MoreTip"] = "Show or hide project options",
         ["Queue_StartBlockedTip"] = "A project is running on its own. Start Queue is available again when it finishes",
         ["Queue_StopTip"] = "Stop the running project and cancel the rest of the queue",
         ["Scripts_QueueTimeoutTooltip"] = "Stop the task if it exceeds this time limit",
