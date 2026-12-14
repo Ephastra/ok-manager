@@ -3,6 +3,12 @@
 Each release has a `## vX.Y.Z (YYYY-MM-DD)` section. The release workflow copies the section of the
 tagged version into the GitHub release notes, and OK-Manager shows it as the update notes.
 
+## v0.1.48 (2026-12-14)
+- Child Session preview: fixed viewport clipping on portrait secondary monitors, multi-monitor setups, and resized windows in both Direct View and RDP modes. Added Always-on-Top (Pin) and compact Mini Window (PiP) buttons to the preview title bar (#61, #67).
+- BetterGI: added One-Dragon profile selection in the project card run settings (reads saved profiles from `User/OneDragon/*.json` and passes `startOneDragon "<Name>"`) (#67).
+- Custom scripts: added an optional Notes field shown directly on the project card to distinguish multiple custom scripts (#67).
+- UI: simplified project cards with a compact expandable run-settings footer and aligned Open UI with the selected session mode.
+
 ## v0.1.47 (2026-12-14)
 - The compact project list puts the task, run target and queue switch on the same row. Open UI always opens the app on the main desktop. Run task uses the selected desktop, Child Session or emulator.
 - Projects outside the queue can now select and save a task or instance and a run target. Running a task manually leaves the daily queue's completion status unchanged.
