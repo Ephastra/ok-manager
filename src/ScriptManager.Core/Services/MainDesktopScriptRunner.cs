@@ -161,7 +161,7 @@ public sealed class MainDesktopScriptRunner : IScriptSessionRunner, IDisposable
 
             try
             {
-                await process.WaitForExitAsync(active.Cts.Token).ConfigureAwait(false);
+                await process.WaitForProcessExitOnlyAsync(active.Cts.Token).ConfigureAwait(false);
 
                 if (active.Job is { ActiveProcessCount: > 0 } job)
                 {
@@ -176,6 +176,15 @@ public sealed class MainDesktopScriptRunner : IScriptSessionRunner, IDisposable
                         job.KeepProcessesOnClose();
                         var names = string.Join("、", leftRunning.Select(p => Path.GetFileName(p.ExecutablePath ?? $"PID {p.Id}")).Distinct());
                         _logs.LogInfo(manifest.Id, $"脚本进程已全部退出，以下游戏或后台服务进程保持运行：{names}。", "运行器");
+                    }
+                }
+
+                if (!needsElevation)
+                {
+                    var drained = await process.DrainOutputAndCancelAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(false);
+                    if (!drained)
+                    {
+                        _logs.LogInfo(manifest.Id, $"脚本主进程已退出（退出码 {process.ExitCode}），但仍有存活子进程占用输出流，已结束日志读取并继续队列。", "运行器");
                     }
                 }
             }

@@ -392,7 +392,7 @@ internal static class Program
 
             try
             {
-                await process.WaitForExitAsync(managed.Cts.Token).ConfigureAwait(false);
+                await process.WaitForProcessExitOnlyAsync(managed.Cts.Token).ConfigureAwait(false);
 
                 if (managed.Job is { ActiveProcessCount: > 0 } job)
                 {
@@ -409,6 +409,19 @@ internal static class Program
                         managed.Cts.Token).ConfigureAwait(false);
                     if (leftRunning.Count > 0)
                         job.KeepProcessesOnClose(); // the script left the game or a background service (adb) running
+                }
+
+                var drained = await process.DrainOutputAndCancelAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(false);
+                if (!drained)
+                {
+                    await SendAsync(new AgentMessage
+                    {
+                        Type = AgentMessageType.Log,
+                        ScriptId = scriptId,
+                        LogLevel = LogLevelKind.Info,
+                        LogSource = "ChildAgent",
+                        Message = $"脚本主进程已退出（退出码 {process.ExitCode}），但仍有存活子进程占用输出流，已结束日志读取并继续队列。"
+                    }).ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException)

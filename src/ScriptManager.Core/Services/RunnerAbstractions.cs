@@ -84,6 +84,58 @@ public static class ProcessJobExtensions
     public static string DescribeProcesses(IEnumerable<JobProcessInfo> processes)
         => string.Join(", ", processes.Select(p =>
             $"{(string.IsNullOrEmpty(p.ExecutablePath) ? "?" : Path.GetFileName(p.ExecutablePath))} (PID {p.Id})"));
+
+    /// <summary>
+    /// Waits for <paramref name="process"/> itself to terminate without waiting for redirected
+    /// stdout/stderr streams to reach EOF. Unlike <see cref="Process.WaitForExitAsync(CancellationToken)"/>,
+    /// this does not hang when a surviving descendant (such as a game launched via <c>cmd /C start</c>)
+    /// inherited the write ends of the redirected pipes (#72).
+    /// </summary>
+    public static async Task WaitForProcessExitOnlyAsync(this Process process, CancellationToken cancellationToken)
+    {
+        if (process.HasExited)
+            return;
+
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnExited(object? sender, EventArgs e) => tcs.TrySetResult();
+
+        process.EnableRaisingEvents = true;
+        process.Exited += OnExited;
+        try
+        {
+            if (process.HasExited)
+                return;
+
+            using var reg = cancellationToken.Register(() => tcs.TrySetCanceled(cancellationToken));
+            await tcs.Task.ConfigureAwait(false);
+        }
+        finally
+        {
+            process.Exited -= OnExited;
+        }
+    }
+
+    /// <summary>
+    /// Gives redirected stdout/stderr async readers up to <paramref name="timeout"/> to finish
+    /// draining buffered output after the process has exited, then cancels the readers if a
+    /// surviving descendant still holds the pipe open. Returns true when both streams reached EOF
+    /// within the timeout, or false when draining timed out and readers were cancelled.
+    /// </summary>
+    public static async Task<bool> DrainOutputAndCancelAsync(this Process process, TimeSpan timeout)
+    {
+        using var cts = new CancellationTokenSource(timeout);
+        try
+        {
+            await process.WaitForExitAsync(cts.Token).ConfigureAwait(false);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            try { if (process.StartInfo.RedirectStandardOutput) process.CancelOutputRead(); } catch { }
+            try { if (process.StartInfo.RedirectStandardError) process.CancelErrorRead(); } catch { }
+            return false;
+        }
+    }
 }
 
 /// <summary>
