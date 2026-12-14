@@ -27,9 +27,15 @@ public class ProcessExitHelpersTests
             }
         };
 
+        var parentLineReceived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         process.OutputDataReceived += (_, e) =>
         {
-            if (e.Data is not null) stdout.Enqueue(e.Data);
+            if (e.Data is not null)
+            {
+                stdout.Enqueue(e.Data);
+                if (e.Data.Contains("PARENT_LINE", StringComparison.Ordinal))
+                    parentLineReceived.TrySetResult();
+            }
         };
         process.ErrorDataReceived += (_, _) => { };
 
@@ -47,6 +53,10 @@ public class ProcessExitHelpersTests
         Assert.True(process.HasExited);
         Assert.Equal(expectedExitCode, process.ExitCode);
         Assert.True(exitElapsed < TimeSpan.FromSeconds(4), $"Expected prompt exit wait, took {exitElapsed}");
+
+        // On a loaded CI runner the thread-pool callback for BeginOutputReadLine can lag behind process exit;
+        // wait briefly for the parent's echoed line before DrainOutputAndCancelAsync cancels output reading.
+        await Task.WhenAny(parentLineReceived.Task, Task.Delay(TimeSpan.FromSeconds(2)));
 
         var drained = await process.DrainOutputAndCancelAsync(TimeSpan.FromMilliseconds(250));
         Assert.False(drained);
