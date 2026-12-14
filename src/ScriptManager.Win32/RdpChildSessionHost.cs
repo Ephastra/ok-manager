@@ -1247,6 +1247,41 @@ public sealed class RdpChildSessionHost : IDisposable
     }
 
     /// <summary>
+    /// Computes a compact always-on-top mini window (PiP) matching the desktop aspect ratio,
+    /// anchored to the bottom-right corner of <paramref name="workingArea"/>.
+    /// </summary>
+    public static Rectangle ComputeMiniWindowBounds(
+        int desktopWidth,
+        int desktopHeight,
+        int topBarHeight,
+        int borderThickness,
+        Rectangle workingArea,
+        int targetViewportWidth = 420,
+        int margin = 20)
+    {
+        var aspect = (desktopWidth > 0 && desktopHeight > 0)
+            ? (double)desktopWidth / desktopHeight
+            : 16.0 / 9.0;
+
+        var maxW = Math.Max(240, workingArea.Width - margin * 2 - borderThickness * 2);
+        var maxH = Math.Max(135, workingArea.Height - margin * 2 - topBarHeight - borderThickness * 2);
+
+        var viewportW = Math.Clamp(targetViewportWidth, 240, maxW);
+        var viewportH = (int)Math.Round(viewportW / aspect);
+        if (viewportH > maxH)
+        {
+            viewportH = maxH;
+            viewportW = Math.Max(240, (int)Math.Round(viewportH * aspect));
+        }
+
+        var winW = viewportW + borderThickness * 2;
+        var winH = viewportH + topBarHeight + borderThickness * 2;
+        var x = Math.Max(workingArea.Left, workingArea.Right - winW - margin);
+        var y = Math.Max(workingArea.Top, workingArea.Bottom - winH - margin);
+        return new Rectangle(x, y, winW, winH);
+    }
+
+    /// <summary>
     /// True when the cursor is inside the top-center reveal strip of the fullscreen monitor.
     /// </summary>
     public static bool IsInFullScreenExitTriggerZone(Point cursor, Rectangle screenBounds, int overlayWidth, int triggerHeight = 48)
@@ -1794,7 +1829,18 @@ public sealed class RdpChildSessionHost : IDisposable
         private readonly GameMouseCapture _gameMouse = new();
         private readonly Panel _muteHost;
         private readonly Button _muteButton;
+        private readonly Panel _pinHost;
+        private readonly Button _pinButton;
+        private readonly Panel _miniHost;
+        private readonly Button _miniButton;
         private readonly DirectViewSurface _directView = new();
+        private readonly System.Windows.Forms.Timer _viewportSettleTimer;
+        private bool _isTopMost;
+        private bool _isMiniMode;
+        private bool _savedTopMostBeforeMini;
+        private Point _savedNormalLocationBeforeMini;
+        private Size _savedNormalSizeBeforeMini;
+        private FormWindowState _savedNormalStateBeforeMini = FormWindowState.Normal;
         private bool _directViewEnabled;
         private int _directViewCounter;
         private bool _fpsEnabled;
@@ -2040,6 +2086,10 @@ public sealed class RdpChildSessionHost : IDisposable
             (_gameMouseHost, _gameMouseButton) = CreateBarButton(ToggleGameMouse);
             (_muteHost, _muteButton) = CreateBarButton(ToggleAudioMuted);
             _muteButton.Font = new Font("Segoe MDL2 Assets", 11f, FontStyle.Regular);
+            (_pinHost, _pinButton) = CreateBarButton(ToggleTopMost);
+            _pinButton.Font = new Font("Segoe MDL2 Assets", 10.5f, FontStyle.Regular);
+            (_miniHost, _miniButton) = CreateBarButton(ToggleMiniMode);
+            _miniButton.Font = new Font("Segoe MDL2 Assets", 10.5f, FontStyle.Regular);
 
             // WinForms DockStyle.Left/Right order: controls added LAST dock closest to the outer edge.
             _topBar.Controls.Add(_resolutionLabel);
@@ -2049,11 +2099,22 @@ public sealed class RdpChildSessionHost : IDisposable
             _topBar.Controls.Add(_gameMouseHost);
             _topBar.Controls.Add(_startHost);
             _topBar.Controls.Add(_switcherHost);
+            _topBar.Controls.Add(_pinHost);
+            _topBar.Controls.Add(_miniHost);
             _topBar.Controls.Add(_fullScreenHost);
             _topBar.Controls.Add(_minimizeButton);
             _topBar.Controls.Add(_maximizeButton);
             _topBar.Controls.Add(_closeButton);
             ApplyTopBarDpiLayout();
+
+            _viewportSettleTimer = new System.Windows.Forms.Timer { Interval = 60 };
+            _viewportSettleTimer.Tick += (_, _) =>
+            {
+                _viewportSettleTimer.Stop();
+                if (IsDisposed || _axHost is null || _axHost.IsDisposed) return;
+                if (_directView.IsAttachedInside)
+                    _directView.Reposition(_axHost.ClientSize);
+            };
 
             _viewportHost = new Panel
             {
@@ -2332,6 +2393,13 @@ public sealed class RdpChildSessionHost : IDisposable
                 var mmi = Marshal.PtrToStructure<MINMAXINFO>(m.LParam);
                 mmi.ptMaxPosition = new POINT { X = wa.Left - mb.Left, Y = wa.Top - mb.Top };
                 mmi.ptMaxSize = new POINT { X = wa.Width, Y = wa.Height };
+                // Portrait secondary monitors can be taller than the primary monitor; expand ptMaxTrackSize
+                // so Windows does not clamp the window height to the primary monitor's height.
+                mmi.ptMaxTrackSize = new POINT
+                {
+                    X = Math.Max(mmi.ptMaxTrackSize.X, mb.Width + 24),
+                    Y = Math.Max(mmi.ptMaxTrackSize.Y, mb.Height + 24)
+                };
                 Marshal.StructureToPtr(mmi, m.LParam, true);
                 m.Result = IntPtr.Zero;
                 return;
@@ -2340,7 +2408,8 @@ public sealed class RdpChildSessionHost : IDisposable
             if (m.Msg == WM_NCHITTEST && !_isFullScreen && WindowState == FormWindowState.Normal)
             {
                 base.WndProc(ref m);
-                var pt = PointToClient(new Point(m.LParam.ToInt32() & 0xFFFF, (m.LParam.ToInt32() >> 16) & 0xFFFF));
+                var lp = m.LParam.ToInt32();
+                var pt = PointToClient(new Point(unchecked((short)(lp & 0xFFFF)), unchecked((short)((lp >> 16) & 0xFFFF))));
                 var grip = Math.Max(6, ScalePx(6));
                 var left = pt.X <= grip;
                 var right = pt.X >= ClientSize.Width - grip;
@@ -2378,6 +2447,7 @@ public sealed class RdpChildSessionHost : IDisposable
         protected override void OnDpiChanged(DpiChangedEventArgs e)
         {
             base.OnDpiChanged(e);
+            _lastSmartSizing = null;
             ApplyTopBarDpiLayout();
             LayoutViewport();
         }
@@ -2386,12 +2456,13 @@ public sealed class RdpChildSessionHost : IDisposable
 
         private void ApplyTopBarDpiLayout()
         {
-            var barHeight = ScalePx(38);
-            var captionWidth = ScalePx(44);
+            var barHeight = _isMiniMode ? ScalePx(28) : ScalePx(38);
+            var captionWidth = _isMiniMode ? ScalePx(34) : ScalePx(44);
             var textHeight = TextRenderer.MeasureText(
                 string.IsNullOrEmpty(_fullScreenButton.Text) ? "Full Screen" : _fullScreenButton.Text,
                 _fullScreenButton.Font).Height;
-            barHeight = Math.Max(barHeight, textHeight + ScalePx(16));
+            if (!_isMiniMode)
+                barHeight = Math.Max(barHeight, textHeight + ScalePx(16));
 
             _topBar.Height = barHeight;
             _topBar.Padding = new Padding(0);
@@ -2410,16 +2481,22 @@ public sealed class RdpChildSessionHost : IDisposable
             _minimizeButton.Width = captionWidth;
 
             var fsPadX = ScalePx(12);
-            var fsPadY = ScalePx(5);
+            var fsPadY = _isMiniMode ? ScalePx(3) : ScalePx(5);
             _fullScreenHost.Padding = new Padding(0, fsPadY, ScalePx(8), fsPadY);
             _fullScreenButton.Padding = new Padding(fsPadX, 0, fsPadX, 0);
-            _barButtonHeight = barHeight - fsPadY * 2;
+            _barButtonHeight = Math.Max(ScalePx(20), barHeight - fsPadY * 2);
             _fullScreenButton.MinimumSize = new Size(0, _barButtonHeight);
-            foreach (var (barHost, barButton) in new[] { (_switcherHost, _switcherButton), (_startHost, _startButton), (_gameMouseHost, _gameMouseButton), (_muteHost, _muteButton) })
+            foreach (var (barHost, barButton) in new[] { (_switcherHost, _switcherButton), (_startHost, _startButton), (_gameMouseHost, _gameMouseButton), (_muteHost, _muteButton), (_pinHost, _pinButton), (_miniHost, _miniButton) })
             {
-                barHost.Padding = new Padding(0, fsPadY, ScalePx(8), fsPadY);
+                barHost.Padding = new Padding(0, fsPadY, _isMiniMode ? ScalePx(4) : ScalePx(8), fsPadY);
                 barButton.Padding = new Padding(fsPadX, 0, fsPadX, 0);
-                barButton.MinimumSize = new Size(0, barHeight - fsPadY * 2);
+                barButton.MinimumSize = new Size(0, _barButtonHeight);
+            }
+            foreach (var squareButton in new[] { _pinButton, _miniButton })
+            {
+                squareButton.MinimumSize = new Size(_barButtonHeight, _barButtonHeight);
+                squareButton.MaximumSize = new Size(_barButtonHeight, 0);
+                squareButton.Padding = Padding.Empty;
             }
             SetCommandButtonTexts(); // the compact buttons' own padding and size
             _topBar.PerformLayout();
@@ -2499,6 +2576,136 @@ public sealed class RdpChildSessionHost : IDisposable
             _muteButton.Text = _audioMuted ? "\uE74F" : "\uE767";
             _muteButton.ForeColor = _audioMuted ? Color.FromArgb(160, 160, 170) : Color.FromArgb(240, 240, 245);
             _barToolTip.SetToolTip(_muteButton, Loc.Get(_audioMuted ? "Child_PreviewUnmuteTip" : "Child_PreviewMuteTip"));
+        }
+
+        private void ToggleTopMost()
+        {
+            _isTopMost = !_isTopMost;
+            ApplyTopMostState();
+            UpdatePinButton();
+        }
+
+        private void ApplyTopMostState()
+        {
+            var desired = _isTopMost && _previewVisible && !_isFullScreen;
+            if (TopMost != desired)
+                TopMost = desired;
+        }
+
+        private void UpdatePinButton()
+        {
+            // Segoe MDL2 Assets: E718 Pin, E77A Unpin.
+            _pinButton.Text = _isTopMost ? "\uE77A" : "\uE718";
+            _pinButton.BackColor = _isTopMost ? Color.FromArgb(37, 99, 235) : Color.FromArgb(42, 42, 48);
+            _pinButton.FlatAppearance.BorderColor = _isTopMost ? Color.FromArgb(59, 130, 246) : Color.FromArgb(68, 68, 76);
+            _pinButton.ForeColor = _isTopMost ? Color.White : Color.FromArgb(220, 220, 228);
+            _barToolTip.SetToolTip(_pinButton, Loc.Get(_isTopMost ? "Child_PreviewUnpinTip" : "Child_PreviewPinTip"));
+        }
+
+        private void ToggleMiniMode()
+        {
+            if (!_previewVisible || IsDisposed) return;
+
+            if (!_isMiniMode)
+            {
+                if (_isFullScreen)
+                    ExitFullScreen();
+
+                _savedNormalStateBeforeMini = WindowState;
+                if (WindowState == FormWindowState.Normal && Opacity > 0.5 && Location.X > -10000)
+                {
+                    _savedNormalLocationBeforeMini = Location;
+                    _savedNormalSizeBeforeMini = Size;
+                }
+                else
+                {
+                    _savedNormalLocationBeforeMini = _lastVisibleLocation;
+                    _savedNormalSizeBeforeMini = _lastVisibleSize;
+                }
+                _savedTopMostBeforeMini = _isTopMost;
+
+                _isMiniMode = true;
+                _isTopMost = true;
+                ApplyMiniModeChrome();
+
+                var screen = Screen.FromControl(this);
+                var miniBounds = ComputeMiniWindowBounds(
+                    _desktopWidth,
+                    _desktopHeight,
+                    _topBar.Height,
+                    borderThickness: 1,
+                    screen.WorkingArea,
+                    targetViewportWidth: ScalePx(420),
+                    margin: ScalePx(20));
+
+                SuspendLayout();
+                WindowState = FormWindowState.Normal;
+                MinimumSize = new Size(ScalePx(240), ScalePx(135) + _topBar.Height + 2);
+                Bounds = miniBounds;
+                ResumeLayout(performLayout: true);
+
+                ApplyTopMostState();
+                UpdatePinButton();
+                UpdateMiniButton();
+                UpdateWindowChromeState();
+                LayoutViewport();
+                BeginInvoke(() => LayoutViewport());
+            }
+            else
+            {
+                _isMiniMode = false;
+                _isTopMost = _savedTopMostBeforeMini;
+                ApplyMiniModeChrome();
+
+                SuspendLayout();
+                MinimumSize = new Size(ScalePx(480), ScalePx(320));
+                WindowState = FormWindowState.Normal;
+                if (!_savedNormalSizeBeforeMini.IsEmpty)
+                {
+                    Size = _savedNormalSizeBeforeMini;
+                    Location = _savedNormalLocationBeforeMini;
+                }
+                ResumeLayout(performLayout: true);
+
+                if (_savedNormalStateBeforeMini == FormWindowState.Maximized)
+                {
+                    var screen = Screen.FromControl(this);
+                    var wa = screen.WorkingArea;
+                    MaximizedBounds = new Rectangle(wa.Left - screen.Bounds.Left, wa.Top - screen.Bounds.Top, wa.Width, wa.Height);
+                    WindowState = FormWindowState.Maximized;
+                }
+
+                ApplyTopMostState();
+                UpdatePinButton();
+                UpdateMiniButton();
+                UpdateWindowChromeState();
+                LayoutViewport();
+                BeginInvoke(() => LayoutViewport());
+            }
+        }
+
+        private void ApplyMiniModeChrome()
+        {
+            var showFullControls = !_isMiniMode;
+            _muteHost.Visible = showFullControls;
+            _gameMouseHost.Visible = showFullControls;
+            _startHost.Visible = showFullControls;
+            _switcherHost.Visible = showFullControls;
+            _fullScreenHost.Visible = showFullControls;
+            _minimizeButton.Visible = showFullControls;
+            _maximizeButton.Visible = showFullControls;
+            _titleLabel.Visible = showFullControls && _barLevel < 2;
+            ApplyTopBarDpiLayout();
+        }
+
+        private void UpdateMiniButton()
+        {
+            // Segoe MDL2 Assets: E8A7 OpenInNewWindow (PiP), E73F BackToWindow (Restore).
+            _miniButton.Text = _isMiniMode ? "\uE73F" : "\uE8A7";
+            _miniButton.BackColor = _isMiniMode ? Color.FromArgb(37, 99, 235) : Color.FromArgb(42, 42, 48);
+            _miniButton.FlatAppearance.BorderColor = _isMiniMode ? Color.FromArgb(59, 130, 246) : Color.FromArgb(68, 68, 76);
+            _miniButton.ForeColor = _isMiniMode ? Color.White : Color.FromArgb(220, 220, 228);
+            _barToolTip.SetToolTip(_miniButton, Loc.Get(_isMiniMode ? "Child_PreviewExitMiniTip" : "Child_PreviewMiniTip"));
         }
 
         /// <summary>
@@ -2709,6 +2916,14 @@ public sealed class RdpChildSessionHost : IDisposable
         private void UpdateBarCompactness()
         {
             if (_updatingCompactness || _topBar is null || _resolutionLabel is null || _barButtonHeight <= 0) return;
+            if (_isMiniMode)
+            {
+                var miniMinW = ScalePx(240);
+                var miniMinH = ScalePx(135) + _topBar.Height + 2;
+                if (MinimumSize.Width != miniMinW || MinimumSize.Height != miniMinH)
+                    MinimumSize = new Size(miniMinW, miniMinH);
+                return;
+            }
             _updatingCompactness = true;
             _topBar.SuspendLayout();
             try
@@ -2748,7 +2963,7 @@ public sealed class RdpChildSessionHost : IDisposable
         {
             var width = _iconBox.Width + (_titleLabel.Visible ? _titleLabel.Width : 0)
                         + _closeButton.Width + _maximizeButton.Width + _minimizeButton.Width;
-            foreach (var (host, button) in new[] { (_fullScreenHost, _fullScreenButton), (_switcherHost, _switcherButton), (_startHost, _startButton), (_gameMouseHost, _gameMouseButton), (_muteHost, _muteButton) })
+            foreach (var (host, button) in new[] { (_fullScreenHost, _fullScreenButton), (_miniHost, _miniButton), (_pinHost, _pinButton), (_switcherHost, _switcherButton), (_startHost, _startButton), (_gameMouseHost, _gameMouseButton), (_muteHost, _muteButton) })
             {
                 if (!host.Visible) continue;
                 width += button.GetPreferredSize(Size.Empty).Width + host.Padding.Horizontal;
@@ -2766,6 +2981,8 @@ public sealed class RdpChildSessionHost : IDisposable
             _barToolTip.SetToolTip(_startButton, Loc.Get("Child_PreviewStartTip"));
             UpdateGameMouseButton();
             UpdateMuteButton();
+            UpdatePinButton();
+            UpdateMiniButton();
             ApplyTopBarDpiLayout();
             _exitOverlay.UpdateLocalization();
             if (_isFullScreen && !_fullScreenBounds.IsEmpty)
@@ -2798,33 +3015,55 @@ public sealed class RdpChildSessionHost : IDisposable
             var bounds = ComputeScaledViewportBounds(containerSize, _desktopWidth, _desktopHeight);
             if (!bounds.IsEmpty)
             {
+                // Apply SmartSizing / ZoomLevel transitions BEFORE setting host.Bounds so mstscax
+                // recalculates downscaling cleanly when shrinking or moving to a narrower portrait monitor.
+                var smartSizingFlipped = ApplyViewportScaling(containerSize, host as RdpAxHost, ref bounds);
                 if (host.Bounds != bounds)
                 {
                     host.Bounds = bounds;
                 }
-                ApplyViewportScaling(containerSize, host as RdpAxHost);
+                else if (smartSizingFlipped)
+                {
+                    host.PerformLayout();
+                }
+
                 if (_directView is not null)
                 {
-                    if (_directView.IsAttachedInside) _directView.Reposition();
+                    if (_directView.IsAttachedInside) _directView.Reposition(bounds.Size);
                     else if (_directView.Bounds != bounds) _directView.Bounds = bounds;
+                }
+
+                if (_viewportSettleTimer is not null && !IsDisposed && _directView is { IsAttachedInside: true })
+                {
+                    _viewportSettleTimer.Stop();
+                    _viewportSettleTimer.Start();
                 }
             }
         }
 
-        private void ApplyViewportScaling(Size containerSize, RdpAxHost? target = null)
+        private bool ApplyViewportScaling(Size containerSize, RdpAxHost? target, ref Rectangle bounds)
         {
             var host = target ?? _axHost;
             if (host is null || host.IsDisposed || !host.IsHandleCreated || TryGetConnectedState() != 1)
-                return;
+                return false;
             if (host.TryGetOcx() is not { } ocx)
-                return;
+                return false;
 
             var (useSmartSizing, zoomLevel) = ComputeRdpScaling(containerSize, _desktopWidth, _desktopHeight);
             if (_lastSmartSizing == useSmartSizing && _lastAppliedZoomLevel == zoomLevel)
-                return;
+            {
+                if (!useSmartSizing && _lastAppliedZoomLevel > 100u)
+                {
+                    var exactW = Math.Clamp((int)Math.Floor(_desktopWidth * (_lastAppliedZoomLevel / 100.0)), 1, containerSize.Width);
+                    var exactH = Math.Clamp((int)Math.Floor(_desktopHeight * (_lastAppliedZoomLevel / 100.0)), 1, containerSize.Height);
+                    bounds = new Rectangle((containerSize.Width - exactW) / 2, (containerSize.Height - exactH) / 2, exactW, exactH);
+                }
+                return false;
+            }
 
             try
             {
+                var previousSmartSizing = _lastSmartSizing;
                 dynamic rdp = ocx;
                 dynamic adv = rdp.AdvancedSettings9;
                 if (useSmartSizing)
@@ -2848,21 +3087,19 @@ public sealed class RdpChildSessionHost : IDisposable
                     {
                         var exactW = Math.Clamp((int)Math.Floor(_desktopWidth * (appliedZoom / 100.0)), 1, containerSize.Width);
                         var exactH = Math.Clamp((int)Math.Floor(_desktopHeight * (appliedZoom / 100.0)), 1, containerSize.Height);
-                        var exactRect = new Rectangle((containerSize.Width - exactW) / 2, (containerSize.Height - exactH) / 2, exactW, exactH);
-                        if (host.Bounds != exactRect)
-                        {
-                            host.Bounds = exactRect;
-                        }
+                        bounds = new Rectangle((containerSize.Width - exactW) / 2, (containerSize.Height - exactH) / 2, exactW, exactH);
                     }
                     zoomLevel = appliedZoom;
                 }
                 _lastSmartSizing = useSmartSizing;
                 _lastAppliedZoomLevel = zoomLevel;
                 DiagnosticLog?.Invoke($"子会话视图缩放: container={containerSize.Width}x{containerSize.Height}, smartSizing={useSmartSizing}, zoom={zoomLevel}%");
+                return previousSmartSizing != useSmartSizing;
             }
             catch (Exception ex)
             {
                 DiagnosticLog?.Invoke($"子会话视图缩放异常（忽略）: {ex.Message}");
+                return false;
             }
         }
 
@@ -3301,6 +3538,7 @@ public sealed class RdpChildSessionHost : IDisposable
 
                 // Keep the window shown off-screen with Opacity=0 rather than minimized
                 // so Windows does not suspend Child Session desktop rendering.
+                ApplyTopMostState();
                 Opacity = 0.0;
                 ShowInTaskbar = false;
                 WindowState = FormWindowState.Normal;
@@ -3452,6 +3690,8 @@ public sealed class RdpChildSessionHost : IDisposable
                 WindowState = FormWindowState.Maximized;
             }
             UpdateWindowChromeState();
+            ApplyTopMostState();
+            _lastSmartSizing = null;
             Activate();
             LayoutViewport();
             BeginInvoke(() => LayoutViewport());
@@ -3492,6 +3732,8 @@ public sealed class RdpChildSessionHost : IDisposable
                 _iconImage?.Dispose();
                 _fullScreenHoverTimer.Stop();
                 _fullScreenHoverTimer.Dispose();
+                _viewportSettleTimer.Stop();
+                _viewportSettleTimer.Dispose();
                 _gameMouseTimer.Stop();
                 _gameMouseTimer.Dispose();
                 _gameMouse.Dispose();

@@ -82,6 +82,7 @@ internal static partial class Translations
         ["Scripts_QueueToggleTooltip"] = "加入手动和定时队列。关闭后仍可配置和运行任务。",
         ["Scripts_QueueTaskTooltip"] = "选择手动和队列运行的任务",
         ["Scripts_QueueInstanceTooltip"] = "要执行的实例（在该软件中保存的实例）；默认执行软件中设置为自动执行的实例",
+        ["Scripts_QueueBetterGiProfileTooltip"] = "要执行的 BetterGI 一条龙配置（读取自 User/OneDragon）；默认执行 BetterGI 当前选中的配置",
         ["Scripts_ResolutionTooltip"] = "执行任务前调整游戏分辨率",
         ["Scripts_SessionModeTooltip"] = "选择任务运行位置。打开界面始终使用主桌面。",
         ["Scripts_DesktopSessionSingle"] = "游戏 PC 端（非模拟器，单选）",
@@ -179,7 +180,9 @@ internal static partial class Translations
         ["Custom_EditTitle"] = "编辑自定义脚本",
         ["Custom_AddButton"] = "添加",
         ["Custom_FormSubtitle"] = "已根据文件自动填写，一般直接点击「添加」即可。",
-        ["Custom_NameLabel"] = "名称",
+        ["Custom_NameLabel"] = "名称",
+        ["Custom_NotesLabel"] = "备注（可选）",
+        ["Custom_NotesPlaceholder"] = "如：大号日常 / 一条龙配置B（直接显示在项目卡片上，方便区分）",
         ["Custom_ScriptLabel"] = "脚本",
         ["Custom_Change"] = "更换…",
         ["Custom_ArgumentsLabel"] = "启动参数",
@@ -413,6 +416,10 @@ internal static partial class Translations
         ["Child_RdpServiceReconnectFailed"] = "远程桌面服务停止后未能重新连接子会话：{0}",
         ["Child_PreviewMuteTip"] = "子会话声音已开启，点击静音（此窗口隐藏或不在前台时始终静音）",
         ["Child_PreviewUnmuteTip"] = "子会话已静音，点击开启声音（此窗口隐藏或不在前台时仍保持静音）",
+        ["Child_PreviewPinTip"] = "置顶预览窗口（始终显示在最前）",
+        ["Child_PreviewUnpinTip"] = "取消窗口置顶",
+        ["Child_PreviewMiniTip"] = "切换到置顶迷你小窗",
+        ["Child_PreviewExitMiniTip"] = "恢复正常预览窗口",
         ["Child_QuickStart"] = "启动",
         ["Child_QuickStartTip"] = "启动子会话并打开画面",
         ["Child_QuickView"] = "查看",

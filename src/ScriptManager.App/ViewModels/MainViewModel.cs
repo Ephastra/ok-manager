@@ -1172,9 +1172,14 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 var runManifest = task is null ? ManifestService.CreateQueueRunManifest(script.Manifest) : script.Manifest;
                 // ok-script: run the chosen task in console mode and exit when it is done.
                 // MaaFramework (MXU / MFAAvalonia): run the chosen instance instead of the auto-run one.
+                // BetterGI: pass the chosen One-Dragon profile name after startOneDragon.
                 var arguments = task is not null
                     ? OkScriptTaskService.AppendTaskArguments(script.Manifest.Arguments, task, resize)
-                    : instance is not null ? MaaInstanceService.AppendInstanceArgument(runManifest.Arguments, instance) : null;
+                    : instance is not null
+                        ? BetterGiOneDragonService.SupportsProfiles(script.Manifest)
+                            ? BetterGiOneDragonService.AppendProfileArgument(runManifest.Arguments, instance)
+                            : MaaInstanceService.AppendInstanceArgument(runManifest.Arguments, instance)
+                        : null;
 
                 SetQueueStatus(script, QueueItemStatus.Running);
                 script.RunState = ScriptRunState.Running;

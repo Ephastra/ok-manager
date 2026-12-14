@@ -191,7 +191,7 @@ public static class CustomScriptService
         {
             Id = definition.Id,
             Name = definition.Name.Trim(),
-            Description = scriptPath,
+            Description = !string.IsNullOrWhiteSpace(definition.Notes) ? definition.Notes.Trim() : scriptPath,
             Category = "Custom",
             Icon = string.IsNullOrWhiteSpace(definition.IconPath) || !File.Exists(definition.IconPath) ? null : definition.IconPath,
             Source = new DownloadSource { Type = DownloadSourceType.Custom },

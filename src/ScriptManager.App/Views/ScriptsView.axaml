@@ -763,6 +763,12 @@
                                 </StackPanel>
 
                                 <StackPanel Spacing="4">
+                                    <TextBlock Text="{Binding [Custom_NotesLabel], Source={x:Static loc:Loc.Instance}}" FontWeight="SemiBold" />
+                                    <TextBox Text="{Binding Notes}" AutomationProperties.Name="{Binding [Custom_NotesLabel], Source={x:Static loc:Loc.Instance}}"
+                                             PlaceholderText="{Binding [Custom_NotesPlaceholder], Source={x:Static loc:Loc.Instance}}" />
+                                </StackPanel>
+
+                                <StackPanel Spacing="4">
                                     <TextBlock Text="{Binding [Custom_ScriptLabel], Source={x:Static loc:Loc.Instance}}" FontWeight="SemiBold" />
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                         <TextBox Text="{Binding ScriptPath}" IsReadOnly="True" AutomationProperties.Name="{Binding [Custom_ScriptLabel], Source={x:Static loc:Loc.Instance}}" />

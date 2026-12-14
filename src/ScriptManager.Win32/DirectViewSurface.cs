@@ -42,6 +42,7 @@ internal sealed unsafe class DirectViewSurface : Control
 
     private nint _container;
     private nint _inputWindow;
+    private System.Drawing.Size _lastTargetSize;
 
     /// <summary>Whether the surface sits inside the Remote Desktop control (see <see cref="AttachInside"/>).</summary>
     public bool IsAttachedInside => _container != 0 && IsHandleCreated && IsWindow(_container) && GetParent(Handle) == _container;
@@ -59,17 +60,41 @@ internal sealed unsafe class DirectViewSurface : Control
         if (GetParent(Handle) != container) SetParent(Handle, container);
         _container = container;
         _inputWindow = input;
-        Reposition();
+        Reposition(axHost.ClientSize);
         return true;
     }
 
-    /// <summary>Fills the control and goes back just below its input window, after a resize or when shown.</summary>
-    public void Reposition()
+    /// <summary>
+    /// Sizes the surface to match the visible viewport and keeps it just below the input window.
+    /// Passing <paramref name="targetSize"/> avoids reading a stale or oversized <c>UIContainerClass</c> rect
+    /// while mstscax is still processing a resize asynchronously on its worker thread.
+    /// </summary>
+    public void Reposition(System.Drawing.Size? targetSize = null)
     {
+        if (targetSize is { Width: > 0, Height: > 0 } explicitSize)
+            _lastTargetSize = explicitSize;
+
         if (!IsAttachedInside) return;
-        if (!GetClientRect(_container, out var r)) return;
+
+        int width;
+        int height;
+        if (_lastTargetSize is { Width: > 0, Height: > 0 })
+        {
+            width = _lastTargetSize.Width;
+            height = _lastTargetSize.Height;
+        }
+        else if (GetClientRect(_container, out var r))
+        {
+            width = r.Right - r.Left;
+            height = r.Bottom - r.Top;
+        }
+        else
+        {
+            return;
+        }
+
         const uint SWP_NOACTIVATE = 0x0010, SWP_NOOWNERZORDER = 0x0200;
-        SetWindowPos(Handle, _inputWindow, 0, 0, r.Right - r.Left, r.Bottom - r.Top, SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+        SetWindowPos(Handle, _inputWindow, 0, 0, width, height, SWP_NOACTIVATE | SWP_NOOWNERZORDER);
     }
 
     /// <summary>

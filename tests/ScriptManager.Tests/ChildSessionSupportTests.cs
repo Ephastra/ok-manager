@@ -421,4 +421,33 @@ public sealed class ChildSessionSupportTests
             if (File.Exists(tempFile)) File.Delete(tempFile);
         }
     }
+
+    [Fact]
+    public void ComputeScaledViewportBounds_PortraitSecondaryMonitor_ScalesToFitWidthWithoutClipping()
+    {
+        // Issue #61: 1920x1080 child session on a 1200x1920 portrait secondary monitor.
+        var (useSmartSizing, zoom) = RdpChildSessionHost.ComputeRdpScaling(new System.Drawing.Size(1200, 1920), 1920, 1080);
+        Assert.True(useSmartSizing);
+        Assert.Equal(100u, zoom);
+
+        var bounds = RdpChildSessionHost.ComputeScaledViewportBounds(new System.Drawing.Size(1200, 1920), 1920, 1080);
+        Assert.Equal(1200, bounds.Width);
+        Assert.Equal(675, bounds.Height);
+        Assert.Equal(0, bounds.X);
+        Assert.True(bounds.Y > 0 && bounds.Bottom <= 1920);
+    }
+
+    [Fact]
+    public void ComputeMiniWindowBounds_MatchesAspectRatioAndAnchorsBottomRight()
+    {
+        var wa = new System.Drawing.Rectangle(0, 0, 2560, 1540);
+        var bounds = RdpChildSessionHost.ComputeMiniWindowBounds(1920, 1080, topBarHeight: 28, borderThickness: 1, wa, targetViewportWidth: 420, margin: 20);
+
+        // Viewport 420x236 + 2px border + 28px top bar = 422x266
+        Assert.Equal(422, bounds.Width);
+        Assert.Equal(266, bounds.Height);
+        Assert.Equal(wa.Right - 422 - 20, bounds.X);
+        Assert.Equal(wa.Bottom - 266 - 20, bounds.Y);
+        Assert.True(wa.Contains(bounds));
+    }
 }

@@ -654,9 +654,10 @@ public partial class ScriptItemViewModel : ViewModelBase
 
     partial void OnRunStateChanged(ScriptRunState oldValue, ScriptRunState newValue)
     {
-        // Instances are made in the launcher itself (e.g. after 打开): list them again once it stops running.
+        // Instances/profiles are made in the launcher itself (e.g. after 打开): list them again once it stops running.
         if (oldValue == ScriptRunState.Running && newValue != ScriptRunState.Running &&
-            IsInstalled && !HasOneTimeTasks && MaaInstanceService.SupportsInstances(Manifest))
+            IsInstalled && !HasOneTimeTasks &&
+            (MaaInstanceService.SupportsInstances(Manifest) || BetterGiOneDragonService.SupportsProfiles(Manifest)))
             RefreshOneTimeTasks();
     }
 
@@ -733,7 +734,12 @@ public partial class ScriptItemViewModel : ViewModelBase
 
     public bool CanEditRunSettings => !IsBusy && !IsRunning && !IsSingleRun;
 
-    public string TaskPickerTooltip => Loc.Get(!HasOneTimeTasks && MaaInstanceService.SupportsInstances(Manifest) ? "Scripts_QueueInstanceTooltip" : "Scripts_QueueTaskTooltip");
+    public string TaskPickerTooltip => Loc.Get(
+        !HasOneTimeTasks && BetterGiOneDragonService.SupportsProfiles(Manifest)
+            ? "Scripts_QueueBetterGiProfileTooltip"
+            : !HasOneTimeTasks && MaaInstanceService.SupportsInstances(Manifest)
+                ? "Scripts_QueueInstanceTooltip"
+                : "Scripts_QueueTaskTooltip");
 
     /// <summary>A manual task uses the Run task slot for Stop.</summary>
     [ObservableProperty]
@@ -929,7 +935,7 @@ public partial class ScriptItemViewModel : ViewModelBase
             var task = OkScriptTaskService.SelectDefaultTask(OneTimeTasks, queueArguments: Manifest.QueueArguments);
             defaultOption = options.First(o => o.Task == task);
         }
-        else if (MaaInstanceService.SupportsInstances(Manifest))
+        else if (MaaInstanceService.SupportsInstances(Manifest) || BetterGiOneDragonService.SupportsProfiles(Manifest))
         {
             defaultOption = QueueTaskOption.CreateDefaultInstance();
             options = [defaultOption, .. MaaInstances.Select(QueueTaskOption.CreateInstance)];
@@ -960,8 +966,12 @@ public partial class ScriptItemViewModel : ViewModelBase
         OneTimeTasks = IsInstalled
             ? OkScriptTaskService.FilterQueueTasks(OkScriptTaskService.LoadTasks(InstallDirectory))
             : Array.Empty<OkScriptTask>();
-        MaaInstances = IsInstalled && OneTimeTasks.Count == 0 && MaaInstanceService.SupportsInstances(Manifest)
-            ? MaaInstanceService.LoadInstanceNames(InstallDirectory)
+        MaaInstances = IsInstalled && OneTimeTasks.Count == 0
+            ? MaaInstanceService.SupportsInstances(Manifest)
+                ? MaaInstanceService.LoadInstanceNames(InstallDirectory)
+                : BetterGiOneDragonService.SupportsProfiles(Manifest)
+                    ? BetterGiOneDragonService.LoadProfileNames(InstallDirectory)
+                    : Array.Empty<string>()
             : Array.Empty<string>();
         OnPropertyChanged(nameof(OneTimeTasks));
         OnPropertyChanged(nameof(HasOneTimeTasks));

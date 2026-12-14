@@ -229,6 +229,9 @@ public sealed class CustomProjectDefinition
     public string Id { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
 
+    /// <summary>Optional user notes shown on the project card to distinguish multiple custom scripts.</summary>
+    public string? Notes { get; set; }
+
     /// <summary>Full path of the .exe, .bat, .cmd, .ps1 or .py file to run.</summary>
     public string ScriptPath { get; set; } = string.Empty;
     public string Arguments { get; set; } = string.Empty;

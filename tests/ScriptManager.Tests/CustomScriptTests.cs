@@ -254,6 +254,28 @@ public sealed class CustomScriptTests : IDisposable
         Assert.Equal(script, paths.ResolveExecutablePath(manifest));
     }
 
+    [Fact]
+    public void CreateManifest_UsesNotesAsDescriptionWhenProvided()
+    {
+        var script = WriteFile(@"bgi\BetterGI.exe", "MZ");
+        var withNotes = CustomScriptService.CreateManifest(new CustomProjectDefinition
+        {
+            Id = "custom-notes",
+            Name = "BetterGI",
+            Notes = "  Account B daily  ",
+            ScriptPath = script
+        });
+        var withoutNotes = CustomScriptService.CreateManifest(new CustomProjectDefinition
+        {
+            Id = "custom-nonotes",
+            Name = "BetterGI",
+            ScriptPath = script
+        });
+
+        Assert.Equal("Account B daily", withNotes.Description);
+        Assert.Equal(Path.GetFullPath(script), withoutNotes.Description);
+    }
+
     [Theory]
     [InlineData("farm.bat", "@echo off\r\necho custom-bat-ran %1\r\n")]
     [InlineData("farm.ps1", "Write-Output \"custom-ps1-ran $($args[0])\"")]

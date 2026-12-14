@@ -82,6 +82,7 @@ internal static partial class Translations
         ["Scripts_QueueToggleTooltip"] = "加入手動和排程佇列。關閉後仍可設定和執行任務。",
         ["Scripts_QueueTaskTooltip"] = "選擇手動和佇列執行的任務",
         ["Scripts_QueueInstanceTooltip"] = "要執行的實例（在該軟體中儲存的實例）；預設執行軟體中設定為自動執行的實例",
+        ["Scripts_QueueBetterGiProfileTooltip"] = "要執行的 BetterGI 一條龍設定（讀取自 User/OneDragon）；預設執行 BetterGI 目前選取的設定",
         ["Scripts_ResolutionTooltip"] = "執行任務前調整遊戲解析度",
         ["Scripts_SessionModeTooltip"] = "選擇任務執行位置。開啟介面一律使用主桌面。",
         ["Scripts_DesktopSessionSingle"] = "遊戲 PC 端（非模擬器，單選）",
@@ -179,7 +180,9 @@ internal static partial class Translations
         ["Custom_EditTitle"] = "編輯自訂腳本",
         ["Custom_AddButton"] = "新增",
         ["Custom_FormSubtitle"] = "已依據檔案自動填寫，一般直接點選「新增」即可。",
-        ["Custom_NameLabel"] = "名稱",
+        ["Custom_NameLabel"] = "名稱",
+        ["Custom_NotesLabel"] = "備註（選填）",
+        ["Custom_NotesPlaceholder"] = "如：主帳號日常 / 一條龍設定B（直接顯示在專案卡片上，方便區分）",
         ["Custom_ScriptLabel"] = "腳本",
         ["Custom_Change"] = "更換…",
         ["Custom_ArgumentsLabel"] = "啟動參數",
@@ -413,6 +416,10 @@ internal static partial class Translations
         ["Child_RdpServiceReconnectFailed"] = "遠端桌面服務停止後未能重新連線子工作階段：{0}",
         ["Child_PreviewMuteTip"] = "子工作階段聲音已開啟，點擊靜音（此視窗隱藏或不在前景時一律靜音）",
         ["Child_PreviewUnmuteTip"] = "子工作階段已靜音，點擊開啟聲音（此視窗隱藏或不在前景時仍保持靜音）",
+        ["Child_PreviewPinTip"] = "置頂預覽視窗（一律顯示在最前）",
+        ["Child_PreviewUnpinTip"] = "取消視窗置頂",
+        ["Child_PreviewMiniTip"] = "切換至置頂迷你小窗",
+        ["Child_PreviewExitMiniTip"] = "恢復正常預覽視窗",
         ["Child_QuickStart"] = "啟動",
         ["Child_QuickStartTip"] = "啟動子工作階段並開啟畫面",
         ["Child_QuickView"] = "查看",

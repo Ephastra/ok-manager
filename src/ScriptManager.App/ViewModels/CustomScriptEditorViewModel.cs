@@ -27,6 +27,7 @@ public sealed partial class CustomScriptEditorViewModel : ViewModelBase
     {
         EditingId = existing.Id;
         _name = existing.Name;
+        _notes = existing.Notes ?? string.Empty;
         _scriptPath = existing.ScriptPath;
         _arguments = existing.Arguments;
         _workingDirectory = existing.WorkingDirectory ?? string.Empty;
@@ -54,6 +55,9 @@ public sealed partial class CustomScriptEditorViewModel : ViewModelBase
 
     [ObservableProperty]
     private string _name = string.Empty;
+
+    [ObservableProperty]
+    private string _notes = string.Empty;
 
     partial void OnNameChanged(string value)
     {
@@ -148,6 +152,7 @@ public sealed partial class CustomScriptEditorViewModel : ViewModelBase
     {
         Id = id,
         Name = Name.Trim(),
+        Notes = string.IsNullOrWhiteSpace(Notes) ? null : Notes.Trim(),
         ScriptPath = ScriptPath.Trim(),
         Arguments = Arguments.Trim(),
         WorkingDirectory = string.IsNullOrWhiteSpace(WorkingDirectory) ? null : WorkingDirectory.Trim(),

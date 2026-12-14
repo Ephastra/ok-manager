@@ -82,6 +82,7 @@ internal static partial class Translations
         ["Scripts_QueueToggleTooltip"] = "Include in manual and scheduled queues. Turning this off keeps your settings.",
         ["Scripts_QueueTaskTooltip"] = "Task for manual and queued runs",
         ["Scripts_QueueInstanceTooltip"] = "Instance to run: one saved in the app. Default runs the instance the app is set to auto-run",
+        ["Scripts_QueueBetterGiProfileTooltip"] = "BetterGI One-Dragon profile to run (from User/OneDragon). Default runs BetterGI's active profile",
         ["Scripts_ResolutionTooltip"] = "Resize game window before running the task",
         ["Scripts_SessionModeTooltip"] = "Where to run the task. Open UI always uses the main desktop.",
         ["Scripts_DesktopSessionSingle"] = "PC Client (not emulator, single choice)",
@@ -179,7 +180,9 @@ internal static partial class Translations
         ["Custom_EditTitle"] = "Edit Custom Script",
         ["Custom_AddButton"] = "Add",
         ["Custom_FormSubtitle"] = "Filled in from the file. Usually you can just click Add.",
-        ["Custom_NameLabel"] = "Name",
+        ["Custom_NameLabel"] = "Name",
+        ["Custom_NotesLabel"] = "Notes (optional)",
+        ["Custom_NotesPlaceholder"] = "e.g. Account A daily / One-Dragon profile B (shown on card)",
         ["Custom_ScriptLabel"] = "Script",
         ["Custom_Change"] = "Change…",
         ["Custom_ArgumentsLabel"] = "Arguments",
@@ -413,6 +416,10 @@ internal static partial class Translations
         ["Child_RdpServiceReconnectFailed"] = "Could not reconnect to the Child Session after the Remote Desktop service stopped: {0}",
         ["Child_PreviewMuteTip"] = "Child Session sound is on. Click to mute (it is always muted while this window is hidden or not in front)",
         ["Child_PreviewUnmuteTip"] = "Child Session sound is muted. Click to turn it on (it stays muted while this window is hidden or not in front)",
+        ["Child_PreviewPinTip"] = "Keep preview window always on top",
+        ["Child_PreviewUnpinTip"] = "Unpin preview window from top",
+        ["Child_PreviewMiniTip"] = "Switch to always-on-top mini window (PiP)",
+        ["Child_PreviewExitMiniTip"] = "Restore normal preview window",
         ["Child_QuickStart"] = "Start",
         ["Child_QuickStartTip"] = "Start the Child Session and open its view",
         ["Child_QuickView"] = "View",
