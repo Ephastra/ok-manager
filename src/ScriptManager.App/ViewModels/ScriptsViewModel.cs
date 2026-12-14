@@ -312,10 +312,10 @@ public partial class ScriptsViewModel : ViewModelBase
         return added;
     }
 
-    /// <summary>Fired when the user changes a project's queue toggle or task choice.</summary>
+    /// <summary>Fired when the user changes a project's queue membership.</summary>
     public event Action<ScriptItemViewModel>? QueueItemSelectionChanged;
 
-    /// <summary>Projects whose queue dropdown is set to run, in card order.</summary>
+    /// <summary>Projects included in the queue, in card order.</summary>
     public IReadOnlyList<ScriptItemViewModel> QueuedScripts => Scripts.Where(s => s.IsInQueue).ToList();
 
     private void UpdateQueueCount()
@@ -359,27 +359,19 @@ public partial class ScriptsViewModel : ViewModelBase
         {
             switch (e.PropertyName)
             {
-                case nameof(ScriptItemViewModel.SelectedSessionModeOption):
-                    if (!item.IsRefreshingQueueOptions) await SaveScriptStateAsync(item);
-                    break;
-                case nameof(ScriptItemViewModel.SelectedQueueTaskOption):
-                    UpdateQueueCount();
-                    if (!item.IsRefreshingQueueOptions)
-                    {
-                        QueueItemSelectionChanged?.Invoke(item);
-                        await SaveScriptStateAsync(item);
-                    }
-                    break;
                 case nameof(ScriptItemViewModel.IsQueueCompleted):
                     UpdateQueueCount();
                     break;
                 case nameof(ScriptItemViewModel.IsInQueue):
+                    UpdateQueueCount();
+                    QueueItemSelectionChanged?.Invoke(item);
                     // After the switch has finished handling its click, not in the middle of it.
                     Dispatcher.UIThread.Post(() => _ = PlaceByQueueAsync(item));
+                    await SaveScriptStateAsync(item);
                     break;
+                case nameof(ScriptItemViewModel.SelectedQueueTaskOption):
+                case nameof(ScriptItemViewModel.SelectedSessionModeOption):
                 case nameof(ScriptItemViewModel.SelectedResolutionOption):
-                    if (!item.IsRefreshingQueueOptions) await SaveScriptStateAsync(item);
-                    break;
                 case nameof(ScriptItemViewModel.SelectedQueueTimeoutOption):
                 case nameof(ScriptItemViewModel.AutoUpdateBeforeQueue):
                     if (!item.IsRefreshingQueueOptions) await SaveScriptStateAsync(item);
@@ -854,7 +846,7 @@ public partial class ScriptsViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Runs one project unattended with its queue settings, as the queue would.</summary>
+    /// <summary>Runs the selected task on this project’s targets, regardless of queue membership.</summary>
     [RelayCommand]
     private async Task RunTasksAsync(ScriptItemViewModel? item)
     {
@@ -958,12 +950,26 @@ public partial class ScriptsViewModel : ViewModelBase
     /// Updates idle project cards to reflect each project's latest run on the current logical day,
     /// resetting cards that have not run yet today back to their waiting/idle state.
     /// </summary>
-    public void ApplyDailyRunStatus(IReadOnlyDictionary<string, RunHistoryItem> latestToday)
+    public void ApplyDailyRunStatus(
+        IReadOnlyDictionary<string, RunHistoryItem> latestToday,
+        IReadOnlyDictionary<string, RunHistoryItem> latestQueued)
     {
         foreach (var script in Scripts)
         {
             if (script.IsRunning || script.IsBusy)
                 continue;
+
+            // The status line includes manual launches. Only a queue run can complete a queue entry.
+            script.QueueStatus = script.IsInQueue && latestQueued.TryGetValue(script.Id, out var queued)
+                && (queued.TaskName is null || queued.TaskName == script.QueueTaskName)
+                ? queued.Status switch
+                {
+                    RunHistoryItemStatus.Succeeded => QueueItemStatus.Succeeded,
+                    RunHistoryItemStatus.Failed => QueueItemStatus.Failed,
+                    RunHistoryItemStatus.Cancelled => QueueItemStatus.Cancelled,
+                    _ => null
+                }
+                : null;
 
             if (latestToday.TryGetValue(script.Id, out var item))
             {
@@ -971,21 +977,18 @@ public partial class ScriptsViewModel : ViewModelBase
                 switch (item.Status)
                 {
                     case RunHistoryItemStatus.Succeeded:
-                        script.QueueStatus = QueueItemStatus.Succeeded;
                         script.RunState = ScriptRunState.Idle;
                         script.StatusMessage = item.IssueCount > 0
                             ? Loc.Format("Scripts_DailyCompletedIssues", timeText, item.IssueCount)
                             : Loc.Format("Scripts_DailyCompleted", timeText);
                         break;
                     case RunHistoryItemStatus.Failed:
-                        script.QueueStatus = QueueItemStatus.Failed;
                         script.RunState = ScriptRunState.Error;
                         script.StatusMessage = string.IsNullOrWhiteSpace(item.ErrorMessage)
                             ? Loc.Format("Scripts_DailyFailedCode", timeText, item.ExitCode)
                             : Loc.Format("Scripts_DailyFailedMsg", timeText, item.ErrorMessage);
                         break;
                     case RunHistoryItemStatus.Cancelled:
-                        script.QueueStatus = QueueItemStatus.Cancelled;
                         script.RunState = ScriptRunState.Idle;
                         script.StatusMessage = Loc.Format("Scripts_DailyStopped", timeText);
                         break;
@@ -993,7 +996,6 @@ public partial class ScriptsViewModel : ViewModelBase
             }
             else
             {
-                script.QueueStatus = null;
                 if (script.RunState == ScriptRunState.Error)
                     script.RunState = ScriptRunState.Idle;
                 script.StatusMessage = Loc.Get("Common_Ready");
@@ -1024,6 +1026,7 @@ public partial class ScriptsViewModel : ViewModelBase
         state.PreferredSessionMode = item.SelectedSessionMode;
         state.DesktopTargetEnabled = item.DesktopTargetEnabled;
         state.SelectedEmulatorInstanceKeys = item.SelectedEmulatorInstanceKeys.ToList();
+        state.RunTask = item.RunTaskStateValue;
         state.QueueTask = item.QueueTaskStateValue;
         state.QueueResize = item.QueueResizeStateValue;
         state.QueueTimeoutMinutes = item.QueueTimeoutStateValue;

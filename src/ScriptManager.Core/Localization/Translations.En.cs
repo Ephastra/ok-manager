@@ -70,7 +70,7 @@ internal static partial class Translations
         ["Scripts_GroupQueued"] = "In queue · {0}",
         ["Scripts_GroupNotQueued"] = "Not in queue · {0}",
         ["Scripts_GroupDragHint"] = "Drag cards to reorder within a group; use a card's switch to move it between groups",
-        ["Scripts_QueueToggleName"] = "Add to queue",
+        ["Scripts_QueueToggleName"] = "In queue",
         ["Scripts_CheckAllUpdates"] = "Check All Updates",
         ["Scripts_UpdateAllFmt"] = "Update All ({0})",
         ["Scripts_Loading"] = "Loading projects...",
@@ -79,11 +79,11 @@ internal static partial class Translations
         ["Scripts_BannerEmpty"] = "No projects added yet",
         ["Scripts_BannerCount"] = "{0} project(s) added",
         ["Scripts_BannerCountWithWarnings"] = "{0} project(s) added ({1} manifest warning(s)).",
-        ["Scripts_QueueToggleTooltip"] = "Toggle whether this project runs in the queue",
-        ["Scripts_QueueTaskTooltip"] = "Task to run in queue",
+        ["Scripts_QueueToggleTooltip"] = "Include in manual and scheduled queues. Turning this off keeps your settings.",
+        ["Scripts_QueueTaskTooltip"] = "Task for manual and queued runs",
         ["Scripts_QueueInstanceTooltip"] = "Instance to run: one saved in the app. Default runs the instance the app is set to auto-run",
         ["Scripts_ResolutionTooltip"] = "Resize game window before running the task",
-        ["Scripts_SessionModeTooltip"] = "Select execution session mode",
+        ["Scripts_SessionModeTooltip"] = "Where to run the task. Open UI always uses the main desktop.",
         ["Scripts_DesktopSessionSingle"] = "PC Client (not emulator, single choice)",
         ["Scripts_PcClientMainDesktop"] = "PC Client · Main Desktop",
         ["Scripts_PcClientChildSession"] = "PC Client · Child Session",
@@ -106,9 +106,7 @@ internal static partial class Translations
         ["Scripts_CdkPlaceholder"] = "Enter CDK",
         ["Scripts_ShowCdk"] = "Show CDK",
         ["Scripts_GetCdkLink"] = "No CDK yet? Get one at MirrorChyan",
-        ["Scripts_QueueNotQueued"] = "Skip",
-        ["Scripts_QueueRunProject"] = "Run",
-        ["Scripts_QueueDefaultInstance"] = "Default (auto-run instance)",
+        ["Scripts_QueueDefaultInstance"] = "Default instance",
         ["Scripts_NoResize"] = "Don't resize",
         ["Scripts_TargetSelect"] = "Select targets",
         ["Scripts_TargetNone"] = "No targets selected",
@@ -239,10 +237,18 @@ internal static partial class Translations
 
         // Queue
         ["Queue_Title"] = "Run Queue",
-        ["Scripts_RunAlone"] = "Open",
-        ["Scripts_RunAloneTip"] = "Open {0} only, without running tasks",
-        ["Scripts_RunTasks"] = "Run",
-        ["Scripts_RunTasksTip"] = "Run the queue tasks of {0} on its own, unattended, and exit when done. Start Queue is unavailable while it runs",
+        ["Scripts_Launch"] = "Launch",
+        ["Scripts_LaunchTip"] = "Launch {0} on the main desktop",
+        ["Scripts_DefaultWorkflow"] = "Default workflow",
+        ["Scripts_MissingTask"] = "Unavailable · {0}. Select another task or instance.",
+        ["Scripts_TaskTarget"] = "Task target",
+        ["Scripts_TaskLabel"] = "Task / instance",
+        ["Scripts_RunSettings"] = "Run settings",
+        ["Scripts_RunSettingsHint"] = "Saved for both manual and queue runs",
+        ["Scripts_RunAlone"] = "Open UI",
+        ["Scripts_RunAloneTip"] = "Open {0} on the main desktop without starting a task",
+        ["Scripts_RunTasks"] = "Run task",
+        ["Scripts_RunTasksTip"] = "Run task · {0} · {1} · {2}",
         ["Scripts_InstallTip"] = "Download and install {0}",
         ["Scripts_UpdateTip"] = "Update {0} to the latest version",
         ["Scripts_ReinstallTip"] = "Download and reinstall {0}",
@@ -250,22 +256,24 @@ internal static partial class Translations
         ["Scripts_MoreTip"] = "More: run report, homepage, edit, remove",
         ["Queue_StartBlockedTip"] = "A project is running on its own. Start Queue is available again when it finishes",
         ["Queue_StopTip"] = "Stop the running project and cancel the rest of the queue",
-        ["Scripts_QueueTimeoutTooltip"] = "Queue run timeout. On timeout the project is terminated and the queue continues.",
+        ["Scripts_QueueTimeoutTooltip"] = "Stop the task if it exceeds this time limit",
         ["Scripts_QueueTimeoutNoLimit"] = "No timeout",
         ["Scripts_QueueTimeoutMinutes"] = "Timeout: {0} min",
         ["Scripts_QueueTimeoutHours"] = "Timeout: {0} hr",
-        ["Scripts_AutoUpdateBeforeQueue"] = "Auto-update",
-        ["Scripts_AutoUpdateBeforeQueueTooltip"] = "Check for and install updates for this project automatically before the queue runs",
+        ["Scripts_AutoUpdateBeforeQueue"] = "Update before run",
+        ["Scripts_AutoUpdateBeforeQueueTooltip"] = "Check for updates before running tasks manually or in the queue",
         ["Main_QueueCheckingUpdate"] = "Checking update for \"{0}\"...",
         ["Main_QueueUpdating"] = "Updating \"{0}\" before queue...",
         ["Scripts_More"] = "More",
         ["Scripts_OpenHomepage"] = "Open the project page on GitHub",
         ["Queue_StopBtn"] = "Stop Queue",
         ["Queue_StoppingBtn"] = "Stopping…",
-        ["Queue_StartTip"] = "Run every project switched on below, in list order",        ["Queue_ViewChildSession"] = "View Child Session",        ["Queue_ViewChildSessionTip"] = "Show the Child Session preview window, where the projects run",
+        ["Queue_StartTip"] = "Run the projects in the queue in list order",
+        ["Queue_ViewChildSession"] = "View Child Session",
+        ["Queue_ViewChildSessionTip"] = "Show the Child Session preview window, where the projects run",
         ["Queue_StartBtn"] = "Start Queue",
         ["Queue_Idle"] = "Queue idle",
-        ["Queue_EmptyHint"] = "Select a task on any project card to add it to the queue",
+        ["Queue_EmptyHint"] = "Turn on “In queue” for a project",
         ["Queue_AllCompleted"] = "{0} project(s) · all done today",
         ["Queue_PendingAndSkipped"] = "{0} project(s) · {1} pending · {2} done today",
         ["Queue_QueuedOrder"] = "{0} project(s) · run in list order",

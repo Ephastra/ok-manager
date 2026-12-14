@@ -21,9 +21,9 @@ If GitHub is slow, download from [MirrorChyan](https://mirrorchyan.com/en/projec
 
 1. **Add a project**: on the "Projects" page, click "+ Add Built-in Project" and choose your game.
 2. **Choose a source**: pick GitHub or MirrorChyan (some projects only offer GitHub) to download and install it. If it is already installed, choose "Use Existing Local Install".
-3. **Start it once on its own**: finish the first-time setup in the project's own window and confirm that it works.
-4. **Add it to the queue**: on the project card, choose the task and the [run target](queue.md#run-targets) (main desktop, child session, or emulator).
-5. **Start the queue**: click "Start Queue". To run it every day, set up [scheduling](queue.md#scheduling).
+3. Click **Open UI** to set up the app on the main desktop. This leaves the [task target](queue.md#run-targets) unchanged.
+4. Choose a task or instance if available, select a target, then click **Run task** to test it. You can do this with **In queue** turned off.
+5. Turn on **In queue** for the projects you want to automate together, then click **Start Queue**. To run it every day, set up [scheduling](queue.md#scheduling).
 
 ## Add a custom script
 

@@ -1,0 +1,181 @@
+using ScriptManager.App.ViewModels;
+using ScriptManager.Core.Models;
+using ScriptManager.Core.Services;
+
+namespace ScriptManager.Tests;
+
+public sealed class ProjectBarTests : IDisposable
+{
+    private readonly AppPaths _paths = new(Directory.CreateTempSubdirectory("ok-manager-tests-").FullName);
+    private readonly ScriptManifest _manifest = new()
+    {
+        Id = "project", Name = "Sample", Executable = "sample.exe", SupportsChildSession = true
+    };
+
+    public ProjectBarTests()
+    {
+        Directory.CreateDirectory(_paths.ResolveInstallDirectory(_manifest));
+        File.WriteAllText(_paths.ResolveExecutablePath(_manifest), "");
+    }
+
+    public void Dispose() => Directory.Delete(_paths.BaseDirectory, recursive: true);
+
+    private void WriteTasks() => File.WriteAllText(Path.Combine(_paths.ResolveInstallDirectory(_manifest), "config.py"),
+        """
+        config = {'onetime_tasks': [
+            ['src.tasks.LauncherTask', 'LauncherTask'],
+            ['src.tasks.DailyTask', 'DailyTask'],
+            ['src.tasks.FishingTask', 'FishingTask']
+        ]}
+        """);
+
+    private ScriptsViewModel CreateList(AppState state) =>
+        new(_paths, new ManifestService(_paths), new StateStoreService(_paths), state,
+            new QueueViewModel(new PowerCountdownViewModel()));
+
+    [Theory]
+    [InlineData("OK-WW（鸣潮自动化）", "OK-WW", "鸣潮自动化")]
+    [InlineData("OK-WW (Wuthering Waves)", "OK-WW", "Wuthering Waves")]
+    public void CompactTitleKeepsGameAndFullVersionAvailable(string fullName, string title, string game)
+    {
+        _manifest.Name = fullName;
+        var item = new ScriptItemViewModel(_manifest, new InstalledScriptState { InstalledVersion = "master@v3.8.20" }, _paths);
+        Assert.Equal(title, item.CardTitle);
+        Assert.Equal(game, item.CardSubtitle);
+        Assert.Equal("v3.8.20", item.CardVersion);
+        Assert.Equal("master@v3.8.20", item.TitleVersion);
+        Assert.Equal(fullName, item.Name);
+        item.StatusMessage = "Stopped";
+        Assert.Equal("Stopped", item.CardSubtitle);
+    }
+
+    [Fact]
+    public void CustomProjectKeepsParenthesesInItsName()
+    {
+        _manifest.Name = "Daily (backup)";
+        _manifest.Source.Type = DownloadSourceType.Custom;
+        var item = new ScriptItemViewModel(_manifest, null, _paths);
+        Assert.Equal(_manifest.Name, item.CardTitle);
+    }
+
+    [Fact]
+    public async Task UnqueuedTaskAndTargetSurviveToggleSaveAndRestart()
+    {
+        WriteTasks();
+        _manifest.QueueArguments = "-t FishingTask";
+        var item = new ScriptItemViewModel(_manifest, null, _paths);
+        Assert.False(item.IsInQueue);
+        Assert.True(item.ShowTaskPicker);
+        Assert.True(item.ShowDesktopOnlySessionPicker);
+        Assert.Equal("FishingTask", item.QueueTaskName);
+        item.SelectedQueueTaskOption = item.QueueTaskOptions.First();
+        item.SelectedSessionModeOption = item.AvailableSessionModes.Last();
+        item.SelectedResolutionOption = item.ResolutionOptions[1];
+        Assert.Null(item.QueueTaskStateValue);
+        item.IsQueueEnabled = true;
+        Assert.Equal("DailyTask", item.QueueTaskStateValue);
+        item.IsQueueEnabled = false;
+        item.RefreshLocalization();
+        item.RefreshOneTimeTasks();
+        await CreateList(new AppState()).SaveScriptStateAsync(item);
+
+        var saved = new StateStoreService(_paths).Load().Scripts[item.Id];
+        Assert.Null(saved.QueueTask);
+        Assert.Equal("DailyTask", saved.RunTask);
+        var restored = new ScriptItemViewModel(_manifest, saved, _paths);
+        Assert.False(restored.IsInQueue);
+        Assert.True(restored.CanStart);
+        Assert.True(restored.HasValidTask);
+        Assert.Equal(2, restored.QueueTask!.Index);
+        Assert.Equal(item.QueueResize, restored.QueueResize);
+        Assert.NotNull(restored.QueueResize);
+        Assert.Equal(ExecutionSessionMode.ChildSession, Assert.Single(restored.ResolveExecutionTargets()).SessionMode);
+        restored.IsQueueEnabled = true;
+        Assert.Equal("DailyTask", restored.QueueTaskStateValue);
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("", true)]
+    public void LegacyFixedWorkflowPreservesMembership(string? value, bool queued)
+    {
+        var item = new ScriptItemViewModel(_manifest, new InstalledScriptState { QueueTask = value }, _paths);
+        Assert.Equal(queued, item.IsInQueue);
+        Assert.Equal(value, item.QueueTaskStateValue);
+        Assert.False(item.ShowTaskPicker);
+        Assert.True(item.HasValidTask);
+        Assert.True(item.HasRunTarget);
+    }
+
+    [Fact]
+    public void LegacyInstanceRemainsSelectedOutsideQueueAndMissingInstancesDoNotSilentlyRun()
+    {
+        _manifest.QueueArguments = "--autostart";
+        var config = Directory.CreateDirectory(Path.Combine(_paths.ResolveInstallDirectory(_manifest), "config"));
+        var file = Path.Combine(config.FullName, "mxu-sample.json");
+        const string json = """{"instances":[{"id":"1","name":"Base"}]}""";
+        File.WriteAllText(file, json);
+        var item = new ScriptItemViewModel(_manifest, new InstalledScriptState { QueueTask = "instance:Base" }, _paths);
+        Assert.True(item.IsInQueue);
+        item.IsQueueEnabled = false;
+        Assert.Equal("Base", item.QueueInstance);
+        File.Delete(file);
+        item.RefreshOneTimeTasks();
+        Assert.False(item.HasValidTask);
+        Assert.True(item.CanStart);
+        Assert.Equal("instance:Base", item.RunTaskStateValue);
+        File.WriteAllText(file, json);
+        item.RefreshOneTimeTasks();
+        Assert.True(item.HasValidTask);
+        Assert.Equal("Base", item.QueueInstance);
+        Assert.Null(item.QueueTaskStateValue);
+    }
+
+    [Fact]
+    public void MissingTaskBlocksAutomationUntilReselected()
+    {
+        WriteTasks();
+        var item = new ScriptItemViewModel(_manifest, new InstalledScriptState { RunTask = "Removed" }, _paths);
+        Assert.False(item.HasValidTask);
+        Assert.True(item.CanStart);
+        item.SelectedQueueTaskOption = item.QueueTaskOptions.Last();
+        Assert.True(item.HasValidTask);
+        Assert.Equal("FishingTask", item.QueueTaskName);
+        Assert.False(item.IsInQueue);
+    }
+
+    [Fact]
+    public void EmulatorTargetIsIndependentOfOpeningTheAppAndQueueMembership()
+    {
+        _manifest.SupportsEmulator = true;
+        _manifest.DesktopTargetEnabledByDefault = false;
+        var item = new ScriptItemViewModel(_manifest, null, _paths);
+        Assert.True(item.CanStart);
+        Assert.False(item.HasRunTarget);
+        var emu = new EmulatorInstanceInfo("mumu", EmulatorType.MuMu, "MuMu", "", "2", "Test",
+            EmulatorInstanceStatus.Offline, "");
+        item.SyncEmulatorInstances([emu]);
+        item.EmulatorTargetOptions.Single().IsSelected = true;
+        Assert.True(item.HasRunTarget);
+        Assert.Equal(emu, Assert.Single(item.ResolveExecutionTargets()).EmulatorInstance);
+        Assert.Contains("MuMu #2", item.RunTasksTooltip);
+        Assert.False(item.IsInQueue);
+    }
+
+    [Fact]
+    public void ManualHistoryDoesNotCompleteOrReopenAQueueEntry()
+    {
+        var list = CreateList(new AppState());
+        var item = new ScriptItemViewModel(_manifest, new InstalledScriptState { QueueTask = "" }, _paths);
+        list.Scripts.Add(item);
+        var success = new RunHistoryItem { ScriptId = item.Id, Status = RunHistoryItemStatus.Succeeded };
+        var failure = new RunHistoryItem { ScriptId = item.Id, Status = RunHistoryItemStatus.Failed };
+        list.ApplyDailyRunStatus(new Dictionary<string, RunHistoryItem> { [item.Id] = success },
+            new Dictionary<string, RunHistoryItem>());
+        Assert.False(item.IsQueueCompleted);
+        list.ApplyDailyRunStatus(new Dictionary<string, RunHistoryItem> { [item.Id] = failure },
+            new Dictionary<string, RunHistoryItem> { [item.Id] = success });
+        Assert.True(item.IsQueueCompleted);
+        Assert.Equal(ScriptRunState.Error, item.RunState);
+    }
+}

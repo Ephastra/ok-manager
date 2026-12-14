@@ -3,6 +3,13 @@
 Each release has a `## vX.Y.Z (YYYY-MM-DD)` section. The release workflow copies the section of the
 tagged version into the GitHub release notes, and OK-Manager shows it as the update notes.
 
+## v0.1.47 (2026-12-14)
+- The compact project list puts the task, run target and queue switch on the same row. Open UI always opens the app on the main desktop. Run task uses the selected desktop, Child Session or emulator.
+- Projects outside the queue can now select and save a task or instance and a run target. Running a task manually leaves the daily queue's completion status unchanged.
+- Added MaaAutoNaruto for Naruto Mobile, with Baidu and Quark download links (#69). MAA_Punish now recognizes both FOS.exe and MFW.exe.
+- March 7th Assistant respects account rotation and post-run scripts. Custom scripts can specify their output encoding, including UTF-8 (#62).
+- Fixed runs that could hang after the project exited when a background process kept its output open or the WeChat input method was running (#60, #72). Child Session now detects more MuMu installations and blocks MuMu startup tasks at sign-in (#65).
+
 ## v0.1.46 (2026-12-13)
 - Queue: a project that runs on an emulator (for example MAA on MuMu) is no longer skipped with "no run target selected" when the queue starts right after OK-Manager launches. The queue now waits for the first emulator scan before it checks the targets, and a skipped project now writes the reason to its own log.
 - Updates: projects added from an existing folder show their installed version, so the installed release is no longer offered as an update: MaaFramework projects (MaaEnd, M9A, Maa_bbb, MPA, MaaFgo, MaaPetit, MRA) read it from interface.json, March7thAssistant and AALC from assets/config/version.txt.

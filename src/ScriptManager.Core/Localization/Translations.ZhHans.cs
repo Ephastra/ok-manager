@@ -70,7 +70,7 @@ internal static partial class Translations
         ["Scripts_GroupQueued"] = "队列中 · {0}",
         ["Scripts_GroupNotQueued"] = "未加入队列 · {0}",
         ["Scripts_GroupDragHint"] = "拖动卡片可在同一组内调整顺序；用卡片右侧的开关在两组之间移动",
-        ["Scripts_QueueToggleName"] = "加入队列",
+        ["Scripts_QueueToggleName"] = "加入队列",
         ["Scripts_CheckAllUpdates"] = "检查全部更新",
         ["Scripts_UpdateAllFmt"] = "全部更新 ({0})",
         ["Scripts_Loading"] = "正在加载项目...",
@@ -79,11 +79,11 @@ internal static partial class Translations
         ["Scripts_BannerEmpty"] = "还没有添加任何项目",
         ["Scripts_BannerCount"] = "已添加 {0} 个项目",
         ["Scripts_BannerCountWithWarnings"] = "已添加 {0} 个项目，配置加载时发现 {1} 条警告。",
-        ["Scripts_QueueToggleTooltip"] = "切换是否将此项目加入执行队列",
-        ["Scripts_QueueTaskTooltip"] = "队列中执行的任务",
+        ["Scripts_QueueToggleTooltip"] = "加入手动和定时队列。关闭后仍可配置和运行任务。",
+        ["Scripts_QueueTaskTooltip"] = "选择手动和队列运行的任务",
         ["Scripts_QueueInstanceTooltip"] = "要执行的实例（在该软件中保存的实例）；默认执行软件中设置为自动执行的实例",
         ["Scripts_ResolutionTooltip"] = "执行任务前调整游戏分辨率",
-        ["Scripts_SessionModeTooltip"] = "选择运行会话模式",
+        ["Scripts_SessionModeTooltip"] = "选择任务运行位置。打开界面始终使用主桌面。",
         ["Scripts_DesktopSessionSingle"] = "游戏 PC 端（非模拟器，单选）",
         ["Scripts_PcClientMainDesktop"] = "PC 端 · 主桌面",
         ["Scripts_PcClientChildSession"] = "PC 端 · 子会话",
@@ -106,9 +106,7 @@ internal static partial class Translations
         ["Scripts_CdkPlaceholder"] = "请输入 CDK",
         ["Scripts_ShowCdk"] = "显示 CDK",
         ["Scripts_GetCdkLink"] = "还没有 CDK？前往 Mirror酱 获取",
-        ["Scripts_QueueNotQueued"] = "不执行",
-        ["Scripts_QueueRunProject"] = "执行",
-        ["Scripts_QueueDefaultInstance"] = "默认（自动执行的实例）",
+        ["Scripts_QueueDefaultInstance"] = "默认实例",
         ["Scripts_NoResize"] = "不调整分辨率",
         ["Scripts_TargetSelect"] = "选择运行目标",
         ["Scripts_TargetNone"] = "尚未选择运行目标",
@@ -239,10 +237,18 @@ internal static partial class Translations
 
         // Queue
         ["Queue_Title"] = "执行队列",
-        ["Scripts_RunAlone"] = "打开",
-        ["Scripts_RunAloneTip"] = "仅打开{0}，不执行任务",
-        ["Scripts_RunTasks"] = "运行",
-        ["Scripts_RunTasksTip"] = "按队列设置单独运行{0}的任务，完成后自动退出；运行期间无法开始队列",
+        ["Scripts_Launch"] = "启动程序",
+        ["Scripts_LaunchTip"] = "在主桌面启动「{0}」",
+        ["Scripts_DefaultWorkflow"] = "默认流程",
+        ["Scripts_MissingTask"] = "{0} 不可用，请重新选择任务或实例",
+        ["Scripts_TaskTarget"] = "任务运行位置",
+        ["Scripts_TaskLabel"] = "任务 / 实例",
+        ["Scripts_RunSettings"] = "运行设置",
+        ["Scripts_RunSettingsHint"] = "自动保存，手动运行和队列共用",
+        ["Scripts_RunAlone"] = "打开界面",
+        ["Scripts_RunAloneTip"] = "在主桌面打开「{0}」的界面，不执行任务",
+        ["Scripts_RunTasks"] = "运行任务",
+        ["Scripts_RunTasksTip"] = "运行任务 · {0} · {1} · {2}",
         ["Scripts_InstallTip"] = "下载并安装{0}",
         ["Scripts_UpdateTip"] = "将{0}更新到最新版本",
         ["Scripts_ReinstallTip"] = "重新下载并安装{0}",
@@ -250,22 +256,24 @@ internal static partial class Translations
         ["Scripts_MoreTip"] = "更多：运行报告、主页、编辑、移除",
         ["Queue_StartBlockedTip"] = "有项目正在单独运行，结束后才能开始队列",
         ["Queue_StopTip"] = "停止正在运行的项目，并取消队列中剩余的项目",
-        ["Scripts_QueueTimeoutTooltip"] = "队列运行超时时间。超时后终止该项目并继续队列。",
+        ["Scripts_QueueTimeoutTooltip"] = "超过此时间后终止任务",
         ["Scripts_QueueTimeoutNoLimit"] = "不限时",
         ["Scripts_QueueTimeoutMinutes"] = "超时 {0} 分钟",
         ["Scripts_QueueTimeoutHours"] = "超时 {0} 小时",
-        ["Scripts_AutoUpdateBeforeQueue"] = "自动更新",
-        ["Scripts_AutoUpdateBeforeQueueTooltip"] = "执行队列前自动检查并更新该项目",
+        ["Scripts_AutoUpdateBeforeQueue"] = "运行前自动更新",
+        ["Scripts_AutoUpdateBeforeQueueTooltip"] = "手动运行任务或执行队列前自动检查并更新项目",
         ["Main_QueueCheckingUpdate"] = "正在检查「{0}」更新...",
         ["Main_QueueUpdating"] = "正在更新「{0}」...",
         ["Scripts_More"] = "更多",
         ["Scripts_OpenHomepage"] = "在 GitHub 上打开项目主页",
         ["Queue_StopBtn"] = "停止队列",
         ["Queue_StoppingBtn"] = "正在停止…",
-        ["Queue_StartTip"] = "按列表顺序运行下方所有已开启「执行」的项目",        ["Queue_ViewChildSession"] = "查看子会话",        ["Queue_ViewChildSessionTip"] = "显示子会话预览窗口，查看正在运行的项目",
+        ["Queue_StartTip"] = "按列表顺序运行已加入队列的项目",
+        ["Queue_ViewChildSession"] = "查看子会话",
+        ["Queue_ViewChildSessionTip"] = "显示子会话预览窗口，查看正在运行的项目",
         ["Queue_StartBtn"] = "开始队列",
         ["Queue_Idle"] = "队列空闲",
-        ["Queue_EmptyHint"] = "在项目卡片上选择要执行的任务即可加入队列",
+        ["Queue_EmptyHint"] = "打开项目右侧的「加入队列」开关",
         ["Queue_AllCompleted"] = "{0} 个项目 · 今日已全部完成",
         ["Queue_PendingAndSkipped"] = "{0} 个项目 · {1} 个待执行 · {2} 个今日已完成",
         ["Queue_QueuedOrder"] = "{0} 个项目 · 按列表顺序执行",

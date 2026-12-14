@@ -20,6 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\ScriptManager.App\ScriptManager.App.csproj" />
     <ProjectReference Include="..\..\src\ScriptManager.Core\ScriptManager.Core.csproj" />
     <ProjectReference Include="..\..\src\ScriptManager.Win32\ScriptManager.Win32.csproj" />
   </ItemGroup>

@@ -66,6 +66,14 @@ public partial class ScriptsView : UserControl
             }
         };
 
+        // Reflow the same controls when the project pane is narrow, keeping selections and focus intact.
+        ProjectList.SizeChanged += (_, e) =>
+        {
+            // The default 1160 DIP window leaves about 865 DIP for this list after the sidebar.
+            ProjectList.Classes.Set("compact", e.NewSize.Width < 816);
+            ProjectList.Classes.Set("wide", e.NewSize.Width >= 970);
+        };
+
         // Buttons and combo boxes handle their own presses, so only presses on the card itself start a drag.
         ProjectList.AddHandler(PointerPressedEvent, OnCardPressed, RoutingStrategies.Bubble);
         ProjectList.AddHandler(PointerMovedEvent, OnCardMoved, RoutingStrategies.Bubble);
@@ -92,6 +100,21 @@ public partial class ScriptsView : UserControl
         if (sender is MenuItem { DataContext: ScriptItemViewModel item } && Vm is { } vm
             && vm.EditCustomScriptCommand.CanExecute(item))
             vm.EditCustomScriptCommand.Execute(item);
+    }
+
+    private void OnMembershipClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleSwitch { DataContext: ScriptItemViewModel item }) return;
+
+        // Regrouping can replace the item container. Follow the same project after layout.
+        Dispatcher.UIThread.Post(() =>
+        {
+            var index = Vm?.Scripts.IndexOf(item) ?? -1;
+            if (index < 0) return;
+            var toggle = ProjectList.ContainerFromIndex(index)?.GetVisualDescendants().OfType<ToggleSwitch>().FirstOrDefault();
+            toggle?.Focus();
+            toggle?.BringIntoView();
+        }, DispatcherPriority.Loaded);
     }
 
     // ---- drag to reorder ----

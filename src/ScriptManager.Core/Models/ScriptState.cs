@@ -58,7 +58,10 @@ public sealed class InstalledScriptState
     /// </summary>
     public string? QueueTask { get; set; }
 
-    /// <summary>Game resolution (WIDTHxHEIGHT) to resize to before a queued ok-script task; null = do not resize.</summary>
+    /// <summary>Task, "instance:name" or empty for the default workflow. Kept even outside the queue.</summary>
+    public string? RunTask { get; set; }
+
+    /// <summary>Game resolution (WIDTHxHEIGHT) to resize to before an ok-script task; null = do not resize.</summary>
     public string? QueueResize { get; set; }
 
     /// <summary>
@@ -67,7 +70,7 @@ public sealed class InstalledScriptState
     /// </summary>
     public int? QueueTimeoutMinutes { get; set; }
 
-    /// <summary>When true, check for and apply updates for this project automatically before the queue runs.</summary>
+    /// <summary>When true, check for and apply updates for this project automatically before a task or queue run.</summary>
     public bool AutoUpdateBeforeQueue { get; set; }
 
     /// <summary>Source the user chose when adding the project (null = the manifest's first source).</summary>

@@ -70,7 +70,7 @@ internal static partial class Translations
         ["Scripts_GroupQueued"] = "佇列中 · {0}",
         ["Scripts_GroupNotQueued"] = "未加入佇列 · {0}",
         ["Scripts_GroupDragHint"] = "拖曳卡片可在同一組內調整順序；用卡片右側的開關在兩組之間移動",
-        ["Scripts_QueueToggleName"] = "加入佇列",
+        ["Scripts_QueueToggleName"] = "加入佇列",
         ["Scripts_CheckAllUpdates"] = "檢查全部更新",
         ["Scripts_UpdateAllFmt"] = "全部更新 ({0})",
         ["Scripts_Loading"] = "正在載入專案...",
@@ -79,11 +79,11 @@ internal static partial class Translations
         ["Scripts_BannerEmpty"] = "尚未新增任何專案",
         ["Scripts_BannerCount"] = "已新增 {0} 個專案",
         ["Scripts_BannerCountWithWarnings"] = "已新增 {0} 個專案，載入設定時發現 {1} 條警告。",
-        ["Scripts_QueueToggleTooltip"] = "切換是否將此專案加入執行佇列",
-        ["Scripts_QueueTaskTooltip"] = "佇列中執行的任務",
+        ["Scripts_QueueToggleTooltip"] = "加入手動和排程佇列。關閉後仍可設定和執行任務。",
+        ["Scripts_QueueTaskTooltip"] = "選擇手動和佇列執行的任務",
         ["Scripts_QueueInstanceTooltip"] = "要執行的實例（在該軟體中儲存的實例）；預設執行軟體中設定為自動執行的實例",
         ["Scripts_ResolutionTooltip"] = "執行任務前調整遊戲解析度",
-        ["Scripts_SessionModeTooltip"] = "選擇執行工作階段模式",
+        ["Scripts_SessionModeTooltip"] = "選擇任務執行位置。開啟介面一律使用主桌面。",
         ["Scripts_DesktopSessionSingle"] = "遊戲 PC 端（非模擬器，單選）",
         ["Scripts_PcClientMainDesktop"] = "PC 端 · 主桌面",
         ["Scripts_PcClientChildSession"] = "PC 端 · 子工作階段",
@@ -106,9 +106,7 @@ internal static partial class Translations
         ["Scripts_CdkPlaceholder"] = "請輸入 CDK",
         ["Scripts_ShowCdk"] = "顯示 CDK",
         ["Scripts_GetCdkLink"] = "還沒有 CDK？前往 Mirror醬 取得",
-        ["Scripts_QueueNotQueued"] = "不執行",
-        ["Scripts_QueueRunProject"] = "執行",
-        ["Scripts_QueueDefaultInstance"] = "預設（自動執行的實例）",
+        ["Scripts_QueueDefaultInstance"] = "預設實例",
         ["Scripts_NoResize"] = "不調整解析度",
         ["Scripts_TargetSelect"] = "選擇執行目標",
         ["Scripts_TargetNone"] = "尚未選擇執行目標",
@@ -239,10 +237,18 @@ internal static partial class Translations
 
         // Queue
         ["Queue_Title"] = "執行佇列",
-        ["Scripts_RunAlone"] = "開啟",
-        ["Scripts_RunAloneTip"] = "僅開啟{0}，不執行任務",
-        ["Scripts_RunTasks"] = "執行",
-        ["Scripts_RunTasksTip"] = "按佇列設定單獨執行{0}的任務，完成後自動退出；執行期間無法開始佇列",
+        ["Scripts_Launch"] = "啟動程式",
+        ["Scripts_LaunchTip"] = "在主桌面啟動「{0}」",
+        ["Scripts_DefaultWorkflow"] = "預設流程",
+        ["Scripts_MissingTask"] = "{0} 無法使用，請重新選擇任務或執行個體",
+        ["Scripts_TaskTarget"] = "任務執行位置",
+        ["Scripts_TaskLabel"] = "任務 / 執行個體",
+        ["Scripts_RunSettings"] = "執行設定",
+        ["Scripts_RunSettingsHint"] = "自動儲存，手動執行和佇列共用",
+        ["Scripts_RunAlone"] = "開啟介面",
+        ["Scripts_RunAloneTip"] = "在主桌面開啟「{0}」的介面，不執行任務",
+        ["Scripts_RunTasks"] = "執行任務",
+        ["Scripts_RunTasksTip"] = "執行任務 · {0} · {1} · {2}",
         ["Scripts_InstallTip"] = "下載並安裝{0}",
         ["Scripts_UpdateTip"] = "將{0}更新到最新版本",
         ["Scripts_ReinstallTip"] = "重新下載並安裝{0}",
@@ -250,22 +256,24 @@ internal static partial class Translations
         ["Scripts_MoreTip"] = "更多：執行報告、首頁、編輯、移除",
         ["Queue_StartBlockedTip"] = "有專案正在單獨執行，結束後才能開始佇列",
         ["Queue_StopTip"] = "停止正在執行的專案，並取消佇列中剩餘的專案",
-        ["Scripts_QueueTimeoutTooltip"] = "佇列執行逾時時間。逾時後終止該專案並繼續佇列。",
+        ["Scripts_QueueTimeoutTooltip"] = "超過此時間後終止任務",
         ["Scripts_QueueTimeoutNoLimit"] = "不限時",
         ["Scripts_QueueTimeoutMinutes"] = "逾時 {0} 分鐘",
         ["Scripts_QueueTimeoutHours"] = "逾時 {0} 小時",
-        ["Scripts_AutoUpdateBeforeQueue"] = "自動更新",
-        ["Scripts_AutoUpdateBeforeQueueTooltip"] = "執行佇列前自動檢查並更新該專案",
+        ["Scripts_AutoUpdateBeforeQueue"] = "執行前自動更新",
+        ["Scripts_AutoUpdateBeforeQueueTooltip"] = "手動執行任務或執行佇列前自動檢查並更新專案",
         ["Main_QueueCheckingUpdate"] = "正在檢查「{0}」更新...",
         ["Main_QueueUpdating"] = "正在更新「{0}」...",
         ["Scripts_More"] = "更多",
         ["Scripts_OpenHomepage"] = "在 GitHub 上開啟專案主頁",
         ["Queue_StopBtn"] = "停止佇列",
         ["Queue_StoppingBtn"] = "正在停止…",
-        ["Queue_StartTip"] = "按清單順序執行下方所有已開啟「執行」的專案",        ["Queue_ViewChildSession"] = "檢視子工作階段",        ["Queue_ViewChildSessionTip"] = "顯示子工作階段預覽視窗，查看正在執行的專案",
+        ["Queue_StartTip"] = "依清單順序執行已加入佇列的專案",
+        ["Queue_ViewChildSession"] = "檢視子工作階段",
+        ["Queue_ViewChildSessionTip"] = "顯示子工作階段預覽視窗，查看正在執行的專案",
         ["Queue_StartBtn"] = "開始佇列",
         ["Queue_Idle"] = "佇列閒置",
-        ["Queue_EmptyHint"] = "在專案卡片上選擇要執行的任務即可加入佇列",
+        ["Queue_EmptyHint"] = "開啟專案右側的「加入佇列」開關",
         ["Queue_AllCompleted"] = "{0} 個專案 · 今日已全部完成",
         ["Queue_PendingAndSkipped"] = "{0} 個專案 · {1} 個待執行 · {2} 個今日已完成",
         ["Queue_QueuedOrder"] = "{0} 個專案 · 依清單順序執行",

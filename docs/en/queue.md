@@ -2,9 +2,11 @@
 
 ## Run queue
 
-Click "Start Queue" to run the queued projects in card order. Projects already completed today are skipped.
+Click "Start Queue" to run the queued projects in card order. Projects completed in the queue today are skipped.
 
-- Each card has its own task and run target.
+- **Open UI** always opens the app on the main desktop for setup. Custom scripts show **Launch**, which runs the script directly on the main desktop.
+- **Run task** runs the selected task on the chosen desktop, child session or emulator. Multiple targets run in the order shown. Manual runs leave today's queue progress unchanged.
+- **In queue** controls participation in manual and scheduled queues. With the switch off, you can still choose tasks and targets. Changes save automatically.
 - Queued projects always stay at the top of the list; drag cards to reorder them within their group.
 
 ### Run targets
@@ -17,7 +19,7 @@ Click "Start Queue" to run the queued projects in card order. Projects already c
 
 ### Run timeout
 
-Pick a per-project timeout from the drop-down at the bottom of the project card (1 hour by default, from 15 minutes up to 12 hours or no timeout). On timeout the project's process tree is terminated, the project is marked failed and skipped, and the queue moves on, so one stuck project cannot block the rest.
+Click the sliders icon on the project card and choose a timeout under **Run settings** (1 hour by default, from 15 minutes up to 12 hours or no timeout). On timeout the project's process tree is terminated, the project is marked failed and skipped, and the queue moves on, so one stuck project cannot block the rest.
 
 ## Scheduling
 

@@ -6,29 +6,33 @@
              x:DataType="vm:QueueViewModel">
 
     <!-- The run queue: the main action of the project page. Which projects run is set by each card's switch. -->
-    <Border Classes="card queue-hero" Padding="20,16">
+    <Border Classes="card queue-hero" Padding="16,14">
         <StackPanel Spacing="10">
             <!-- 左侧：队列概况与定时；右侧：开始 / 停止队列 -->
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
-                <StackPanel Spacing="4" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" Spacing="10">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                <Border Width="42" Height="42" CornerRadius="10" VerticalAlignment="Center" Background="{DynamicResource ProjectAction}">
+                    <PathIcon Width="23" Height="19" Foreground="{DynamicResource ProjectActionText}"
+                              Data="M0 1H20V2.6H0Z M0 8H11V9.6H0Z M0 15H11V16.6H0Z M14 6L21 11.3L14 16.6Z" />
+                </Border>
+                <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                         <TextBlock Text="{Binding [Queue_Title], Source={x:Static loc:Loc.Instance}}" Classes="section-title" VerticalAlignment="Center" />
-                        <TextBlock Text="{Binding QueuedCountText}" Classes="muted" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
+                        <TextBlock Grid.Column="1" Text="{Binding QueuedCountText}" Classes="muted" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </Grid>
                     <TextBlock Text="{Binding QueueStatusText}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding ShowQueueStatus}" />
-                    <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Grid ColumnDefinitions="Auto,*,Auto" HorizontalAlignment="Left" ColumnSpacing="6">
                         <TextBlock Text="&#x25F7;" FontSize="13" Opacity="0.72" VerticalAlignment="Center" />
-                        <TextBlock Text="{Binding ScheduleSummaryText}" Classes="muted"
+                        <TextBlock Grid.Column="1" Text="{Binding ScheduleSummaryText}" ToolTip.Tip="{Binding ScheduleSummaryText}" Classes="muted"
                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                        <Button Classes="link" FontSize="12"
+                        <Button Grid.Column="2" Classes="link" FontSize="12"
                                 Content="{Binding [Queue_EditSchedule], Source={x:Static loc:Loc.Instance}}"
                                 Command="{Binding OpenSchedulingCommand}" />
-                    </StackPanel>
+                    </Grid>
                 </StackPanel>
 
                 <!-- UniformGrid: the child session button and the start/stop button are always the same size
                      (hidden children take no cell). -->
-                <UniformGrid Grid.Column="1" Rows="1" ColumnSpacing="8" VerticalAlignment="Center">
+                <UniformGrid Grid.Column="2" Rows="1" ColumnSpacing="8" VerticalAlignment="Center">
                     <Button Classes="queue-start"
                             HorizontalAlignment="Stretch"
                             Command="{Binding ChildSession.ShowPreviewCommand, FallbackValue={x:Null}}"
@@ -41,6 +45,7 @@
                         <Button Classes="accent queue-start"
                                 HorizontalAlignment="Stretch"
                                 Command="{Binding StartQueueCommand}"
+                                AutomationProperties.Name="{Binding [Queue_StartBtn], Source={x:Static loc:Loc.Instance}}"
                                 IsEnabled="{Binding CanStartQueue}"
                                 IsVisible="{Binding !IsQueueRunning}"
                                 ToolTip.ShowOnDisabled="True"
@@ -53,6 +58,7 @@
                         <Button Classes="danger queue-start"
                                 HorizontalAlignment="Stretch"
                                 Command="{Binding StopQueueCommand}"
+                                AutomationProperties.Name="{Binding StopButtonText}"
                                 IsEnabled="{Binding CanStopQueue}"
                                 IsVisible="{Binding IsQueueRunning}"
                                 ToolTip.Tip="{Binding [Queue_StopTip], Source={x:Static loc:Loc.Instance}}">

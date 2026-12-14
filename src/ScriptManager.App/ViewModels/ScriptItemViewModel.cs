@@ -9,25 +9,15 @@ using ScriptManager.Core.Services;
 
 namespace ScriptManager.App.ViewModels;
 
-/// <summary>
-/// An entry of a project's queue dropdown: not in the queue, start the project normally (Task null),
-/// or run one ok-script one-time task.
-/// </summary>
-public sealed record QueueTaskOption(bool InQueue, OkScriptTask? Task, string Label, string? Instance = null)
+/// <summary>A task or instance shared by manual and queued runs.</summary>
+public sealed record QueueTaskOption(OkScriptTask? Task, string Label, string? Instance = null, string? MissingValue = null)
 {
-    /// <summary>Prefix of a saved MaaFramework instance choice in <see cref="InstalledScriptState.QueueTask"/>.</summary>
     public const string InstanceStatePrefix = "instance:";
+    public static QueueTaskOption CreateRunProject() => new(null, Loc.Get("Scripts_DefaultWorkflow"));
+    public static QueueTaskOption CreateDefaultInstance() => new(null, Loc.Get("Scripts_QueueDefaultInstance"));
+    public static QueueTaskOption CreateInstance(string name) => new(null, name, name);
 
-    public static QueueTaskOption CreateNotQueued() => new(false, null, Loc.Get("Scripts_QueueNotQueued"));
-    public static QueueTaskOption CreateRunProject() => new(true, null, Loc.Get("Scripts_QueueRunProject"));
-
-    /// <summary>MaaFramework projects: run the launcher's own auto-run instance (no <c>-i</c>).</summary>
-    public static QueueTaskOption CreateDefaultInstance() => new(true, null, Loc.Get("Scripts_QueueDefaultInstance"));
-    public static QueueTaskOption CreateInstance(string name) => new(true, null, name, name);
-
-    /// <summary>Value saved in <see cref="InstalledScriptState.QueueTask"/>.</summary>
-    public string? StateValue => !InQueue ? null
-        : Task?.ClassName ?? (Instance is null ? string.Empty : InstanceStatePrefix + Instance);
+    public string StateValue => MissingValue ?? Task?.ClassName ?? (Instance is null ? string.Empty : InstanceStatePrefix + Instance);
 
     public override string ToString() => Label;
 }
@@ -152,7 +142,9 @@ public partial class ScriptItemViewModel : ViewModelBase
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList() ?? new List<string>();
 
-        _savedQueueTask = state?.QueueTask;
+        // Older versions read a non-null QueueTask as enrollment, including the empty string.
+        _isQueueEnabled = state?.QueueTask is not null;
+        _savedRunTask = state?.QueueTask ?? state?.RunTask;
         var initialTimeout = QueueTimeout.Resolve(state?.QueueTimeoutMinutes);
         _queueTimeoutOptions = BuildQueueTimeoutOptions();
         _selectedQueueTimeoutOption = _queueTimeoutOptions.First(o => o.Minutes == initialTimeout);
@@ -168,7 +160,7 @@ public partial class ScriptItemViewModel : ViewModelBase
         savedResize = GameResolution.ClampToMax(savedResize, initialCap);
         _resolutionOptions = BuildResolutionOptions(savedResize, initialCap);
         _selectedResolutionOption = _resolutionOptions.First(o => o.Resolution == savedResize);
-        _queueTaskOptions = new[] { QueueTaskOption.CreateNotQueued() };
+        _queueTaskOptions = new[] { QueueTaskOption.CreateRunProject() };
         _selectedQueueTaskOption = _queueTaskOptions[0];
         _statusMessage = Loc.Get("Common_Ready");
 
@@ -245,23 +237,7 @@ public partial class ScriptItemViewModel : ViewModelBase
             QueueTimeoutOptions = BuildQueueTimeoutOptions();
             SelectedQueueTimeoutOption = QueueTimeoutOptions.First(o => o.Minutes == currentTimeout);
 
-            if (HasOneTimeTasks)
-            {
-                var options = OneTimeTasks.Select(t => new QueueTaskOption(true, t, t.DisplayName(Loc.CurrentLanguage))).ToList();
-                QueueTaskOptions = options;
-                SelectedQueueTaskOption = ResolveSavedQueueTaskOption(options);
-            }
-            else if (HasMaaInstances)
-            {
-                ApplyInstanceOptions();
-            }
-            else
-            {
-                QueueTaskOptions = Array.Empty<QueueTaskOption>();
-                SelectedQueueTaskOption = _savedQueueTask is null
-                    ? QueueTaskOption.CreateNotQueued()
-                    : QueueTaskOption.CreateRunProject();
-            }
+            RebuildTaskOptions();
         }
         finally
         {
@@ -274,6 +250,8 @@ public partial class ScriptItemViewModel : ViewModelBase
         }
 
         OnPropertyChanged(nameof(Name));
+        OnPropertyChanged(nameof(CardTitle));
+        OnPropertyChanged(nameof(CardSubtitle));
         OnPropertyChanged(nameof(Description));
         OnPropertyChanged(nameof(TitleVersion));
         OnPropertyChanged(nameof(SourceSummary));
@@ -284,12 +262,18 @@ public partial class ScriptItemViewModel : ViewModelBase
         OnPropertyChanged(nameof(InstallButtonTooltip));
         OnPropertyChanged(nameof(StopTooltip));
         OnPropertyChanged(nameof(RunAloneTooltip));
-        OnPropertyChanged(nameof(RunTasksTooltip));
+        OnPropertyChanged(nameof(OpenButtonText));
+        OnPropertyChanged(nameof(QueueToggleName));
+        OnPropertyChanged(nameof(TaskPickerName));
+        OnPropertyChanged(nameof(TaskTargetName));
         OnPropertyChanged(nameof(TaskPickerTooltip));
         OnPropertyChanged(nameof(StatusBadgeText));
         OnPropertyChanged(nameof(QueueBadgeText));
         OnPropertyChanged(nameof(TargetSummaryText));
         OnPropertyChanged(nameof(TargetSequenceText));
+        OnPropertyChanged(nameof(RunTaskName));
+        OnPropertyChanged(nameof(RunTasksTooltip));
+        OnPropertyChanged(nameof(HasRunTarget));
         if (RunState == ScriptRunState.Idle && QueueStatus is null)
         {
             StatusMessage = Loc.Get("Common_Ready");
@@ -298,6 +282,28 @@ public partial class ScriptItemViewModel : ViewModelBase
 
     public string Id => Manifest.Id;
     public string Name => Manifest.GetLocalizedName();
+    // Catalog names use "Project (game)" in English and "项目（游戏）" in Chinese.
+    // Keep custom names verbatim and always expose the full catalog name in the tooltip.
+    private (string Title, string? Game) CardName
+    {
+        get
+        {
+            var name = Name;
+            if (IsCustom) return (name, null);
+            var start = name.EndsWith('）') ? name.IndexOf('（')
+                : name.EndsWith(')') ? name.IndexOf(" (", StringComparison.Ordinal) : -1;
+            return start > 0 ? (name[..start].TrimEnd(), name[start..^1].TrimStart(' ', '（', '(')) : (name, null);
+        }
+    }
+
+    public string CardTitle => CardName.Title;
+    public string CardSubtitle => !IsInstalled && !IsBusy ? StatusBadgeText
+        : StatusMessage == Loc.Get("Common_Ready") ? CardName.Game ?? StatusMessage : StatusMessage;
+
+    // Git checkout versions include a branch prefix. Keep the full version and update details in the tooltip.
+    public string CardVersion => IsInstalled && InstalledVersion is { } version
+        ? version[(version.LastIndexOf('@') + 1)..] : string.Empty;
+
     public Bitmap? Icon => ProjectIcons.Load(Manifest.IconPath);
     public bool HasIcon => Icon is not null;
 
@@ -354,8 +360,7 @@ public partial class ScriptItemViewModel : ViewModelBase
     public bool SupportsDesktop => Manifest.SupportsDesktop;
     public bool SupportsChildSession => Manifest.SupportsDesktop && Manifest.SupportsChildSession && _isChildSessionSupportedBySystem;
     public bool SupportsEmulator => Manifest.SupportsEmulator;
-    public bool ShowDesktopOnlySessionPicker => IsInQueue && SupportsDesktop && !SupportsEmulator;
-    public bool ShowTargetSelector => IsInQueue && SupportsEmulator;
+    public bool ShowDesktopOnlySessionPicker => SupportsDesktop && !SupportsEmulator;
     public string InstallDirectory => _paths.ResolveInstallDirectory(Manifest);
     public string ExecutablePath => _paths.ResolveExecutablePath(Manifest);
 
@@ -368,6 +373,8 @@ public partial class ScriptItemViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsChildSessionSelected))]
     [NotifyPropertyChangedFor(nameof(TargetSummaryText))]
     [NotifyPropertyChangedFor(nameof(TargetSequenceText))]
+    [NotifyPropertyChangedFor(nameof(RunTasksTooltip))]
+    [NotifyPropertyChangedFor(nameof(RunTaskName))]
     private SessionModeOption _selectedSessionModeOption;
 
     partial void OnSelectedSessionModeOptionChanged(SessionModeOption value)
@@ -589,6 +596,9 @@ public partial class ScriptItemViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsChildSessionSelected));
         OnPropertyChanged(nameof(TargetSummaryText));
         OnPropertyChanged(nameof(TargetSequenceText));
+        OnPropertyChanged(nameof(RunTaskName));
+        OnPropertyChanged(nameof(RunTasksTooltip));
+        OnPropertyChanged(nameof(HasRunTarget));
     }
 
     [ObservableProperty]
@@ -598,6 +608,7 @@ public partial class ScriptItemViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(InstallButtonTooltip))]
     [NotifyPropertyChangedFor(nameof(ShowInstallButton))]
     [NotifyPropertyChangedFor(nameof(TitleVersion))]
+    [NotifyPropertyChangedFor(nameof(CardVersion))]
     private string? _installedVersion;
 
     [ObservableProperty]
@@ -616,23 +627,22 @@ public partial class ScriptItemViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(StatusBadgeText))]
     [NotifyPropertyChangedFor(nameof(VersionDisplay))]
     [NotifyPropertyChangedFor(nameof(ShowInstallButton))]
-    [NotifyPropertyChangedFor(nameof(ShowStatusBadge))]
     [NotifyPropertyChangedFor(nameof(TitleVersion))]
+    [NotifyPropertyChangedFor(nameof(CardVersion))]
+    [NotifyPropertyChangedFor(nameof(CardSubtitle))]
     private bool _isInstalled;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CardSubtitle))]
     [NotifyPropertyChangedFor(nameof(IsBusy))]
     [NotifyPropertyChangedFor(nameof(IsRunning))]
-    [NotifyPropertyChangedFor(nameof(IsQueueWaiting))]
-    [NotifyPropertyChangedFor(nameof(IsQueueCancelled))]
-    [NotifyPropertyChangedFor(nameof(IsQueueCompleted))]
     [NotifyPropertyChangedFor(nameof(IsCardError))]
     [NotifyPropertyChangedFor(nameof(CanStart))]
     [NotifyPropertyChangedFor(nameof(CanStop))]
     [NotifyPropertyChangedFor(nameof(ShowOpenSlotStop))]
+    [NotifyPropertyChangedFor(nameof(CanEditRunSettings))]
     [NotifyPropertyChangedFor(nameof(CanRemove))]
     [NotifyPropertyChangedFor(nameof(StatusBadgeText))]
-    [NotifyPropertyChangedFor(nameof(ShowStatusBadge))]
     private ScriptRunState _runState = ScriptRunState.Idle;
 
     partial void OnRunStateChanged(ScriptRunState oldValue, ScriptRunState newValue)
@@ -657,6 +667,7 @@ public partial class ScriptItemViewModel : ViewModelBase
     public string ReportTooltip => Loc.Get(HasReport ? "Scripts_RunReportTooltip" : "Scripts_NoReportYet");
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CardSubtitle))]
     private string _statusMessage;
 
     public bool IsBusy => RunState is ScriptRunState.CheckingUpdate or ScriptRunState.Installing
@@ -690,28 +701,36 @@ public partial class ScriptItemViewModel : ViewModelBase
 
     public string StopTooltip => Loc.Format("Scripts_StopTip", Name);
 
-    public string RunAloneTooltip => Loc.Format("Scripts_RunAloneTip", Name);
+    public string OpenButtonText => Loc.Get(IsCustom ? "Scripts_Launch" : "Scripts_RunAlone");
+    public string RunAloneTooltip => Loc.Format(IsCustom ? "Scripts_LaunchTip" : "Scripts_RunAloneTip", Name);
+    public string QueueToggleName => $"{Name} · {Loc.Get("Scripts_QueueToggleName")}";
+    public string TaskPickerName => $"{Name} · {Loc.Get("Scripts_TaskLabel")}";
+    public string TaskTargetName => $"{Name} · {Loc.Get("Scripts_TaskTarget")}";
+    public bool HasRunTarget => ResolveExecutionTargets().Count > 0;
+    public bool HasValidTask => _selectedQueueTaskOption.MissingValue is null;
+    public string RunTaskName => Loc.Format("Scripts_RunTasksTip", Name, _selectedQueueTaskOption.Label, TargetSequenceText);
+    public string RunTasksTooltip => !HasValidTask ? _selectedQueueTaskOption.Label
+        : !HasRunTarget ? Loc.Get("Scripts_TargetNone")
+        : RunTaskName;
 
-    public string RunTasksTooltip => Loc.Format("Scripts_RunTasksTip", Name);
+    [ObservableProperty]
+    private bool _showRunSettings;
 
-    public string TaskPickerTooltip => Loc.Get(HasMaaInstances ? "Scripts_QueueInstanceTooltip" : "Scripts_QueueTaskTooltip");
+    public bool CanEditRunSettings => !IsBusy && !IsRunning && !IsSingleRun;
 
-    /// <summary>
-    /// Running on its own with its queue settings (the card's Run button), not through 打开 or the queue.
-    /// The Run button then becomes its Stop button, so the 打开 slot does not show a second one.
-    /// </summary>
+    public string TaskPickerTooltip => Loc.Get(!HasOneTimeTasks && MaaInstanceService.SupportsInstances(Manifest) ? "Scripts_QueueInstanceTooltip" : "Scripts_QueueTaskTooltip");
+
+    /// <summary>A manual task uses the Run task slot for Stop.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowOpenSlotStop))]
+    [NotifyPropertyChangedFor(nameof(CanEditRunSettings))]
     private bool _isSingleRun;
 
-    /// <summary>The 打开 slot turns into Stop while the project runs, except for a Run-button run.</summary>
+    /// <summary>Show Stop here for an interactive launch or a queue entry.</summary>
     public bool ShowOpenSlotStop => CanStop && !IsSingleRun;
 
     /// <summary>The install button only when there is something to do: install or update (not reinstall).</summary>
     public bool ShowInstallButton => CanDownload && (!IsInstalled || HasUpdate);
-
-    /// <summary>The status badge is hidden in the plain installed-and-idle state.</summary>
-    public bool ShowStatusBadge => !(IsInstalled && RunState == ScriptRunState.Idle);
 
     /// <summary>True while the card is being dragged to a new position.</summary>
     [ObservableProperty]
@@ -744,13 +763,17 @@ public partial class ScriptItemViewModel : ViewModelBase
 
     public bool HasMaaInstances => MaaInstances.Count > 0;
 
-    // ---- Queue: what the queue runs for this project, chosen in the card's dropdowns ----
+    // Enrollment is independent of the selection used for automation.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInQueue))]
+    private bool _isQueueEnabled;
 
-    /// <summary>Saved choice (see <see cref="InstalledScriptState.QueueTask"/>), kept while its task is not listed yet.</summary>
-    private string? _savedQueueTask;
+    partial void OnIsQueueEnabledChanged(bool value)
+    {
+        if (!IsRunning) QueueStatus = null;
+    }
 
-    /// <summary>Remembers the last chosen one-time task when toggling the project out of the queue.</summary>
-    private string? _lastSelectedTaskName;
+    private string? _savedRunTask;
 
     /// <summary>True while the dropdown options are rebuilt, so the rebuild is not saved as a user choice.</summary>
     public bool IsRefreshingQueueOptions { get; private set; }
@@ -770,67 +793,19 @@ public partial class ScriptItemViewModel : ViewModelBase
             // Record the choice before PropertyChanged fires: its handler saves the state.
             if (!IsRefreshingQueueOptions)
             {
-                _savedQueueTask = value.StateValue;
-                if (value.Task is { } task)
-                    _lastSelectedTaskName = task.ClassName;
-                if (!IsRunning)
+                _savedRunTask = value.StateValue;
+                if (IsInQueue && !IsRunning)
                     QueueStatus = null;
             }
             SetProperty(ref _selectedQueueTaskOption, value);
-            OnPropertyChanged(nameof(IsInQueue));
-            OnPropertyChanged(nameof(IsNotInQueue));
-            OnPropertyChanged(nameof(IsQueueEnabled));
-            OnPropertyChanged(nameof(ShowTaskPicker));
             OnPropertyChanged(nameof(ShowResolution));
-            OnPropertyChanged(nameof(ShowDesktopOnlySessionPicker));
-            OnPropertyChanged(nameof(ShowTargetSelector));
-            OnPropertyChanged(nameof(IsQueueWaiting));
-            OnPropertyChanged(nameof(IsQueueCancelled));
-            OnPropertyChanged(nameof(IsQueueCompleted));
-            OnPropertyChanged(nameof(IsCardError));
-            OnPropertyChanged(nameof(QueueBadgeText));
+            OnPropertyChanged(nameof(HasValidTask));
+            OnPropertyChanged(nameof(RunTaskName));
+            OnPropertyChanged(nameof(RunTasksTooltip));
         }
     }
 
-    public bool IsQueueEnabled
-    {
-        get => IsInQueue;
-        set
-        {
-            if (value == IsInQueue) return;
-            if (value)
-            {
-                if (HasOneTimeTasks)
-                {
-                    var defaultTask = OkScriptTaskService.SelectDefaultTask(
-                        OneTimeTasks,
-                        preferredTaskName: _lastSelectedTaskName,
-                        queueArguments: Manifest.QueueArguments);
-                    var target = defaultTask is null
-                        ? QueueTaskOptions.FirstOrDefault()
-                        : QueueTaskOptions.FirstOrDefault(o => o.Task == defaultTask) ?? QueueTaskOptions.FirstOrDefault();
-                    if (target is not null)
-                        SelectedQueueTaskOption = target;
-                }
-                else if (HasMaaInstances && QueueTaskOptions.Count > 0)
-                {
-                    SelectedQueueTaskOption = QueueTaskOptions[0];
-                }
-                else
-                {
-                    SelectedQueueTaskOption = QueueTaskOption.CreateRunProject();
-                }
-            }
-            else
-            {
-                if (QueueTask is { } currentTask)
-                    _lastSelectedTaskName = currentTask.ClassName;
-                SelectedQueueTaskOption = QueueTaskOption.CreateNotQueued();
-            }
-        }
-    }
-
-    public bool ShowTaskPicker => IsInQueue && (HasOneTimeTasks || HasMaaInstances);
+    public bool ShowTaskPicker => QueueTaskOptions.Count > 1 || HasOneTimeTasks;
 
     // ---- Queue: per-project run timeout dropdown ----
 
@@ -882,8 +857,7 @@ public partial class ScriptItemViewModel : ViewModelBase
         }
     }
 
-    public bool IsInQueue => _selectedQueueTaskOption.InQueue;
-    public bool IsNotInQueue => !IsInQueue;
+    public bool IsInQueue => IsQueueEnabled;
     public OkScriptTask? QueueTask => _selectedQueueTaskOption.Task;
 
     /// <summary>The MaaFramework instance to run with <c>-i</c>; null = the launcher's auto-run instance.</summary>
@@ -894,15 +868,13 @@ public partial class ScriptItemViewModel : ViewModelBase
     public GameResolution? QueueResize => QueueTask is null ? null : _selectedResolutionOption.Resolution;
     public bool ShowResolution => QueueTask is not null;
 
-    /// <summary>Value saved in <see cref="InstalledScriptState.QueueTask"/>.</summary>
-    public string? QueueTaskStateValue => _savedQueueTask;
+    public string RunTaskStateValue => _selectedQueueTaskOption.StateValue;
+    public string? QueueTaskStateValue => IsInQueue ? RunTaskStateValue : null;
     public string? QueueResizeStateValue => _selectedResolutionOption.Resolution?.ToString();
 
     /// <summary>Result of this project in the current/last queue run; null = not run yet.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(QueueBadgeText))]
-    [NotifyPropertyChangedFor(nameof(IsQueueWaiting))]
-    [NotifyPropertyChangedFor(nameof(IsQueueCancelled))]
     [NotifyPropertyChangedFor(nameof(IsQueueCompleted))]
     [NotifyPropertyChangedFor(nameof(IsCardError))]
     private QueueItemStatus? _queueStatus;
@@ -910,14 +882,8 @@ public partial class ScriptItemViewModel : ViewModelBase
     /// <summary>Failed in the queue or ended in an error state (and not currently running): red indicator.</summary>
     public bool IsCardError => !IsRunning && (QueueStatus == QueueItemStatus.Failed || RunState == ScriptRunState.Error);
 
-    /// <summary>Completed successfully in the queue (and not currently running/errored): green indicator.</summary>
-    public bool IsQueueCompleted => !IsRunning && !IsCardError && QueueStatus == QueueItemStatus.Succeeded;
-
-    /// <summary>In the queue and waiting (not running, completed, or errored): blue indicator.</summary>
-    public bool IsQueueWaiting => IsInQueue && !IsRunning && !IsCardError && !IsQueueCompleted;
-
-    /// <summary>Stopped by the user in the queue (and not running again): amber badge, not the blue "queued" one.</summary>
-    public bool IsQueueCancelled => !IsRunning && QueueStatus == QueueItemStatus.Cancelled;
+    /// <summary>A later manual launch or task must not undo today’s queue completion.</summary>
+    public bool IsQueueCompleted => QueueStatus == QueueItemStatus.Succeeded;
 
     /// <summary>
     /// Header shown above this card when it is the first of its group ("In queue · 2" / "Not in queue · 4");
@@ -929,7 +895,7 @@ public partial class ScriptItemViewModel : ViewModelBase
 
     public bool ShowGroupHeader => GroupHeaderText is not null;
 
-        public string QueueBadgeText => QueueStatus switch
+    public string QueueBadgeText => QueueStatus switch
     {
         QueueItemStatus.Running => Loc.Get("Scripts_QueueBadgeRunning"),
         QueueItemStatus.Succeeded => Loc.Get("Scripts_QueueBadgeSucceeded"),
@@ -938,42 +904,40 @@ public partial class ScriptItemViewModel : ViewModelBase
         _ => Loc.Get("Scripts_QueueBadgeQueued")
     };
 
-    private QueueTaskOption ResolveSavedQueueTaskOption(IReadOnlyList<QueueTaskOption> options)
+    private void RebuildTaskOptions()
     {
-        if (_savedQueueTask is null)
-            return QueueTaskOption.CreateNotQueued();
-
-        var matched = options.FirstOrDefault(o => o.StateValue == _savedQueueTask);
-        if (matched is not null)
-            return matched;
-
-        // Migrate a previously saved hidden launcher task (e.g. ok-nte's LauncherTask) to the default real task.
-        if (OkScriptTaskService.IsHiddenQueueTaskName(_savedQueueTask))
+        List<QueueTaskOption> options;
+        QueueTaskOption defaultOption;
+        if (HasOneTimeTasks)
         {
-            var fallbackTask = OkScriptTaskService.SelectDefaultTask(OneTimeTasks, queueArguments: Manifest.QueueArguments);
-            var fallback = fallbackTask is null ? null : options.FirstOrDefault(o => o.Task == fallbackTask);
-            if (fallback is not null)
-            {
-                _savedQueueTask = fallback.StateValue;
-                return fallback;
-            }
+            options = OneTimeTasks.Select(t => new QueueTaskOption(t, t.DisplayName(Loc.CurrentLanguage))).ToList();
+            var task = OkScriptTaskService.SelectDefaultTask(OneTimeTasks, queueArguments: Manifest.QueueArguments);
+            defaultOption = options.First(o => o.Task == task);
+        }
+        else if (MaaInstanceService.SupportsInstances(Manifest))
+        {
+            defaultOption = QueueTaskOption.CreateDefaultInstance();
+            options = [defaultOption, .. MaaInstances.Select(QueueTaskOption.CreateInstance)];
+        }
+        else
+        {
+            defaultOption = QueueTaskOption.CreateRunProject();
+            options = [defaultOption];
         }
 
-        return QueueTaskOption.CreateNotQueued();
-    }
-
-    /// <summary>
-    /// MaaFramework projects: the default entry (the launcher's auto-run instance) followed by each saved instance.
-    /// A saved instance that no longer exists falls back to the default entry.
-    /// </summary>
-    private void ApplyInstanceOptions()
-    {
-        var options = new List<QueueTaskOption> { QueueTaskOption.CreateDefaultInstance() };
-        options.AddRange(MaaInstances.Select(QueueTaskOption.CreateInstance));
+        // Keep an unavailable selection through scans and updates. Never run an unrelated fallback task.
+        var selected = string.IsNullOrEmpty(_savedRunTask) || OkScriptTaskService.IsHiddenQueueTaskName(_savedRunTask)
+            ? defaultOption
+            : options.FirstOrDefault(o => o.StateValue == _savedRunTask);
+        if (selected is null)
+        {
+            selected = new QueueTaskOption(null, Loc.Format("Scripts_MissingTask", _savedRunTask), MissingValue: _savedRunTask);
+            options.Insert(0, selected);
+        }
+        _savedRunTask = selected.StateValue;
         QueueTaskOptions = options;
-        SelectedQueueTaskOption = _savedQueueTask is null
-            ? QueueTaskOption.CreateNotQueued()
-            : options.FirstOrDefault(o => o.StateValue == _savedQueueTask) ?? options[0];
+        SelectedQueueTaskOption = selected;
+        OnPropertyChanged(nameof(ShowTaskPicker));
     }
 
     public void RefreshOneTimeTasks()
@@ -992,35 +956,12 @@ public partial class ScriptItemViewModel : ViewModelBase
         IsRefreshingQueueOptions = true;
         try
         {
-            if (HasOneTimeTasks)
-            {
-                var options = OneTimeTasks.Select(t => new QueueTaskOption(true, t, t.DisplayName(Loc.CurrentLanguage))).ToList();
-                QueueTaskOptions = options;
-                var matched = ResolveSavedQueueTaskOption(options);
-                if (matched.Task is { } matchedTask)
-                    _lastSelectedTaskName = matchedTask.ClassName;
-                SelectedQueueTaskOption = matched;
-            }
-            else if (HasMaaInstances)
-            {
-                ApplyInstanceOptions();
-            }
-            else
-            {
-                QueueTaskOptions = Array.Empty<QueueTaskOption>();
-                SelectedQueueTaskOption = _savedQueueTask is null
-                    ? QueueTaskOption.CreateNotQueued()
-                    : QueueTaskOption.CreateRunProject();
-            }
+            RebuildTaskOptions();
         }
         finally
         {
             IsRefreshingQueueOptions = false;
         }
-        OnPropertyChanged(nameof(ShowTaskPicker));
-        OnPropertyChanged(nameof(ShowDesktopOnlySessionPicker));
-        OnPropertyChanged(nameof(ShowTargetSelector));
-        OnPropertyChanged(nameof(IsQueueEnabled));
     }
 
     public static string NormalizeVersion(string? version)

@@ -72,15 +72,6 @@
                 </Transitions>
             </Setter>
         </Style>
-        <Style Selector="Border.card.project.queued">
-            <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
-        </Style>
-        <Style Selector="Border.card.project.completed">
-            <Setter Property="BorderBrush" Value="#16A34A" />
-        </Style>
-        <Style Selector="Border.card.project.error">
-            <Setter Property="BorderBrush" Value="#DC2626" />
-        </Style>
         <Style Selector="Border.card.project.executing">
             <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
@@ -145,12 +136,12 @@
             <Setter Property="Background" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
         </Style>
 
-        <!-- 项目卡片底栏：队列选项与次要操作，和标题区用细线隔开 -->
+        <!-- 项目卡片底栏：展开的运行设置 -->
         <Style Selector="Border.card-footer">
             <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
             <Setter Property="BorderThickness" Value="0,1,0,0" />
-            <Setter Property="Margin" Value="0,14,0,0" />
-            <Setter Property="Padding" Value="58,12,0,0" />
+            <Setter Property="Margin" Value="0,12,0,0" />
+            <Setter Property="Padding" Value="54,10,0,0" />
         </Style>
 
         <!-- 执行中的呼吸光边框 -->
@@ -174,29 +165,6 @@
             <Setter Property="CornerRadius" Value="4" />
             <Setter Property="Padding" Value="8,3" />
             <Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}" />
-        </Style>
-
-        <!-- 必须写在 Border.badge 之后才能覆盖其背景 -->
-        <Style Selector="Border.card.project.queued Border.queue-badge">
-            <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
-            <Setter Property="TextElement.Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
-        </Style>
-        <!-- Stopped by the user: amber, so it does not read as the blue "queued" badge -->
-        <Style Selector="Border.card.project.cancelled Border.queue-badge">
-            <Setter Property="Background" Value="#D97706" />
-            <Setter Property="TextElement.Foreground" Value="#FFFFFF" />
-        </Style>
-        <Style Selector="Border.card.project.executing Border.queue-badge">
-            <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
-            <Setter Property="TextElement.Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
-        </Style>
-        <Style Selector="Border.card.project.completed Border.queue-badge">
-            <Setter Property="Background" Value="#16A34A" />
-            <Setter Property="TextElement.Foreground" Value="#FFFFFF" />
-        </Style>
-        <Style Selector="Border.card.project.error Border.queue-badge">
-            <Setter Property="Background" Value="#DC2626" />
-            <Setter Property="TextElement.Foreground" Value="#FFFFFF" />
         </Style>
 
         <!-- 运行报告页：卡片边框与状态标签 -->
@@ -223,14 +191,11 @@
         </Style>
 
         <!-- 项目页的执行队列：页面主操作 -->
-        <Style Selector="Border.card.queue-hero">
-            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
-        </Style>
         <Style Selector="Button.queue-start">
-            <Setter Property="Padding" Value="22,12" />
+            <Setter Property="Padding" Value="17,9" />
             <Setter Property="FontSize" Value="15" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="MinWidth" Value="150" />
+            <Setter Property="MinWidth" Value="124" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
         </Style>
         <!-- 停止队列：红色的危险操作按钮 -->

@@ -471,7 +471,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             if (QueueVm.IsQueueRunning) return;
             var today = DailyResetSchedule.GetLogicalDate(DateTimeOffset.Now, AppState.DailyResetHour);
             var latestToday = DailyResetSchedule.GetLatestItemPerScriptForDay(entries, today, AppState.DailyResetHour);
-            ScriptsVm.ApplyDailyRunStatus(latestToday);
+            var latestQueued = DailyResetSchedule.GetLatestItemPerScriptForDay(
+                entries.Where(e => e.IsQueueRun), today, AppState.DailyResetHour);
+            ScriptsVm.ApplyDailyRunStatus(latestToday, latestQueued);
         };
 
         QueueVm.RunQueueHandler = () => RunQueueAsync(isAutomatic: false);
@@ -862,32 +864,18 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     private async Task StartScriptAsync(ScriptItemViewModel item)
     {
-        if (!item.CanStart) return;
+        if (!item.CanStart || item.IsSingleRun) return;
 
-        var mode = item.SupportsDesktop && item.DesktopTargetEnabled
-            ? item.SelectedSessionMode
-            : ExecutionSessionMode.MainDesktop;
-        if (mode == ExecutionSessionMode.ChildSession && !await ConfirmMuMuBeforeChildSessionLogonAsync(isAutomatic: false))
-            return;
+        // The interactive launcher always belongs on the user's desktop. Only tasks use saved targets.
+        const ExecutionSessionMode mode = ExecutionSessionMode.MainDesktop;
         var modeText = ScriptItemViewModel.FormatSessionMode(mode);
         item.RunState = ScriptRunState.Running;
         item.StatusMessage = Loc.Format("Main_RunningInMode", modeText);
         StatusBarText = Loc.Format("Main_StartedInMode", item.Name, modeText);
 
         var startedAt = DateTimeOffset.Now;
-        ScriptRunResult result;
-        try
-        {
-            result = await _coordinator.RunAsync(item.Manifest, mode);
-            await ScriptsVm.RecordReportAsync(item, result.ReportPath);
-        }
-        finally
-        {
-            if (mode == ExecutionSessionMode.ChildSession && !QueueVm.IsQueueRunning && !_pipeHost.HasRunningScripts)
-            {
-                await DisconnectChildSessionAsync();
-            }
-        }
+        var result = await _coordinator.RunAsync(item.Manifest, mode);
+        await ScriptsVm.RecordReportAsync(item, result.ReportPath);
 
         var endedAt = DateTimeOffset.Now;
         item.RunState = result.ErrorMessage is not null ? ScriptRunState.Error : ScriptRunState.Idle;
@@ -917,11 +905,6 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             ReportPath = result.ReportPath
         };
         await RecordRunHistoryAsync(isQueueRun: false, startedAt, endedAt, result.WasCancelled, new[] { historyItem });
-
-        if (mode == ExecutionSessionMode.ChildSession && !result.WasCancelled && result.ErrorMessage is not null)
-        {
-            await TryPromptRepairChildSessionIfNeededAsync();
-        }
     }
 
     private async Task StopScriptAsync(ScriptItemViewModel item)
@@ -936,7 +919,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     /// <param name="isAutomatic">Started by a schedule or on start-up rather than by the user.</param>
     /// <param name="only">
-    /// Run just this project, unattended with its queue settings (the card's Run button), whether or not it is
+    /// Run just this project, on its selected targets (Run task), whether or not it is
     /// in the queue. Other projects, the queue status line, the power action and exit-after-queue are left alone.
     /// </param>
     private async Task RunQueueAsync(bool isAutomatic, ScriptItemViewModel? only = null)
@@ -949,7 +932,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             return;
         }
         var single = only is not null;
-        if (single && !only!.CanStart) return;
+        if (single && (!only!.CanStart || !only.HasValidTask || !only.HasRunTarget)) return;
         PowerCountdownVm.CancelIfActive();
 
         var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -1001,16 +984,18 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        // A single run borrows the queue runner: put the queue status line and the project's badge back afterwards.
-        // Recording the run then updates the badge from today's history like any other run, so a successful single
-        // run counts as done for today and a stopped one leaves the project to the queue.
-        var originalQueueStatus = only?.QueueStatus;
+        // A manual task borrows the runner but must never change the project's daily queue status.
+        void SetQueueStatus(ScriptItemViewModel item, QueueItemStatus status)
+        {
+            if (!single) item.QueueStatus = status;
+        }
+
         var originalQueueStatusText = QueueVm.QueueStatusText;
         if (single)
         {
             QueueVm.IsSingleRunActive = true;
             only!.IsSingleRun = true;
-            _logHub.LogInfo(only.Id, $"单独运行「{only.Name}」（按队列设置自动执行）。", "队列");
+            _logHub.LogInfo(only.Id, $"单独运行「{only.Name}」（{only.TargetSummaryText}）。", "队列");
         }
         else
         {
@@ -1034,7 +1019,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         }
         foreach (var script in initialQueued)
         {
-            script.QueueStatus = QueueItemStatus.Pending;
+            SetQueueStatus(script, QueueItemStatus.Pending);
             if (script.RunState == ScriptRunState.Error)
                 script.RunState = ScriptRunState.Idle;
         }
@@ -1062,7 +1047,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                     foreach (var pending in remaining)
                     {
                         visited.Add(pending.Id);
-                        pending.QueueStatus = QueueItemStatus.Cancelled;
+                        SetQueueStatus(pending, QueueItemStatus.Cancelled);
                         var now = DateTimeOffset.Now;
                         runItems.Add(new RunHistoryItem
                         {
@@ -1079,10 +1064,10 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                     break;
                 }
 
-                foreach (var pending in remaining)
+                if (!single)
                 {
-                    if (pending.QueueStatus is null)
-                        pending.QueueStatus = QueueItemStatus.Pending;
+                    foreach (var pending in remaining)
+                        pending.QueueStatus ??= QueueItemStatus.Pending;
                 }
 
                 var script = remaining[0];
@@ -1090,7 +1075,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
                 if (!script.CanStart)
                 {
-                    script.QueueStatus = QueueItemStatus.Failed;
+                    SetQueueStatus(script, QueueItemStatus.Failed);
                     script.StatusMessage = script.IsInstalled ? Loc.Get("Main_QueueSkipBusy") : Loc.Get("Main_QueueSkipNotInstalled");
                     failed = true;
                     var now = DateTimeOffset.Now;
@@ -1110,11 +1095,11 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 }
 
                 var targets = script.ResolveExecutionTargets();
-                if (targets.Count == 0)
+                if (!script.HasValidTask || targets.Count == 0)
                 {
-                    script.QueueStatus = QueueItemStatus.Failed;
+                    SetQueueStatus(script, QueueItemStatus.Failed);
                     script.RunState = ScriptRunState.Error;
-                    script.StatusMessage = Loc.Get("Main_QueueSkipNoTarget");
+                    script.StatusMessage = !script.HasValidTask ? script.RunTasksTooltip : Loc.Get("Main_QueueSkipNoTarget");
                     _logHub.LogWarning(script.Id, script.StatusMessage, "队列");
                     failed = true;
                     var now = DateTimeOffset.Now;
@@ -1122,7 +1107,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                     {
                         ScriptId = script.Id,
                         ScriptName = script.Name,
-                        TargetName = Loc.Get("Main_TargetUnselected"),
+                        TargetName = targets.Count == 0 ? Loc.Get("Main_TargetUnselected") : script.TargetSummaryText,
                         TaskName = script.QueueTaskName,
                         StartedAt = now,
                         EndedAt = now,
@@ -1140,7 +1125,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 {
                     // MXU with no auto-run instance chosen would open and run nothing (#50).
                     _logHub.LogWarning(script.Id,
-                        $"MXU 中没有设置「启动后自动执行的实例」，本次运行第一个实例「{fallbackInstance}」。可在队列中为该项目选择要运行的实例。", "队列");
+                        $"MXU 中没有设置「启动后自动执行的实例」，本次运行第一个实例「{fallbackInstance}」。可在项目卡片上选择要运行的实例。", "队列");
                     instance = fallbackInstance;
                 }
                 var resize = script.QueueResize;
@@ -1155,7 +1140,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                     ? OkScriptTaskService.AppendTaskArguments(script.Manifest.Arguments, task, resize)
                     : instance is not null ? MaaInstanceService.AppendInstanceArgument(runManifest.Arguments, instance) : null;
 
-                script.QueueStatus = QueueItemStatus.Running;
+                SetQueueStatus(script, QueueItemStatus.Running);
                 script.RunState = ScriptRunState.Running;
                 // Optional "project started" push (off by default); not awaited so the run is not delayed.
                 _ = _notificationService.NotifyProjectStartAsync(
@@ -1294,7 +1279,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                         ScriptId = script.Id,
                         ScriptName = script.Name,
                         TargetName = target.ShortDisplayName,
-                        TaskName = task?.ClassName,
+                        TaskName = script.QueueTaskName,
                         StartedAt = targetStartedAt,
                         EndedAt = targetEndedAt,
                         Status = itemStatus,
@@ -1334,7 +1319,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
                 if (scriptCancelled)
                 {
-                    script.QueueStatus = QueueItemStatus.Cancelled;
+                    SetQueueStatus(script, QueueItemStatus.Cancelled);
                     script.RunState = ScriptRunState.Idle;
                     script.StatusMessage = lastError ?? Loc.Get("Main_Stopped");
                     continue;
@@ -1342,7 +1327,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
                 if (!scriptFailed)
                 {
-                    script.QueueStatus = QueueItemStatus.Succeeded;
+                    SetQueueStatus(script, QueueItemStatus.Succeeded);
                     script.RunState = ScriptRunState.Idle;
                     script.StatusMessage = targets.Count > 1
                         ? Loc.Format("Main_CompletedAllTargets", targets.Count)
@@ -1351,7 +1336,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 else
                 {
                     failed = true;
-                    script.QueueStatus = QueueItemStatus.Failed;
+                    SetQueueStatus(script, QueueItemStatus.Failed);
                     script.RunState = ScriptRunState.Error;
                     script.StatusMessage = lastError ?? Loc.Get("Main_ExecFailed");
                 }
@@ -1398,7 +1383,6 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             {
                 _runOnly = null;
                 only!.IsSingleRun = false;
-                only.QueueStatus = originalQueueStatus;
                 QueueVm.QueueStatusText = originalQueueStatusText;
                 QueueVm.IsSingleRunActive = false;
             }
