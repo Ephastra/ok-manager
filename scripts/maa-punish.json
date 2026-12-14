@@ -38,7 +38,10 @@
     }
   ],
   "installDirectory": "installed/maa-punish",
-  "executable": "MFW.exe",
+  "executable": "FOS.exe",
+  "alternateExecutables": [
+    "MFW.exe"
+  ],
   "arguments": "",
   "queueArguments": "--direct-run",
   "workingDirectory": "",

@@ -67,15 +67,45 @@ public sealed class CatalogProjectSupportTests : IDisposable
         };
         Assert.Equal("MPA-win-x86_64-v3.13.7.zip", GitHubReleaseService.SelectBestAsset(assets, sources[1].AssetPattern)!.Name);
 
-        Assert.Equal("MFW.exe", maaPunish.Executable);
+        Assert.Equal("FOS.exe", maaPunish.Executable);
+        Assert.Equal(new[] { "MFW.exe" }, maaPunish.AlternateExecutables);
         var queued = ManifestService.CreateQueueRunManifest(maaPunish);
-        Assert.Equal("MFW.exe", queued.Executable);
+        Assert.Equal("FOS.exe", queued.Executable);
+        Assert.Equal(new[] { "MFW.exe" }, queued.AlternateExecutables);
         Assert.Equal("--direct-run", queued.Arguments);
         Assert.Equal("PGR.exe", maaPunish.GameWindow?.Process);
         Assert.True(maaPunish.RequiresAdmin);
         Assert.True(maaPunish.SupportsChildSession);
         Assert.Equal(ExecutionSessionMode.MainDesktop, maaPunish.DefaultSessionMode);
         Assert.True(File.Exists(Path.Combine(_repoRoot, "scripts", maaPunish.Icon!)));
+    }
+
+    [Fact]
+    public void MaaPunish_ResolvesFosFirst_AndFallsBackToLegacyMfw()
+    {
+        var maaPunish = LoadCatalog().Single(m => m.Id == "maa-punish");
+        var tempRoot = Path.Combine(Path.GetTempPath(), $"ok-manager-maapunish-{Guid.NewGuid():N}");
+        try
+        {
+            var paths = new AppPaths(tempRoot);
+            var installDir = paths.ResolveInstallDirectory(maaPunish);
+            Directory.CreateDirectory(installDir);
+
+            // Legacy install with only MFW.exe still resolves.
+            var legacyExe = Path.Combine(installDir, "MFW.exe");
+            File.WriteAllText(legacyExe, string.Empty);
+            Assert.Equal(legacyExe, paths.ResolveExecutablePath(maaPunish));
+
+            // Upgraded install with FOS.exe alongside leftover MFW.exe prefers FOS.exe.
+            var fosExe = Path.Combine(installDir, "FOS.exe");
+            File.WriteAllText(fosExe, string.Empty);
+            Assert.Equal(fosExe, paths.ResolveExecutablePath(maaPunish));
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot))
+                Directory.Delete(tempRoot, recursive: true);
+        }
     }
 
     [Fact]
