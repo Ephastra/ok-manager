@@ -80,7 +80,7 @@ GitHub 下载慢时，可以从 [Mirror酱](https://mirrorchyan.com/zh/projects?
 2. 点击「连接子会话」，在 Windows 凭据窗口中输入**账户密码**（不是 PIN 码）。
 3. 在项目卡片上把运行位置选为「子会话」。
 
-本地账户没有密码、Microsoft 账户只用 PIN 登录等情况，请看[登录子会话](docs/child-session.md#登录子会话)。
+本地账户没有密码、Microsoft 账户只用 PIN 登录等情况，请看[登录子会话](docs/child-session.md#登录子会话)，或看视频教程：<a href="https://www.bilibili.com/video/BV1GqUFzZEi6/"><img src="docs/images/bilibili.svg" width="16" height="16" align="absmiddle" alt=""> 子会话登录密码错误怎么办？</a>
 
 ### 每天自动运行
 
