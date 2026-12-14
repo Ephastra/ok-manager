@@ -7,12 +7,26 @@ public sealed class MuMuChildSessionCheckTests
     [Theory]
     [InlineData("MuMuNxDevice")]
     [InlineData("MuMuPlayer")]
+    [InlineData("MuMuPlayerGlobal")]
+    [InlineData("MuMuVMM")]
     [InlineData("MuMuVMMHeadless")]
     [InlineData("NemuPlayer")]
     [InlineData("NemuHeadless")]
     public void DetectsRunningInstanceProcess(string running)
     {
         Assert.True(MuMuChildSessionCheck.IsMuMuInstanceRunning(name => name == running ? 1 : 0));
+    }
+
+    [Theory]
+    [InlineData(@"\MuMuPlayerStart", true)]
+    [InlineData(@"\NetEase\mumu_remote", true)]
+    [InlineData(@"\NemuAutoStart", true)]
+    [InlineData(@"\OneDrive Standalone Update Task", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void RecognizesMuMuLogonTasks(string? taskPath, bool expected)
+    {
+        Assert.Equal(expected, MuMuChildSessionCheck.IsMuMuLogonTask(taskPath));
     }
 
     [Fact]

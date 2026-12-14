@@ -663,13 +663,32 @@ public sealed class ChildSessionController : IChildSessionController, IDisposabl
     private IReadOnlyList<string> GetTasksToBlock()
     {
         var selected = _blockedTasksProvider();
-        if (selected.Count == 0) return [];
+        var blockMuMu = MuMuChildSessionCheck.IsMuMuInstanceRunning();
+        if (selected.Count == 0 && !blockMuMu) return [];
         try
         {
-            return new LogonTaskService().ListUserLogonTasks()
-                .Select(t => t.Path)
-                .Where(p => selected.Contains(p, StringComparer.OrdinalIgnoreCase))
-                .ToList();
+            var eligible = new LogonTaskService().ListUserLogonTasks();
+            var toBlock = new List<string>();
+            var autoBlockedMuMu = new List<string>();
+            foreach (var task in eligible)
+            {
+                if (selected.Contains(task.Path, StringComparer.OrdinalIgnoreCase))
+                {
+                    toBlock.Add(task.Path);
+                }
+                else if (blockMuMu && MuMuChildSessionCheck.IsMuMuLogonTask(task.Path))
+                {
+                    toBlock.Add(task.Path);
+                    autoBlockedMuMu.Add(task.Path);
+                }
+            }
+
+            if (autoBlockedMuMu.Count > 0)
+            {
+                _logs.LogInfo("child-session",
+                    $"MuMu 模拟器正在运行：已在子会话登录期间临时屏蔽 MuMu 登录计划任务（{string.Join(", ", autoBlockedMuMu)}）。", "子会话");
+            }
+            return toBlock;
         }
         catch (Exception ex)
         {

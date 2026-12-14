@@ -17,7 +17,17 @@ public static class MuMuChildSessionCheck
     /// NemuPlayer / NemuHeadless for MuMu 6 and MuMu X.
     /// </summary>
     public static readonly IReadOnlyList<string> InstanceProcessNames =
-        ["MuMuNxDevice", "MuMuPlayer", "MuMuVMMHeadless", "NemuPlayer", "NemuHeadless"];
+        ["MuMuNxDevice", "MuMuPlayer", "MuMuPlayerGlobal", "MuMuVMM", "MuMuVMMHeadless", "NemuPlayer", "NemuHeadless"];
+
+    /// <summary>
+    /// True for a Windows Task Scheduler logon task belonging to MuMu / Nemu. Blocking these alongside
+    /// <c>MuMuRemoteService</c> keeps MuMu from launching a helper in the Child Session and shutting down
+    /// running emulators on the main desktop (#65).
+    /// </summary>
+    public static bool IsMuMuLogonTask(string? taskPath)
+        => !string.IsNullOrWhiteSpace(taskPath)
+           && (taskPath.Contains("MuMu", StringComparison.OrdinalIgnoreCase)
+               || taskPath.Contains("Nemu", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>True when a MuMu emulator instance is running. Never throws.</summary>
     public static bool IsMuMuInstanceRunning() => IsMuMuInstanceRunning(CountProcesses);

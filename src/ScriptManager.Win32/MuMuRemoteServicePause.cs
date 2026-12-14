@@ -49,7 +49,10 @@ public sealed class MuMuRemoteServicePause : IDisposable
         {
             using var service = new ServiceController(ServiceName);
             if (service.Status != ServiceControllerStatus.Running)
+            {
+                log($"检测到 MuMu 模拟器正在运行，但 {ServiceName} 当前状态为 {service.Status}，无需暂停。");
                 return null;
+            }
             WriteMarker();
             service.Stop();
             service.WaitForStatus(ServiceControllerStatus.Stopped, StatusTimeout);
@@ -59,6 +62,7 @@ public sealed class MuMuRemoteServicePause : IDisposable
         catch (InvalidOperationException)
         {
             // Not installed (an older MuMu): nothing to pause.
+            log($"检测到 MuMu 模拟器正在运行，但系统未安装 {ServiceName} 服务，跳过暂停。");
             ClearMarker();
             return null;
         }
