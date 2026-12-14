@@ -261,6 +261,7 @@ public partial class ScriptItemViewModel : ViewModelBase
         OnPropertyChanged(nameof(InstallButtonText));
         OnPropertyChanged(nameof(InstallButtonTooltip));
         OnPropertyChanged(nameof(StopTooltip));
+        OnPropertyChanged(nameof(OpenUiSessionModeText));
         OnPropertyChanged(nameof(RunAloneTooltip));
         OnPropertyChanged(nameof(OpenButtonText));
         OnPropertyChanged(nameof(QueueToggleName));
@@ -371,6 +372,9 @@ public partial class ScriptItemViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(SelectedSessionMode))]
     [NotifyPropertyChangedFor(nameof(IsMainDesktopSelected))]
     [NotifyPropertyChangedFor(nameof(IsChildSessionSelected))]
+    [NotifyPropertyChangedFor(nameof(OpenUiSessionMode))]
+    [NotifyPropertyChangedFor(nameof(OpenUiSessionModeText))]
+    [NotifyPropertyChangedFor(nameof(RunAloneTooltip))]
     [NotifyPropertyChangedFor(nameof(TargetSummaryText))]
     [NotifyPropertyChangedFor(nameof(TargetSequenceText))]
     [NotifyPropertyChangedFor(nameof(RunTasksTooltip))]
@@ -594,6 +598,9 @@ public partial class ScriptItemViewModel : ViewModelBase
         OnPropertyChanged(nameof(DesktopTargetEnabled));
         OnPropertyChanged(nameof(IsMainDesktopSelected));
         OnPropertyChanged(nameof(IsChildSessionSelected));
+        OnPropertyChanged(nameof(OpenUiSessionMode));
+        OnPropertyChanged(nameof(OpenUiSessionModeText));
+        OnPropertyChanged(nameof(RunAloneTooltip));
         OnPropertyChanged(nameof(TargetSummaryText));
         OnPropertyChanged(nameof(TargetSequenceText));
         OnPropertyChanged(nameof(RunTaskName));
@@ -701,8 +708,13 @@ public partial class ScriptItemViewModel : ViewModelBase
 
     public string StopTooltip => Loc.Format("Scripts_StopTip", Name);
 
+    public ExecutionSessionMode OpenUiSessionMode =>
+        IsChildSessionSelected ? ExecutionSessionMode.ChildSession : ExecutionSessionMode.MainDesktop;
+
+    public string OpenUiSessionModeText => FormatSessionMode(OpenUiSessionMode);
+
     public string OpenButtonText => Loc.Get(IsCustom ? "Scripts_Launch" : "Scripts_RunAlone");
-    public string RunAloneTooltip => Loc.Format(IsCustom ? "Scripts_LaunchTip" : "Scripts_RunAloneTip", Name);
+    public string RunAloneTooltip => Loc.Format(IsCustom ? "Scripts_LaunchTip" : "Scripts_RunAloneTip", Name, OpenUiSessionModeText);
     public string QueueToggleName => $"{Name} · {Loc.Get("Scripts_QueueToggleName")}";
     public string TaskPickerName => $"{Name} · {Loc.Get("Scripts_TaskLabel")}";
     public string TaskTargetName => $"{Name} · {Loc.Get("Scripts_TaskTarget")}";
@@ -715,6 +727,9 @@ public partial class ScriptItemViewModel : ViewModelBase
 
     [ObservableProperty]
     private bool _showRunSettings;
+
+    [RelayCommand]
+    private void ToggleRunSettings() => ShowRunSettings = !ShowRunSettings;
 
     public bool CanEditRunSettings => !IsBusy && !IsRunning && !IsSingleRun;
 

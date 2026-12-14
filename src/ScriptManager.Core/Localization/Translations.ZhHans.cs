@@ -238,7 +238,7 @@ internal static partial class Translations
         // Queue
         ["Queue_Title"] = "执行队列",
         ["Scripts_Launch"] = "启动程序",
-        ["Scripts_LaunchTip"] = "在主桌面启动「{0}」",
+        ["Scripts_LaunchTip"] = "在{1}启动「{0}」",
         ["Scripts_DefaultWorkflow"] = "默认流程",
         ["Scripts_MissingTask"] = "{0} 不可用，请重新选择任务或实例",
         ["Scripts_TaskTarget"] = "任务运行位置",
@@ -246,14 +246,14 @@ internal static partial class Translations
         ["Scripts_RunSettings"] = "运行设置",
         ["Scripts_RunSettingsHint"] = "自动保存，手动运行和队列共用",
         ["Scripts_RunAlone"] = "打开界面",
-        ["Scripts_RunAloneTip"] = "在主桌面打开「{0}」的界面，不执行任务",
+        ["Scripts_RunAloneTip"] = "在{1}打开「{0}」的界面，不执行任务",
         ["Scripts_RunTasks"] = "运行任务",
         ["Scripts_RunTasksTip"] = "运行任务 · {0} · {1} · {2}",
         ["Scripts_InstallTip"] = "下载并安装{0}",
         ["Scripts_UpdateTip"] = "将{0}更新到最新版本",
         ["Scripts_ReinstallTip"] = "重新下载并安装{0}",
         ["Scripts_StopTip"] = "停止{0}，结束它的所有进程",
-        ["Scripts_MoreTip"] = "更多：运行报告、主页、编辑、移除",
+        ["Scripts_MoreTip"] = "更多：运行设置、运行报告、主页、编辑、移除",
         ["Queue_StartBlockedTip"] = "有项目正在单独运行，结束后才能开始队列",
         ["Queue_StopTip"] = "停止正在运行的项目，并取消队列中剩余的项目",
         ["Scripts_QueueTimeoutTooltip"] = "超过此时间后终止任务",

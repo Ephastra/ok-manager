@@ -238,7 +238,7 @@ internal static partial class Translations
         // Queue
         ["Queue_Title"] = "執行佇列",
         ["Scripts_Launch"] = "啟動程式",
-        ["Scripts_LaunchTip"] = "在主桌面啟動「{0}」",
+        ["Scripts_LaunchTip"] = "在{1}啟動「{0}」",
         ["Scripts_DefaultWorkflow"] = "預設流程",
         ["Scripts_MissingTask"] = "{0} 無法使用，請重新選擇任務或執行個體",
         ["Scripts_TaskTarget"] = "任務執行位置",
@@ -246,14 +246,14 @@ internal static partial class Translations
         ["Scripts_RunSettings"] = "執行設定",
         ["Scripts_RunSettingsHint"] = "自動儲存，手動執行和佇列共用",
         ["Scripts_RunAlone"] = "開啟介面",
-        ["Scripts_RunAloneTip"] = "在主桌面開啟「{0}」的介面，不執行任務",
+        ["Scripts_RunAloneTip"] = "在{1}開啟「{0}」的介面，不執行任務",
         ["Scripts_RunTasks"] = "執行任務",
         ["Scripts_RunTasksTip"] = "執行任務 · {0} · {1} · {2}",
         ["Scripts_InstallTip"] = "下載並安裝{0}",
         ["Scripts_UpdateTip"] = "將{0}更新到最新版本",
         ["Scripts_ReinstallTip"] = "重新下載並安裝{0}",
         ["Scripts_StopTip"] = "停止{0}，結束它的所有處理程序",
-        ["Scripts_MoreTip"] = "更多：執行報告、首頁、編輯、移除",
+        ["Scripts_MoreTip"] = "更多：執行設定、執行報告、首頁、編輯、移除",
         ["Queue_StartBlockedTip"] = "有專案正在單獨執行，結束後才能開始佇列",
         ["Queue_StopTip"] = "停止正在執行的專案，並取消佇列中剩餘的專案",
         ["Scripts_QueueTimeoutTooltip"] = "超過此時間後終止任務",

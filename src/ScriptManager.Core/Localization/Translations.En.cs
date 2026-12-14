@@ -238,7 +238,7 @@ internal static partial class Translations
         // Queue
         ["Queue_Title"] = "Run Queue",
         ["Scripts_Launch"] = "Launch",
-        ["Scripts_LaunchTip"] = "Launch {0} on the main desktop",
+        ["Scripts_LaunchTip"] = "Launch {0} ({1})",
         ["Scripts_DefaultWorkflow"] = "Default workflow",
         ["Scripts_MissingTask"] = "Unavailable · {0}. Select another task or instance.",
         ["Scripts_TaskTarget"] = "Task target",
@@ -246,14 +246,14 @@ internal static partial class Translations
         ["Scripts_RunSettings"] = "Run settings",
         ["Scripts_RunSettingsHint"] = "Saved for both manual and queue runs",
         ["Scripts_RunAlone"] = "Open UI",
-        ["Scripts_RunAloneTip"] = "Open {0} on the main desktop without starting a task",
+        ["Scripts_RunAloneTip"] = "Open {0} ({1}) without starting a task",
         ["Scripts_RunTasks"] = "Run task",
         ["Scripts_RunTasksTip"] = "Run task · {0} · {1} · {2}",
         ["Scripts_InstallTip"] = "Download and install {0}",
         ["Scripts_UpdateTip"] = "Update {0} to the latest version",
         ["Scripts_ReinstallTip"] = "Download and reinstall {0}",
         ["Scripts_StopTip"] = "Stop {0} and end all of its processes",
-        ["Scripts_MoreTip"] = "More: run report, homepage, edit, remove",
+        ["Scripts_MoreTip"] = "More: run settings, run report, homepage, edit, remove",
         ["Queue_StartBlockedTip"] = "A project is running on its own. Start Queue is available again when it finishes",
         ["Queue_StopTip"] = "Stop the running project and cancel the rest of the queue",
         ["Scripts_QueueTimeoutTooltip"] = "Stop the task if it exceeds this time limit",

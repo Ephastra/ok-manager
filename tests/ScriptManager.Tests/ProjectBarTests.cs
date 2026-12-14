@@ -178,4 +178,37 @@ public sealed class ProjectBarTests : IDisposable
         Assert.True(item.IsQueueCompleted);
         Assert.Equal(ScriptRunState.Error, item.RunState);
     }
+
+    [Fact]
+    public void OpenUiFollowsDropdownSessionModeAndToggleRunSettingsWorks()
+    {
+        var item = new ScriptItemViewModel(_manifest, null, _paths);
+        Assert.Equal(ExecutionSessionMode.MainDesktop, item.OpenUiSessionMode);
+        Assert.Contains(item.OpenUiSessionModeText, item.RunAloneTooltip);
+
+        item.SelectedSessionModeOption = item.AvailableSessionModes.Last();
+        Assert.Equal(ExecutionSessionMode.ChildSession, item.OpenUiSessionMode);
+        Assert.Contains(item.OpenUiSessionModeText, item.RunAloneTooltip);
+
+        Assert.False(item.ShowRunSettings);
+        item.ToggleRunSettingsCommand.Execute(null);
+        Assert.True(item.ShowRunSettings);
+        item.ToggleRunSettingsCommand.Execute(null);
+        Assert.False(item.ShowRunSettings);
+    }
+
+    [Fact]
+    public void OpenUiFallsBackToMainDesktopWhenDesktopTargetIsDisabled()
+    {
+        _manifest.SupportsEmulator = true;
+        _manifest.DesktopTargetEnabledByDefault = false;
+        var item = new ScriptItemViewModel(_manifest, null, _paths);
+        Assert.Equal(ExecutionSessionMode.MainDesktop, item.OpenUiSessionMode);
+
+        item.IsChildSessionSelected = true;
+        Assert.Equal(ExecutionSessionMode.ChildSession, item.OpenUiSessionMode);
+
+        item.IsChildSessionSelected = false;
+        Assert.Equal(ExecutionSessionMode.MainDesktop, item.OpenUiSessionMode);
+    }
 }

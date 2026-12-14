@@ -866,16 +866,52 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     {
         if (!item.CanStart || item.IsSingleRun) return;
 
-        // The interactive launcher always belongs on the user's desktop. Only tasks use saved targets.
-        const ExecutionSessionMode mode = ExecutionSessionMode.MainDesktop;
+        var mode = item.OpenUiSessionMode;
+        if (mode == ExecutionSessionMode.ChildSession && !await ConfirmMuMuBeforeChildSessionLogonAsync(isAutomatic: false))
+            return;
+
         var modeText = ScriptItemViewModel.FormatSessionMode(mode);
         item.RunState = ScriptRunState.Running;
         item.StatusMessage = Loc.Format("Main_RunningInMode", modeText);
         StatusBarText = Loc.Format("Main_StartedInMode", item.Name, modeText);
 
         var startedAt = DateTimeOffset.Now;
-        var result = await _coordinator.RunAsync(item.Manifest, mode);
-        await ScriptsVm.RecordReportAsync(item, result.ReportPath);
+        Action<ChildSessionConnectionState, string>? showPreviewOnConnect = null;
+        if (mode == ExecutionSessionMode.ChildSession)
+        {
+            if (_childController.ConnectionState == ChildSessionConnectionState.Connected)
+            {
+                _childController.SetPreviewVisible(true);
+            }
+            else
+            {
+                showPreviewOnConnect = (state, _) =>
+                {
+                    if (state != ChildSessionConnectionState.Connected) return;
+                    _childController.StateChanged -= showPreviewOnConnect;
+                    showPreviewOnConnect = null;
+                    _childController.SetPreviewVisible(true);
+                };
+                _childController.StateChanged += showPreviewOnConnect;
+            }
+        }
+
+        ScriptRunResult result;
+        try
+        {
+            result = await _coordinator.RunAsync(item.Manifest, mode);
+            await ScriptsVm.RecordReportAsync(item, result.ReportPath);
+        }
+        finally
+        {
+            if (showPreviewOnConnect is not null)
+                _childController.StateChanged -= showPreviewOnConnect;
+
+            if (mode == ExecutionSessionMode.ChildSession && !QueueVm.IsQueueRunning && !QueueVm.IsSingleRunActive && !_pipeHost.HasRunningScripts)
+            {
+                await DisconnectChildSessionAsync();
+            }
+        }
 
         var endedAt = DateTimeOffset.Now;
         item.RunState = result.ErrorMessage is not null ? ScriptRunState.Error : ScriptRunState.Idle;

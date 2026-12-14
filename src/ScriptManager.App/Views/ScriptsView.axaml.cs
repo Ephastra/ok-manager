@@ -70,8 +70,8 @@ public partial class ScriptsView : UserControl
         ProjectList.SizeChanged += (_, e) =>
         {
             // The default 1160 DIP window leaves about 865 DIP for this list after the sidebar.
-            ProjectList.Classes.Set("compact", e.NewSize.Width < 816);
-            ProjectList.Classes.Set("wide", e.NewSize.Width >= 970);
+            ProjectList.Classes.Set("compact", e.NewSize.Width < 776);
+            ProjectList.Classes.Set("wide", e.NewSize.Width >= 930);
         };
 
         // Buttons and combo boxes handle their own presses, so only presses on the card itself start a drag.
@@ -82,25 +82,6 @@ public partial class ScriptsView : UserControl
     }
 
     private ScriptsViewModel? Vm => DataContext as ScriptsViewModel;
-
-    /// <summary>
-    /// Uninstall / remove from a card's More menu. The menu lives in a popup, outside this view's tree,
-    /// so it calls the page command here instead of binding to it.
-    /// </summary>
-    private void OnUninstallMenuClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem { DataContext: ScriptItemViewModel item } && Vm is { } vm
-            && vm.UninstallProjectCommand.CanExecute(item))
-            vm.UninstallProjectCommand.Execute(item);
-    }
-
-    /// <summary>Edit a custom script, from its card's More menu (see <see cref="OnUninstallMenuClick"/>).</summary>
-    private void OnEditMenuClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem { DataContext: ScriptItemViewModel item } && Vm is { } vm
-            && vm.EditCustomScriptCommand.CanExecute(item))
-            vm.EditCustomScriptCommand.Execute(item);
-    }
 
     private void OnMembershipClick(object? sender, RoutedEventArgs e)
     {
