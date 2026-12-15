@@ -163,6 +163,17 @@ public sealed class AppState
     /// <summary>Ids of the catalog projects the user has added, in display order. Empty on first run.</summary>
     public List<string> AddedProjectIds { get; set; } = new();
 
+    /// <summary>Prevent startup discovery from restoring projects explicitly removed by the user.</summary>
+    public List<string> IgnoredDiscoveryIds { get; set; } = new();
+
+    public void RemoveCatalogProject(string id)
+    {
+        AddedProjectIds.RemoveAll(x => string.Equals(x, id, StringComparison.OrdinalIgnoreCase));
+        Scripts.Remove(id);
+        if (!IgnoredDiscoveryIds.Contains(id, StringComparer.OrdinalIgnoreCase))
+            IgnoredDiscoveryIds.Add(id);
+    }
+
     /// <summary>The user's own scripts added as projects; their ids are in <see cref="AddedProjectIds"/> too.</summary>
     public List<CustomProjectDefinition> CustomProjects { get; set; } = new();
 
@@ -215,6 +226,7 @@ public sealed class AppState
 
         AddedProjectIds.Clear();
         AddedProjectIds.AddRange(source.AddedProjectIds);
+        IgnoredDiscoveryIds = source.IgnoredDiscoveryIds?.ToList() ?? [];
 
         CustomProjects.Clear();
         if (source.CustomProjects is not null)

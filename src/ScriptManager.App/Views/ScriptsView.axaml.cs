@@ -62,6 +62,10 @@ public partial class ScriptsView : UserControl
                 vm.PickFolderHandler = PickFolderAsync;
                 vm.PickFileHandler = PickFileAsync;
                 vm.ConfirmHandler = ConfirmAsync;
+                vm.ChooseRemovalHandler = (title, message) =>
+                    TopLevel.GetTopLevel(this) is Window owner
+                        ? ConfirmWindow.ShowRemovalAsync(owner, title, message)
+                        : Task.FromResult(RemovalChoice.Cancel);
                 vm.AlertHandler = AlertAsync;
             }
         };

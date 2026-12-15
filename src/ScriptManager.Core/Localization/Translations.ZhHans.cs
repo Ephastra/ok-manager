@@ -95,7 +95,10 @@ internal static partial class Translations
         ["Scripts_RunReportTooltip"] = "打开最近一次运行的报告：定时截图，重点标出卡住与报错",
         ["Scripts_NoReportYet"] = "还没有运行报告：项目运行后生成",
         ["Scripts_Uninstall"] = "卸载",
-        ["Scripts_UninstallTooltip"] = "删除已安装的文件并从列表中移除",
+        ["Scripts_UninstallTooltip"] = "从管家移除项目，可选择是否删除安装文件",
+        ["Scripts_KeepFiles"] = "仅移除，保留文件",
+        ["Scripts_DeleteFiles"] = "删除文件",
+        ["Scripts_RemoveKeepFiles"] = "仅移除会清除「{0}」在管家中的配置和队列设置，保留下载缓存和以下目录中的所有文件。\n\n{1}",
         ["Scripts_AddDialogTitle"] = "添加内置项目",
         ["Scripts_AddDialogSubtitle"] = "OK脚本管家可以为你下载、安装与更新的项目",
         ["Scripts_SearchProjectsPlaceholder"] = "搜索项目名称或简介...",

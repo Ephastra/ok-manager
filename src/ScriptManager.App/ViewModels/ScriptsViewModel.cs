@@ -9,6 +9,8 @@ using ScriptManager.Core.Services;
 
 namespace ScriptManager.App.ViewModels;
 
+public enum RemovalChoice { Cancel, KeepFiles, DeleteFiles }
+
 public partial class ScriptsViewModel : ViewModelBase
 {
     private readonly AppPaths _paths;
@@ -267,7 +269,8 @@ public partial class ScriptsViewModel : ViewModelBase
         var added = new List<ScriptItemViewModel>();
         foreach (var detected in detectedApps)
         {
-            if (_appState.AddedProjectIds.Contains(detected.ScriptId, StringComparer.OrdinalIgnoreCase) ||
+            if (_appState.IgnoredDiscoveryIds.Contains(detected.ScriptId, StringComparer.OrdinalIgnoreCase) ||
+                _appState.AddedProjectIds.Contains(detected.ScriptId, StringComparer.OrdinalIgnoreCase) ||
                 Scripts.Any(s => string.Equals(s.Id, detected.ScriptId, StringComparison.OrdinalIgnoreCase)))
             {
                 continue;
@@ -681,6 +684,7 @@ public partial class ScriptsViewModel : ViewModelBase
         }
 
         var state = GetOrCreateState(id);
+        _appState.IgnoredDiscoveryIds.RemoveAll(x => string.Equals(x, id, StringComparison.OrdinalIgnoreCase));
         state.SourceType = option.Type;
         state.LocalDirectory = option.Type is DownloadSourceType.Local or DownloadSourceType.GitCheckout ? localDirectory : null;
         if (!_appState.AddedProjectIds.Contains(id, StringComparer.OrdinalIgnoreCase))
@@ -706,6 +710,8 @@ public partial class ScriptsViewModel : ViewModelBase
     /// <summary>Set by the view: shows a modal confirmation and returns true when confirmed.</summary>
     public Func<string, string, string, Task<bool>>? ConfirmHandler { get; set; }
 
+    public Func<string, string, Task<RemovalChoice>>? ChooseRemovalHandler { get; set; }
+
     [RelayCommand]
     private async Task UninstallProjectAsync(ScriptItemViewModel? item)
     {
@@ -718,44 +724,37 @@ public partial class ScriptsViewModel : ViewModelBase
         }
 
         var installDir = item.InstallDirectory;
-        // A git clone is the user's source code: uninstalling only removes it from the list.
-        var hasFiles = !item.UsesGit && Directory.Exists(installDir) && Directory.EnumerateFileSystemEntries(installDir).Any();
-
-        string message;
-        if (hasFiles)
+        var title = Loc.Format("Scripts_UninstallDialogTitle", item.Name);
+        var deleteFiles = false;
+        if (!item.UsesGit && Directory.Exists(installDir) && UninstallService.GetUnsafeReason(installDir, _paths) is null)
         {
-            var unsafeReason = UninstallService.GetUnsafeReason(installDir, _paths);
-            if (unsafeReason is not null)
-            {
-                item.StatusMessage = Loc.Format("Scripts_UninstallUnsafeFmt", unsafeReason);
-                return;
-            }
-
-            message = Loc.Format("Scripts_UninstallConfirmFiles", item.Name, installDir);
-        }
-        else if (item.UsesGit)
-        {
-            message = Loc.Format("Scripts_UninstallConfirmGit", item.Name, installDir);
+            if (ChooseRemovalHandler is null) return;
+            var choice = await ChooseRemovalHandler(title, Loc.Format("Scripts_RemoveKeepFiles", item.Name, installDir));
+            if (choice == RemovalChoice.Cancel) return;
+            deleteFiles = choice == RemovalChoice.DeleteFiles;
+            if (deleteFiles && !await ConfirmHandler(title, Loc.Format("Scripts_UninstallConfirmFiles", item.Name, installDir),
+                    Loc.Get("Scripts_DeleteFiles"))) return;
         }
         else
         {
-            message = Loc.Format("Scripts_UninstallConfirmNoFiles", item.Name);
+            var message = item.UsesGit ? Loc.Format("Scripts_UninstallConfirmGit", item.Name, installDir)
+                : Loc.Format("Scripts_RemoveKeepFiles", item.Name, installDir);
+            if (!await ConfirmHandler(title, message, Loc.Get("Scripts_KeepFiles"))) return;
         }
 
-        if (!await ConfirmHandler(Loc.Format("Scripts_UninstallDialogTitle", item.Name), message, Loc.Get("Scripts_Uninstall"))) return;
-
+        if (!item.CanRemove || !Scripts.Contains(item) || item.InstallDirectory != installDir) return;
         item.RunState = ScriptRunState.Uninstalling;
-        item.StatusMessage = Loc.Get("Scripts_DeletingFiles");
         try
         {
-            if (hasFiles)
+            if (deleteFiles)
             {
+                item.StatusMessage = Loc.Get("Scripts_DeletingFiles");
                 await UninstallService.DeleteDirectoryAsync(installDir);
-            }
-            if (!item.UsesGit)
-            {
                 await UninstallService.DeleteDirectoryAsync(Path.Combine(_paths.DownloadsDirectory, item.Id));
             }
+
+            _appState.RemoveCatalogProject(item.Id);
+            await _stateStore.SaveAsync(_appState);
         }
         catch (Exception ex)
         {
@@ -764,10 +763,6 @@ public partial class ScriptsViewModel : ViewModelBase
             item.StatusMessage = Loc.Format("Scripts_UninstallFailedFmt", ex.Message);
             return;
         }
-
-        _appState.AddedProjectIds.RemoveAll(id => string.Equals(id, item.Id, StringComparison.OrdinalIgnoreCase));
-        _appState.Scripts.Remove(item.Id);
-        await _stateStore.SaveAsync(_appState);
 
         Scripts.Remove(item);
         RefreshAvailableProjects();

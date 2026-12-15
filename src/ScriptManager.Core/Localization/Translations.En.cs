@@ -95,7 +95,10 @@ internal static partial class Translations
         ["Scripts_RunReportTooltip"] = "Open the latest run report with screenshots, stuck detection, and errors",
         ["Scripts_NoReportYet"] = "No run report yet: it is created when the project runs",
         ["Scripts_Uninstall"] = "Uninstall",
-        ["Scripts_UninstallTooltip"] = "Delete installed files and remove from list",
+        ["Scripts_UninstallTooltip"] = "Remove the project with the option to delete installed files",
+        ["Scripts_KeepFiles"] = "Keep files",
+        ["Scripts_DeleteFiles"] = "Delete files",
+        ["Scripts_RemoveKeepFiles"] = "Keeping files removes {0} and its queue settings from OK-Manager. Cached downloads and all files in this folder will be kept.\n\n{1}",
         ["Scripts_AddDialogTitle"] = "Add Built-in Project",
         ["Scripts_AddDialogSubtitle"] = "Projects OK-Manager can download, install and update for you",
         ["Scripts_SearchProjectsPlaceholder"] = "Search projects by name or description...",

@@ -1,3 +1,5 @@
+using ScriptManager.App.ViewModels;
+using ScriptManager.Core.Localization;
 using Avalonia.Controls;
 using Avalonia.Input;
 
@@ -36,6 +38,22 @@ public partial class ConfirmWindow : Window
         CancelButton.IsVisible = showCancel;
         CancelButton.Click += (_, _) => Close(false);
         CloseButton.Click += (_, _) => Close(false);
+    }
+
+    public static Task<RemovalChoice> ShowRemovalAsync(Window owner, string title, string message)
+    {
+        var window = new ConfirmWindow { Title = title };
+        window.HeaderText.Text = title;
+        window.MessageText.Text = message;
+        window.CancelButton.Click += (_, _) => window.Close(RemovalChoice.Cancel);
+        window.CloseButton.Click += (_, _) => window.Close(RemovalChoice.Cancel);
+        window.SecondaryButton.Content = Loc.Get("Scripts_DeleteFiles") + "…";
+        window.SecondaryButton.IsVisible = true;
+        window.SecondaryButton.Click += (_, _) => window.Close(RemovalChoice.DeleteFiles);
+        window.ConfirmButton.Content = Loc.Get("Scripts_KeepFiles");
+        window.ConfirmButton.IsDefault = true;
+        window.ConfirmButton.Click += (_, _) => window.Close(RemovalChoice.KeepFiles);
+        return window.ShowDialog<RemovalChoice>(owner);
     }
 
     public static async Task<ClosePromptSelection> ShowClosePromptAsync(

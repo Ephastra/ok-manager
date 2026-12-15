@@ -1,3 +1,4 @@
+using ScriptManager.Core.Models;
 using ScriptManager.Core.Services;
 
 namespace ScriptManager.Tests;
@@ -13,6 +14,23 @@ public sealed class UninstallTests : IDisposable
         Directory.CreateDirectory(_tempRoot);
         _paths = new AppPaths(Path.Combine(_tempRoot, "app"));
         _paths.EnsureDirectoriesExist();
+    }
+
+    [Fact]
+    public async Task RemoveCatalogProject_PersistsRemovalAndDiscoveryPreference()
+    {
+        var state = new AppState { AddedProjectIds = ["okww", "maa"] };
+        state.Scripts["okww"] = new InstalledScriptState();
+        state.Scripts["maa"] = new InstalledScriptState();
+        state.RemoveCatalogProject("okww");
+        var store = new StateStoreService(_paths);
+        await store.SaveAsync(state);
+        var reloaded = new AppState();
+        reloaded.CopyFrom(store.Load());
+
+        Assert.Equal("maa", Assert.Single(reloaded.AddedProjectIds));
+        Assert.Equal("maa", Assert.Single(reloaded.Scripts).Key);
+        Assert.Equal("okww", Assert.Single(reloaded.IgnoredDiscoveryIds));
     }
 
     [Fact]
