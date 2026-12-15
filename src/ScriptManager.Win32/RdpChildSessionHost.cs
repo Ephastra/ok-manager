@@ -1282,6 +1282,25 @@ public sealed class RdpChildSessionHost : IDisposable
     }
 
     /// <summary>
+    /// Computes the next (ReadOnly, GameMouse) state when one of the two preview input-mode toggles is clicked.
+    /// Read-only and game mouse are mutually exclusive so turning one on automatically turns the other off.
+    /// </summary>
+    public static (bool ReadOnly, bool GameMouse) ResolveInputModeToggle(
+        bool currentReadOnly,
+        bool currentGameMouse,
+        bool togglingReadOnly)
+    {
+        if (togglingReadOnly)
+        {
+            var nextReadOnly = !currentReadOnly;
+            return (nextReadOnly, nextReadOnly ? false : currentGameMouse);
+        }
+
+        var nextGameMouse = !currentGameMouse;
+        return (nextGameMouse ? false : currentReadOnly, nextGameMouse);
+    }
+
+    /// <summary>
     /// True when the cursor is inside the top-center reveal strip of the fullscreen monitor.
     /// </summary>
     public static bool IsInFullScreenExitTriggerZone(Point cursor, Rectangle screenBounds, int overlayWidth, int triggerHeight = 48)
@@ -1851,6 +1870,8 @@ public sealed class RdpChildSessionHost : IDisposable
         private readonly Panel _gameMouseHost;
         private readonly Button _gameMouseButton;
         private readonly GameMouseCapture _gameMouse = new();
+        private readonly Panel _readOnlyHost;
+        private readonly Button _readOnlyButton;
         private readonly Panel _muteHost;
         private readonly Button _muteButton;
         private readonly Panel _pinHost;
@@ -1878,6 +1899,7 @@ public sealed class RdpChildSessionHost : IDisposable
         private bool _audioMuted = true;
         private readonly System.Windows.Forms.Timer _gameMouseTimer;
         private bool _gameMouseEnabled;
+        private bool _readOnlyEnabled;
         private bool _altReleased;
         private bool _gameMouseAgentReady;
         private bool _sessionCursorVisible;
@@ -2114,6 +2136,7 @@ public sealed class RdpChildSessionHost : IDisposable
             (_switcherHost, _switcherButton) = CreateBarButton(() => RequestShortcut(ChildSessionShortcuts.WindowSwitcher));
             (_startHost, _startButton) = CreateBarButton(() => RequestShortcut(ChildSessionShortcuts.Start));
             (_gameMouseHost, _gameMouseButton) = CreateBarButton(ToggleGameMouse);
+            (_readOnlyHost, _readOnlyButton) = CreateBarButton(ToggleReadOnly);
             (_muteHost, _muteButton) = CreateBarButton(ToggleAudioMuted);
             _muteButton.Font = new Font("Segoe MDL2 Assets", 11f, FontStyle.Regular);
             (_pinHost, _pinButton) = CreateBarButton(ToggleTopMost);
@@ -2126,6 +2149,7 @@ public sealed class RdpChildSessionHost : IDisposable
             _topBar.Controls.Add(_titleLabel);
             _topBar.Controls.Add(_iconBox);
             _topBar.Controls.Add(_muteHost);
+            _topBar.Controls.Add(_readOnlyHost);
             _topBar.Controls.Add(_gameMouseHost);
             _topBar.Controls.Add(_startHost);
             _topBar.Controls.Add(_switcherHost);
@@ -2208,7 +2232,11 @@ public sealed class RdpChildSessionHost : IDisposable
                     }
                     if (!IsDisposed)
                     {
-                        BeginInvoke(() => LayoutViewport());
+                        BeginInvoke(() =>
+                        {
+                            LayoutViewport();
+                            ApplyReadOnlyState();
+                        });
                     }
                     RdpConnected?.Invoke();
                 },
@@ -2216,7 +2244,11 @@ public sealed class RdpChildSessionHost : IDisposable
                 {
                     if (!IsDisposed)
                     {
-                        BeginInvoke(() => LayoutViewport());
+                        BeginInvoke(() =>
+                        {
+                            LayoutViewport();
+                            ApplyReadOnlyState();
+                        });
                     }
                     RdpLoginComplete?.Invoke();
                     // Direct view stayed on across a reconnect: back inside the new connection's windows.
@@ -2516,11 +2548,24 @@ public sealed class RdpChildSessionHost : IDisposable
             _fullScreenButton.Padding = new Padding(fsPadX, 0, fsPadX, 0);
             _barButtonHeight = Math.Max(ScalePx(20), barHeight - fsPadY * 2);
             _fullScreenButton.MinimumSize = new Size(0, _barButtonHeight);
-            foreach (var (barHost, barButton) in new[] { (_switcherHost, _switcherButton), (_startHost, _startButton), (_gameMouseHost, _gameMouseButton), (_muteHost, _muteButton), (_pinHost, _pinButton), (_miniHost, _miniButton) })
+            foreach (var (barHost, barButton) in new[] { (_switcherHost, _switcherButton), (_startHost, _startButton), (_gameMouseHost, _gameMouseButton), (_readOnlyHost, _readOnlyButton), (_muteHost, _muteButton), (_pinHost, _pinButton), (_miniHost, _miniButton) })
             {
                 barHost.Padding = new Padding(0, fsPadY, _isMiniMode ? ScalePx(4) : ScalePx(8), fsPadY);
                 barButton.Padding = new Padding(fsPadX, 0, fsPadX, 0);
                 barButton.MinimumSize = new Size(0, _barButtonHeight);
+            }
+            if (_readOnlyEnabled)
+            {
+                var readOnlyPadX = _isMiniMode ? ScalePx(8) : fsPadX;
+                _readOnlyButton.MinimumSize = new Size(0, _barButtonHeight);
+                _readOnlyButton.MaximumSize = Size.Empty;
+                _readOnlyButton.Padding = new Padding(readOnlyPadX, 0, readOnlyPadX, 0);
+            }
+            else
+            {
+                _readOnlyButton.MinimumSize = new Size(_barButtonHeight, _barButtonHeight);
+                _readOnlyButton.MaximumSize = new Size(_barButtonHeight, 0);
+                _readOnlyButton.Padding = Padding.Empty;
             }
             foreach (var squareButton in new[] { _pinButton, _miniButton })
             {
@@ -2568,6 +2613,7 @@ public sealed class RdpChildSessionHost : IDisposable
 
         private void RequestShortcut(string shortcut)
         {
+            if (_readOnlyEnabled) return;
             ShortcutRequested?.Invoke(shortcut);
             // Hand the keyboard to the session so the switcher or Start menu can be used right away.
             try { _axHost.Focus(); } catch { /* not connected yet */ }
@@ -2829,9 +2875,66 @@ public sealed class RdpChildSessionHost : IDisposable
             return fps is null ? text : $"{text}  ·  {fps} FPS";
         }
 
+        private void ToggleReadOnly()
+        {
+            var (nextReadOnly, nextGameMouse) = ResolveInputModeToggle(_readOnlyEnabled, _gameMouseEnabled, togglingReadOnly: true);
+            _readOnlyEnabled = nextReadOnly;
+            if (_gameMouseEnabled != nextGameMouse)
+            {
+                _gameMouseEnabled = nextGameMouse;
+                _altReleased = false;
+                _gameMouseTimer.Stop();
+                _gameMouse.Release();
+                UpdateGameMouseButton();
+            }
+            ApplyReadOnlyState();
+            UpdateReadOnlyButton();
+            DiagnosticLog?.Invoke(_readOnlyEnabled ? "已开启只读模式。" : "已关闭只读模式。");
+        }
+
+        private void ApplyReadOnlyState()
+        {
+            _startButton.Enabled = _switcherButton.Enabled = !_readOnlyEnabled;
+            if (_axHost is null || _axHost.IsDisposed || !_axHost.IsHandleCreated)
+                return;
+
+            EnableWindow(_axHost.Handle, !_readOnlyEnabled);
+            if (_readOnlyEnabled && IsSessionViewFocused())
+            {
+                ActiveControl = null;
+                if (IsHandleCreated)
+                    SetFocus(Handle);
+            }
+        }
+
+        private void UpdateReadOnlyButton()
+        {
+            if (_readOnlyEnabled)
+            {
+                ReplaceControlFont(_readOnlyButton, CreateUiFont(9f));
+                _readOnlyButton.Text = $"◉  {Loc.Get("Child_PreviewReadOnly")}";
+            }
+            else
+            {
+                ReplaceControlFont(_readOnlyButton, new Font("Segoe MDL2 Assets", 10.5f, FontStyle.Regular));
+                _readOnlyButton.Text = "\uE890";
+            }
+            StyleToggleButton(_readOnlyButton, _readOnlyEnabled);
+            _barToolTip.SetToolTip(_readOnlyButton, Loc.Get(_readOnlyEnabled ? "Child_PreviewReadOnlyOnTip" : "Child_PreviewReadOnlyOffTip"));
+            // The button switches between a compact icon and a labeled pill; re-lay out the title bar.
+            if (_topBar is not null) ApplyTopBarDpiLayout();
+        }
+
         private void ToggleGameMouse()
         {
-            _gameMouseEnabled = !_gameMouseEnabled;
+            var (nextReadOnly, nextGameMouse) = ResolveInputModeToggle(_readOnlyEnabled, _gameMouseEnabled, togglingReadOnly: false);
+            if (_readOnlyEnabled != nextReadOnly)
+            {
+                _readOnlyEnabled = nextReadOnly;
+                ApplyReadOnlyState();
+                UpdateReadOnlyButton();
+            }
+            _gameMouseEnabled = nextGameMouse;
             _altReleased = false;
             if (_gameMouseEnabled)
             {
@@ -2857,6 +2960,7 @@ public sealed class RdpChildSessionHost : IDisposable
         {
             const int VK_MENU = 0x12;
             var focused = _gameMouseEnabled
+                          && !_readOnlyEnabled
                           && _gameMouseAgentReady
                           && _previewVisible
                           && Visible
@@ -2993,7 +3097,7 @@ public sealed class RdpChildSessionHost : IDisposable
         {
             var width = _iconBox.Width + (_titleLabel.Visible ? _titleLabel.Width : 0)
                         + _closeButton.Width + _maximizeButton.Width + _minimizeButton.Width;
-            foreach (var (host, button) in new[] { (_fullScreenHost, _fullScreenButton), (_miniHost, _miniButton), (_pinHost, _pinButton), (_switcherHost, _switcherButton), (_startHost, _startButton), (_gameMouseHost, _gameMouseButton), (_muteHost, _muteButton) })
+            foreach (var (host, button) in new[] { (_fullScreenHost, _fullScreenButton), (_miniHost, _miniButton), (_pinHost, _pinButton), (_switcherHost, _switcherButton), (_startHost, _startButton), (_gameMouseHost, _gameMouseButton), (_readOnlyHost, _readOnlyButton), (_muteHost, _muteButton) })
             {
                 if (!host.Visible) continue;
                 width += button.GetPreferredSize(Size.Empty).Width + host.Padding.Horizontal;
@@ -3018,6 +3122,7 @@ public sealed class RdpChildSessionHost : IDisposable
             _barToolTip.SetToolTip(_switcherButton, Loc.Get("Child_PreviewSwitchWindowTip"));
             _barToolTip.SetToolTip(_startButton, Loc.Get("Child_PreviewStartTip"));
             UpdateGameMouseButton();
+            UpdateReadOnlyButton();
             UpdateMuteButton();
             UpdatePinButton();
             UpdateMiniButton();
@@ -3257,6 +3362,7 @@ public sealed class RdpChildSessionHost : IDisposable
             SetPreviewVisible(showPreview);
 
             _axHost.CreateControl();
+            ApplyReadOnlyState();
 
             var connectedState = TryGetConnectedState();
             if (connectedState == 1 && ChildSessionEnvironmentService.TryGetChildSessionId().HasValue)
@@ -3281,6 +3387,7 @@ public sealed class RdpChildSessionHost : IDisposable
 
                 RecreateAxHost();
                 _axHost.CreateControl();
+                ApplyReadOnlyState();
             }
 
             try
@@ -3292,6 +3399,7 @@ public sealed class RdpChildSessionHost : IDisposable
                 DiagnosticLog?.Invoke($"RDP COM 调用异常 ({ex.Message})，正在重建控件并重试连接...");
                 RecreateAxHost();
                 _axHost.CreateControl();
+                ApplyReadOnlyState();
                 ConfigureAndConnect(width, height, credential);
             }
 
@@ -3833,7 +3941,14 @@ public sealed class RdpChildSessionHost : IDisposable
         private static extern bool IsChild(IntPtr hWndParent, IntPtr hWnd);
 
         [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool EnableWindow(IntPtr hWnd, [MarshalAs(UnmanagedType.Bool)] bool bEnable);
+
+        [DllImport("user32.dll")]
         private static extern IntPtr GetFocus();
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr SetFocus(IntPtr hWnd);
 
         [DllImport("user32.dll")]
         private static extern short GetAsyncKeyState(int vKey);

@@ -450,4 +450,27 @@ public sealed class ChildSessionSupportTests
         Assert.Equal(wa.Bottom - 266 - 20, bounds.Y);
         Assert.True(wa.Contains(bounds));
     }
+
+    [Theory]
+    [InlineData(false, false, true, true, false)]
+    [InlineData(true, false, true, false, false)]
+    [InlineData(false, true, true, true, false)]
+    [InlineData(false, false, false, false, true)]
+    [InlineData(false, true, false, false, false)]
+    [InlineData(true, false, false, false, true)]
+    public void ResolveInputModeToggle_ReadOnlyAndGameMouseAreMutuallyExclusive(
+        bool currentReadOnly,
+        bool currentGameMouse,
+        bool togglingReadOnly,
+        bool expectedReadOnly,
+        bool expectedGameMouse)
+    {
+        var (nextReadOnly, nextGameMouse) = RdpChildSessionHost.ResolveInputModeToggle(
+            currentReadOnly,
+            currentGameMouse,
+            togglingReadOnly);
+
+        Assert.Equal(expectedReadOnly, nextReadOnly);
+        Assert.Equal(expectedGameMouse, nextGameMouse);
+    }
 }
