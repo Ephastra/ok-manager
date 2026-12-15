@@ -61,7 +61,8 @@ public sealed class ScriptRunAdapterRegistry
         {
             new MaaRunAdapter(),
             new MaaFrameworkRunAdapter(),
-            new BaahRunAdapter()
+            new BaahRunAdapter(),
+            new AlasRunAdapter()
         };
         _adapters = list.ToDictionary(a => a.AdapterKind);
         _steamHandoff = steamHandoff ?? new SteamChildSessionHandoff();

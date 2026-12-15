@@ -1,3 +1,5 @@
+using ScriptManager.Core.Services.RunAdapters;
+using System.Text.Json.Nodes;
 using System.Diagnostics;
 using ScriptManager.Core.Models;
 using ScriptManager.Core.Services;
@@ -99,6 +101,41 @@ public sealed class M9aAndNkasTests : IDisposable
     }
 
     [Fact]
+    public async Task Alas_TargetOnlyOverridesDeviceAndKeepsSchedulerProgress()
+    {
+        var manifest = LoadCatalog().Single(m => m.Id == "alas");
+        var queued = ManifestService.CreateQueueRunManifest(manifest);
+        var registry = new ScriptRunAdapterRegistry();
+        var device = ExecutionTarget.Emulator(new EmulatorInstanceInfo("mumu", EmulatorType.MuMu,
+            "MuMu", "", "3", "Test", EmulatorInstanceStatus.Online, "127.0.0.1:16480"));
+        var configDir = Directory.CreateDirectory(Path.Combine(_tempRoot, "config")).FullName;
+        var path = Path.Combine(configDir, "alas.json");
+        using var gui = await registry.PrepareAsync(manifest, _tempRoot, device, null, false);
+        Assert.Equal("Alas.exe", gui.Manifest.Executable);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            registry.PrepareAsync(queued, _tempRoot, device, null, true));
+        Assert.False(File.Exists(path));
+
+        const string original = """{"Alas":{"Emulator":{"Serial":"auto"}},"Progress":1}""";
+        File.WriteAllText(path, original);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            registry.PrepareAsync(queued, _tempRoot, ExecutionTarget.Desktop(ExecutionSessionMode.MainDesktop), null, true));
+        Assert.Equal(original, File.ReadAllText(path));
+
+        using (var run = await registry.PrepareAsync(queued, _tempRoot, device, null, true))
+        {
+            Assert.NotNull(run.Manifest.CompletionLogPattern);
+            var active = JsonNode.Parse(File.ReadAllText(path))!;
+            Assert.Equal("127.0.0.1:16480", active["Alas"]!["Emulator"]!["Serial"]!.GetValue<string>());
+            active["Progress"] = 2;
+            File.WriteAllText(path, active.ToJsonString());
+        }
+        var restored = JsonNode.Parse(File.ReadAllText(path))!;
+        Assert.Equal("auto", restored["Alas"]!["Emulator"]!["Serial"]!.GetValue<string>());
+        Assert.Equal(2, restored["Progress"]!.GetValue<int>());
+    }
+
+    [Fact]
     public void Alas_DownloadsCnFullPackage_AndQueueRunsSchedulerUntilIdle()
     {
         var alas = LoadCatalog().Single(m => m.Id == "alas");
@@ -119,6 +156,9 @@ public sealed class M9aAndNkasTests : IDisposable
         Assert.Equal("Alas.exe", alas.Executable);
         Assert.Null(alas.CompletionLogPattern);
         Assert.False(alas.SupportsChildSession);
+        Assert.True(alas.SupportsEmulator);
+        Assert.False(alas.SupportsDesktop);
+        Assert.Equal(ScriptAppAdapter.Alas, alas.AppAdapter);
 
         var queued = ManifestService.CreateQueueRunManifest(alas);
         Assert.Equal("toolkit/python.exe", queued.Executable);

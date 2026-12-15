@@ -16,7 +16,8 @@ public enum ScriptAppAdapter
     None,
     Maa,
     MaaFramework,
-    Baah
+    Baah,
+    Alas
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]

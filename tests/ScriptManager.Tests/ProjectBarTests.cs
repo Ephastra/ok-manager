@@ -145,6 +145,36 @@ public sealed class ProjectBarTests : IDisposable
     }
 
     [Fact]
+    public void Alas_LegacyDesktopSettingDoesNotAddAnExtraRunOrFallbackWhenMissing()
+    {
+        _manifest.AppAdapter = ScriptAppAdapter.Alas;
+        _manifest.SupportsEmulator = true;
+        _manifest.SupportsDesktop = false;
+        var saved = new InstalledScriptState { DesktopTargetEnabled = true, QueueTask = "" };
+        var item = new ScriptItemViewModel(_manifest, saved, _paths);
+        Assert.False(item.HasRunTarget);
+        Assert.True(item.CanStart);
+        var first = new EmulatorInstanceInfo("mumu", EmulatorType.MuMu, "MuMu", "", "0", "A",
+            EmulatorInstanceStatus.Offline, "127.0.0.1:16384");
+        var other = first with { Index = "3", Name = "B", AdbAddress = "127.0.0.1:16480" };
+        item.SyncEmulatorInstances([first, other]);
+        item.EmulatorTargetOptions[1].IsSelected = true;
+        Assert.Equal(other, Assert.Single(item.ResolveExecutionTargets()).EmulatorInstance);
+        saved.SelectedEmulatorInstanceKeys = item.SelectedEmulatorInstanceKeys.ToList();
+        var reloaded = new ScriptItemViewModel(_manifest, saved, _paths);
+        reloaded.SyncEmulatorInstances([first]);
+        Assert.False(reloaded.HasRunTarget);
+        reloaded.SyncEmulatorInstances([first, other]);
+        Assert.Equal(other, Assert.Single(reloaded.ResolveExecutionTargets()).EmulatorInstance);
+        reloaded.EmulatorTargetOptions[0].IsSelected = true;
+        Assert.Equal(new[] { first, other }, reloaded.ResolveExecutionTargets().Select(t => t.EmulatorInstance));
+        Assert.True(reloaded.IsInQueue);
+        foreach (var option in reloaded.EmulatorTargetOptions) option.IsSelected = false;
+        Assert.Empty(reloaded.SelectedEmulatorInstanceKeys);
+        Assert.False(reloaded.HasRunTarget);
+    }
+
+    [Fact]
     public void EmulatorTargetIsIndependentOfOpeningTheAppAndQueueMembership()
     {
         _manifest.SupportsEmulator = true;

@@ -1,14 +1,14 @@
 {
   "id": "alas",
   "name": "ALAS（碧蓝航线自动化）",
-  "description": "碧蓝航线自动化脚本，通过安卓模拟器运行。点击启动打开 Alas 图形界面配置模拟器、任务与调度（首次使用需先在其中完成配置），队列中运行 alas 实例所有到期的任务，全部完成后自动结束。运行队列前请先关闭图形界面中的调度器。",
+  "description": "碧蓝航线自动化脚本，通过安卓模拟器运行。请先在项目卡片中选择一个或多个模拟器实例。点击「打开界面」进入 ALAS，配置模拟器、任务与调度（首次使用需先在其中完成配置），队列中运行 alas 实例所有到期的任务，全部完成后自动结束。运行队列前请先关闭图形界面中的调度器。",
   "nameI18n": {
     "en": "ALAS (AzurLaneAutoScript)",
     "zh-Hant": "ALAS（碧藍航線自動化）"
   },
   "descriptionI18n": {
-    "en": "Azur Lane automation script running through an Android emulator. Start opens the Alas GUI to configure the emulator, tasks and scheduling (set it up there before the first queue run); queue runs every due task of the alas instance and ends once they are all done. Stop the scheduler in the GUI before running the queue.",
-    "zh-Hant": "碧藍航線自動化腳本，透過安卓模擬器執行。點擊啟動開啟 Alas 圖形介面設定模擬器、任務與排程（首次使用需先在其中完成設定），佇列中執行 alas 實例所有到期的任務，全部完成後自動結束。執行佇列前請先關閉圖形介面中的排程器。"
+    "en": "Azur Lane automation script running through an Android emulator. Select one or more emulator instances on the project card before running tasks. Open launches the Alas GUI to configure the emulator, tasks and scheduling (set it up there before the first queue run); queue runs every due task of the alas instance and ends once they are all done. Stop the scheduler in the GUI before running the queue.",
+    "zh-Hant": "碧藍航線自動化腳本，透過安卓模擬器執行。請先在專案卡片中選擇一個或多個模擬器實例。點擊「開啟介面」進入 ALAS，設定模擬器、任務與排程（首次使用需先在其中完成設定），佇列中執行 alas 實例所有到期的任務，全部完成後自動結束。執行佇列前請先關閉圖形介面中的排程器。"
   },
   "category": "游戏自动化",
   "icon": "icons/alas.png",
@@ -31,6 +31,10 @@
   "queueCompletionPattern": "Wait until \\d{4}-\\d{2}-\\d{2}",
   "workingDirectory": ".",
   "outputEncoding": "ansi",
+  "appAdapter": "Alas",
+  "supportsDesktop": false,
+  "supportsEmulator": true,
+  "desktopTargetEnabledByDefault": false,
   "requiresAdmin": false,
   "supportsChildSession": false,
   "defaultSessionMode": "MainDesktop"
