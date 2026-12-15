@@ -845,6 +845,12 @@
                                                      PlaceholderText="{Binding [Custom_CompletionPlaceholder], Source={x:Static loc:Loc.Instance}}" />
                                         </StackPanel>
                                         <StackPanel Spacing="4">
+                                            <TextBlock Text="{Binding [Custom_FailureLabel], Source={x:Static loc:Loc.Instance}}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding [Custom_FailureHint], Source={x:Static loc:Loc.Instance}}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+                                            <TextBox Text="{Binding FailurePattern}" AutomationProperties.Name="{Binding [Custom_FailureLabel], Source={x:Static loc:Loc.Instance}}"
+                                                     PlaceholderText="{Binding [Custom_FailurePlaceholder], Source={x:Static loc:Loc.Instance}}" />
+                                        </StackPanel>
+                                        <StackPanel Spacing="4">
                                             <TextBlock Text="{Binding [Custom_EncodingLabel], Source={x:Static loc:Loc.Instance}}" FontWeight="SemiBold" />
                                             <TextBlock Text="{Binding [Custom_EncodingHint], Source={x:Static loc:Loc.Instance}}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
                                             <TextBox Text="{Binding OutputEncoding}" AutomationProperties.Name="{Binding [Custom_EncodingLabel], Source={x:Static loc:Loc.Instance}}"

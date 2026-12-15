@@ -100,6 +100,20 @@ public sealed class ScriptRunAdapterRegistry
                     ? argumentsOverride
                     : expandedArgs;
 
+                if (isQueueRun &&
+                    manifest.Source.Type == DownloadSourceType.Custom &&
+                    target.EmulatorInstance is { } emulator)
+                {
+                    manifest = ManifestService.Clone(manifest);
+                    manifest.EnvironmentVariables ??= new Dictionary<string, string>();
+                    manifest.EnvironmentVariables["OK_EMULATOR_INDEX"] = emulator.Index;
+                    manifest.EnvironmentVariables["OK_EMULATOR_TYPE"] = emulator.Type.ToString();
+                    if (!string.IsNullOrWhiteSpace(emulator.AdbAddress))
+                        manifest.EnvironmentVariables["ANDROID_SERIAL"] = emulator.AdbAddress;
+                    if (EmulatorManagerService.ResolveAdbPath(emulator) is { } adb)
+                        manifest.EnvironmentVariables["OK_ADB_PATH"] = adb;
+                }
+
                 prepared = new PreparedScriptRun(manifest, finalArgs);
             }
 

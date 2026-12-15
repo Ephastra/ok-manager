@@ -1,6 +1,7 @@
 using ScriptManager.Core.Localization;
 using ScriptManager.Core.Models;
 using ScriptManager.Core.Services;
+using ScriptManager.Core.Services.RunAdapters;
 using ScriptManager.Win32;
 
 namespace ScriptManager.Tests;
@@ -31,6 +32,54 @@ public sealed class CustomScriptTests : IDisposable
     private sealed class FakeShortcutResolver(ShortcutInfo? info) : IShortcutResolver
     {
         public ShortcutInfo? Resolve(string lnkPath) => info;
+    }
+
+    [Fact]
+    public async Task CustomEmulatorRun_ExpandsInstanceArgumentsAndIsolatesEnvironment()
+    {
+        var script = WriteFile("daily.py");
+        var instance = new EmulatorInstanceInfo("ld", EmulatorType.LDPlayer, "LD", WriteFile("manager.exe"),
+            "3", "Test", EmulatorInstanceStatus.Online, "emulator-5560");
+        var adb = WriteFile("adb.exe");
+        var manifest = CustomScriptService.CreateManifest(new CustomProjectDefinition
+        {
+            Id = "custom-test",
+            Name = "Test",
+            ScriptPath = script,
+            Arguments = "--device {adbAddress} --index {emulatorIndex}",
+            FailurePattern = "FAILED"
+        });
+
+        Assert.True(manifest.SupportsEmulator);
+        Assert.True(manifest.SupportsDesktop);
+
+        var registry = new ScriptRunAdapterRegistry();
+        using var openRun = await registry.PrepareAsync(
+            manifest, _tempRoot, ExecutionTarget.Emulator(instance), null, isQueueRun: false);
+        Assert.Null(openRun.Manifest.EnvironmentVariables);
+
+        using var run = await registry.PrepareAsync(
+            ManifestService.CreateQueueRunManifest(manifest), _tempRoot, ExecutionTarget.Emulator(instance), null, isQueueRun: true);
+        Assert.Equal("FAILED", run.Manifest.FailureLogPattern);
+        Assert.Equal("--device emulator-5560 --index 3", run.ArgumentsOverride);
+        Assert.Equal("emulator-5560", run.Manifest.EnvironmentVariables!["ANDROID_SERIAL"]);
+        Assert.Equal(adb, run.Manifest.EnvironmentVariables["OK_ADB_PATH"]);
+        Assert.Equal("3", run.Manifest.EnvironmentVariables["OK_EMULATOR_INDEX"]);
+        Assert.Equal("LDPlayer", run.Manifest.EnvironmentVariables["OK_EMULATOR_TYPE"]);
+        Assert.Null(manifest.EnvironmentVariables);
+    }
+
+    [Fact]
+    public void Validate_RejectsInvalidFailurePattern()
+    {
+        var error = CustomScriptService.Validate(new CustomProjectDefinition
+        {
+            Name = "Test",
+            ScriptPath = WriteFile("a.cmd"),
+            FailurePattern = "["
+        });
+
+        Assert.NotNull(error);
     }
 
     // ---- filling in the form ----

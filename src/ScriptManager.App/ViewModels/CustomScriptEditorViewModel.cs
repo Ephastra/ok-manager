@@ -34,10 +34,12 @@ public sealed partial class CustomScriptEditorViewModel : ViewModelBase
         _gameProcess = existing.GameProcess ?? string.Empty;
         _gameTitle = existing.GameTitle ?? string.Empty;
         _completionPattern = existing.CompletionPattern ?? string.Empty;
+        _failurePattern = existing.FailurePattern ?? string.Empty;
         _outputEncoding = existing.OutputEncoding ?? string.Empty;
         _nameIsAutomatic = false;
         _showAdvanced = !string.IsNullOrWhiteSpace(existing.GameTitle)
                         || !string.IsNullOrWhiteSpace(existing.CompletionPattern)
+                        || !string.IsNullOrWhiteSpace(existing.FailurePattern)
                         || !string.IsNullOrWhiteSpace(existing.OutputEncoding);
     }
 
@@ -88,6 +90,9 @@ public sealed partial class CustomScriptEditorViewModel : ViewModelBase
 
     [ObservableProperty]
     private string _completionPattern = string.Empty;
+
+    [ObservableProperty]
+    private string _failurePattern = string.Empty;
 
     [ObservableProperty]
     private string _outputEncoding = string.Empty;
@@ -159,6 +164,7 @@ public sealed partial class CustomScriptEditorViewModel : ViewModelBase
         GameProcess = string.IsNullOrWhiteSpace(GameProcess) ? null : GameProcess.Trim(),
         GameTitle = string.IsNullOrWhiteSpace(GameTitle) ? null : GameTitle.Trim(),
         CompletionPattern = string.IsNullOrWhiteSpace(CompletionPattern) ? null : CompletionPattern.Trim(),
+        FailurePattern = string.IsNullOrWhiteSpace(FailurePattern) ? null : FailurePattern.Trim(),
         OutputEncoding = string.IsNullOrWhiteSpace(OutputEncoding) ? null : OutputEncoding.Trim(),
         IconPath = iconPath
     };

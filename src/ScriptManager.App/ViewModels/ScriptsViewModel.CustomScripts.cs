@@ -180,6 +180,11 @@ public partial class ScriptsViewModel
             editor.Error = error;
             return;
         }
+        if (existing is not null && (Queue.IsQueueRunning || Scripts.Any(s => string.Equals(s.Id, id, StringComparison.OrdinalIgnoreCase) && !s.CanRemove)))
+        {
+            editor.Error = Loc.Get("Custom_EditWhileRunning");
+            return;
+        }
 
         // Take the program's own icon when the script is new or now points at another file.
         var scriptChanged = existing is null ||

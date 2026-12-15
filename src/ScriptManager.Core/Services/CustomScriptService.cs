@@ -156,11 +156,12 @@ public static class CustomScriptService
             return Loc.Format("Custom_UnsupportedType", Path.GetFileName(definition.ScriptPath), string.Join(" ", ScriptExtensions));
         if (!string.IsNullOrWhiteSpace(definition.WorkingDirectory) && !Directory.Exists(definition.WorkingDirectory))
             return Loc.Format("Custom_WorkingDirNotFound", definition.WorkingDirectory);
-        if (!string.IsNullOrWhiteSpace(definition.CompletionPattern))
+        foreach (var pattern in new[] { definition.CompletionPattern, definition.FailurePattern })
         {
+            if (string.IsNullOrWhiteSpace(pattern)) continue;
             try
             {
-                _ = new Regex(definition.CompletionPattern);
+                _ = new Regex(pattern);
             }
             catch (ArgumentException ex)
             {
@@ -200,11 +201,13 @@ public static class CustomScriptService
             Arguments = definition.Arguments?.Trim() ?? string.Empty,
             WorkingDirectory = string.IsNullOrWhiteSpace(definition.WorkingDirectory) ? null : Path.GetFullPath(definition.WorkingDirectory),
             QueueCompletionPattern = string.IsNullOrWhiteSpace(definition.CompletionPattern) ? null : definition.CompletionPattern,
+            QueueFailurePattern = string.IsNullOrWhiteSpace(definition.FailurePattern) ? null : definition.FailurePattern,
             GameWindow = game.IsEmpty ? null : game,
             OutputEncoding = !string.IsNullOrWhiteSpace(definition.OutputEncoding)
                 ? definition.OutputEncoding.Trim()
                 : string.Equals(extension, ".py", StringComparison.OrdinalIgnoreCase) ? "utf-8" : null,
             SupportsDesktop = true,
+            SupportsEmulator = true,
             SupportsChildSession = true,
             DefaultSessionMode = ExecutionSessionMode.MainDesktop
         };

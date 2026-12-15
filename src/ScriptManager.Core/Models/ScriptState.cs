@@ -260,6 +260,9 @@ public sealed class CustomProjectDefinition
     /// <summary>Regular expression for scripts that never exit: a matching output line ends the queue run.</summary>
     public string? CompletionPattern { get; set; }
 
+    /// <summary>Optional regular expression: a matching output line stops the queue run and marks it failed.</summary>
+    public string? FailurePattern { get; set; }
+
     /// <summary>Optional stdout/stderr encoding name (e.g. "utf-8", "gbk"); null uses default (.py → utf-8, others → system).</summary>
     public string? OutputEncoding { get; set; }
 
