@@ -98,6 +98,70 @@ public sealed class ZzzOneDragonTests : IDisposable
     }
 
     [Fact]
+    public async Task ZzzOd_TerminalFailureOverridesSuccessfulExitAfterCleanup()
+    {
+        var paths = new AppPaths(_tempRoot);
+        using var logs = new LogHubService(paths);
+        var runner = new OneDragonRunner(logs, failed: true);
+        var coordinator = new ScriptExecutionCoordinator([runner], logs, paths,
+            () => new RunMonitorOptions(TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(5)));
+        var manifest = ManifestService.CreateQueueRunManifest(LoadCatalog().Single(m => m.Id == "zzz-od"));
+        var result = await coordinator.RunAsync(ManifestService.Clone(manifest), runner.SessionMode);
+
+        Assert.False(runner.Stopped);
+        Assert.False(result.WasCancelled);
+        Assert.Equal(0, result.ExitCode); // Keep the launcher's actual code in the report.
+        Assert.Contains("指令[ 一条龙 ] 执行失败", result.ErrorMessage);
+        var report = await File.ReadAllTextAsync(Assert.IsType<string>(result.ReportPath));
+        Assert.Contains("关闭游戏成功", report);
+        Assert.Contains("运行失败", report);
+        Assert.DoesNotContain("已完成，但运行中发现问题", report);
+    }
+
+    [Theory]
+    [InlineData(true, false, false)] // Intermediate failure followed by success.
+    [InlineData(false, true, false)] // Manual GUI launches have no queue rules.
+    [InlineData(true, true, true)]   // User stopped the run during cleanup.
+    public async Task ZzzOd_RespectsRetriesGuiAndManualStop(bool queued, bool failed, bool cancelled)
+    {
+        using var logs = new LogHubService(new AppPaths(_tempRoot));
+        var runner = new OneDragonRunner(logs, failed, cancelled);
+        var coordinator = new ScriptExecutionCoordinator([runner], logs);
+        var manifest = LoadCatalog().Single(m => m.Id == "zzz-od");
+        if (queued) manifest = ManifestService.CreateQueueRunManifest(manifest);
+        var result = await coordinator.RunAsync(manifest, runner.SessionMode);
+        Assert.False(runner.Stopped);
+        Assert.Equal(cancelled, result.WasCancelled);
+        Assert.Null(result.ErrorMessage);
+    }
+
+    private sealed class OneDragonRunner(LogHubService logs, bool failed, bool cancelled = false) : IScriptSessionRunner
+    {
+        public ExecutionSessionMode SessionMode => ExecutionSessionMode.MainDesktop;
+        public bool Stopped { get; private set; }
+        public bool IsRunning(string scriptId) => false;
+        public Task StopAllAsync(CancellationToken cancellationToken = default) => StopAsync("zzz-od", cancellationToken);
+        public Task StopAsync(string scriptId, CancellationToken cancellationToken = default)
+        {
+            Stopped = true;
+            return Task.CompletedTask;
+        }
+
+        public Task<ScriptRunResult> RunAsync(ScriptManifest manifest, string? argumentsOverride = null,
+            CancellationToken cancellationToken = default, RunCapture? capture = null)
+        {
+            void Output(string line) => logs.Log(manifest.Id, LogLevelKind.StdErr, "stderr", line);
+            Output("指令[ 进入游戏 ] 执行失败 返回状态 未知画面");
+            Output("指令[ 一条龙 ] 节点 检测游戏窗口 -> 打开并进入游戏 返回状态 未知画面");
+            Output(failed
+                ? "[10:02:21.210] [operation.py 702] [ERROR]: 指令[ 一条龙 ] 执行失败 返回状态 未知画面"
+                : "指令[ 一条龙 ] 执行成功");
+            Output("关闭游戏成功");
+            return Task.FromResult(new ScriptRunResult(manifest.Id, 0, cancelled));
+        }
+    }
+
+    [Fact]
     public void ZzzOd_ResolvesRuntimeLauncherFirst_AndFallsBackToOriginalLauncher()
     {
         var zzz = LoadCatalog().Single(m => m.Id == "zzz-od");

@@ -10,6 +10,7 @@
 - **安装与更新管理**：对接 GitHub Releases API 自动检测最新版本，支持带进度的流式下载、`.zip`/`.7z` 自动解压（支持防路径穿越与单层目录展平）以及 Inno Setup / NSIS / MSI 静默安装。
 - **运行报告**：运行时按设置的间隔截取项目自身窗口（无界面运行时跳过）与 `gameWindow` 指定的游戏窗口（主桌面由 OK-Manager 截取，子会话由代理在会话内截取），检测画面长时间无变化、日志长时间无输出与报错，结束后在 `logs/reports/<项目>-<时间>/report.html` 生成报告；平稳时段的截图会被精简，卡住与报错前后的截图全部保留，每个项目保留最近 20 份。
 - **执行引擎与任务队列**：支持单脚本运行与顺序队列执行，内置实时日志流与按天本地日志持久化；所有子进程均绑定 Windows Job Object（`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`），停止时彻底清理整个进程树。
+- **等待失败清理**。如果脚本报告失败后还要自行关闭游戏（如 `zzz-od`），可同时设置 `queueFailurePattern` 和 `"queueWaitForExitOnFailure": true`。只匹配最终任务失败的输出。管理器会保留进程实际退出码，在脚本退出后将任务记为失败。手动停止和超时仍然生效。
 - **Windows 子会话隔离运行**：
   - 一键检测并修复 Windows 64 位、子会话功能（`WTSEnableChildSessions`）及系统服务（`TermService`、`Schedule`）。
   - 通过独立 STA 线程承载本地回环 RDP（`ConnectToChildSession = true`），支持分辨率预设与无节流「显示/隐藏预览」。

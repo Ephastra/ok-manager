@@ -35,6 +35,10 @@ Set a run timeout in the drop-down at the bottom of the project card (1 hour by 
 
 Open the run report from the project card, or the "Reports" page for the last 7 days. "Live Logs" shows the output of running projects.
 
+### Why did ZZZ OneDragon fail with exit code 0?
+
+Exit code 0 means the launcher exited normally. When OneDragon reports that the overall job failed, OK-Manager waits for it to close the game and then marks the run as failed. Intermediate recognition retries alone do not trigger this rule. If the monthly reward screen blocks the run, try claiming it manually and running the project again.
+
 ### When does "completed today" reset?
 
 At 05:00 local time by default. Change "Daily Reset Hour" in "Settings".

@@ -43,6 +43,8 @@
   ],
   "arguments": "",
   "queueArguments": "--onedragon --close-game",
+  "queueFailurePattern": "指令\\s*\\[\\s*一条龙\\s*\\]\\s*执行失败",
+  "queueWaitForExitOnFailure": true,
   "workingDirectory": "",
   "outputEncoding": "ansi",
   "gameWindow": {

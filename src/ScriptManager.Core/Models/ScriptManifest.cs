@@ -266,6 +266,12 @@ public sealed class ScriptManifest
     public string? QueueFailurePattern { get; set; }
 
     /// <summary>
+    /// Let a script finish its own cleanup after a queue failure match. The normal timeout and manual
+    /// cancellation still apply. By default the runner stops immediately on a match.
+    /// </summary>
+    public bool QueueWaitForExitOnFailure { get; set; }
+
+    /// <summary>
     /// The failure pattern in effect for this run: <see cref="QueueFailurePattern"/> on the manifest built by
     /// <c>ManifestService.CreateQueueRunManifest</c>, null otherwise (e.g. the Start button).
     /// </summary>

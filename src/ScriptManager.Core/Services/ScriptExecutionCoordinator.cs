@@ -61,9 +61,22 @@ public sealed class ScriptExecutionCoordinator
 
         if (completion is { FailureLine: { } failureLine } && !cancellationToken.IsCancellationRequested)
         {
-            var error = $"脚本报告无法开始任务，已结束脚本：{failureLine}";
-            _logs.LogError(manifest.Id, error, "调度器");
-            result = result with { ExitCode = result.ExitCode == 0 ? -1 : result.ExitCode, WasCancelled = false, ErrorMessage = error };
+            if (manifest.QueueWaitForExitOnFailure)
+            {
+                // Keep the real exit code and any runner error. A manual stop during cleanup takes priority.
+                if (!result.WasCancelled && result.ErrorMessage is null)
+                {
+                    var error = $"脚本报告任务失败：{failureLine}";
+                    _logs.LogError(manifest.Id, error, "调度器");
+                    result = result with { ErrorMessage = error };
+                }
+            }
+            else
+            {
+                var error = $"脚本报告无法开始任务，已结束脚本：{failureLine}";
+                _logs.LogError(manifest.Id, error, "调度器");
+                result = result with { ExitCode = result.ExitCode == 0 ? -1 : result.ExitCode, WasCancelled = false, ErrorMessage = error };
+            }
         }
         else if (completion is { Matched: true } && result.WasCancelled && !cancellationToken.IsCancellationRequested)
         {
@@ -75,9 +88,8 @@ public sealed class ScriptExecutionCoordinator
     }
 
     /// <summary>
-    /// Stops a run once its output matches <see cref="ScriptManifest.CompletionLogPattern"/>, for programs
-    /// that keep running after their work is done, or <see cref="ScriptManifest.FailureLogPattern"/>, for
-    /// programs that keep running after saying they will do nothing (MXU's 「没有启用的任务」, #56).
+    /// Watches for completion or failure in script output. Most matches stop an idle program immediately.
+    /// Scripts that exit on their own can request time to clean up after a terminal failure.
     /// </summary>
     private sealed class CompletionWatcher : IDisposable
     {
@@ -151,8 +163,12 @@ public sealed class ScriptExecutionCoordinator
 
             var failed = IsMatch(_failurePattern, entry.Message);
             if (!failed && !IsMatch(_pattern, entry.Message)) return;
-            if (failed) Volatile.Write(ref _failureLine, entry.Message.Trim());
             if (Interlocked.Exchange(ref _matched, 1) == 1) return;
+            if (failed)
+            {
+                Volatile.Write(ref _failureLine, entry.Message.Trim());
+                if (_manifest.QueueWaitForExitOnFailure) return;
+            }
 
             _logs.LogInfo(_manifest.Id, failed
                 ? "检测到失败标志，脚本不会执行任何任务，正在结束脚本..."
