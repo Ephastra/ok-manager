@@ -1473,6 +1473,27 @@ public sealed class RdpChildSessionHost : IDisposable
         }
     }
 
+    private static Font CreateUiFont(float sizePt, FontStyle style = FontStyle.Regular)
+    {
+        // Segoe UI has no CJK glyphs; Windows GDI FontLink maps Simplified Chinese across multiple
+        // fallback fonts (Meiryo UI, MS UI Gothic, JhengHei UI, YaHei UI) with mismatched weights.
+        // Pick the native UI font for the active language so all glyphs render with uniform weight.
+        string[] candidates = Loc.CurrentLanguage switch
+        {
+            AppLanguage.ZhHans => ["Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI"],
+            AppLanguage.ZhHant => ["Microsoft JhengHei UI", "Microsoft JhengHei", "Segoe UI"],
+            _ => ["Segoe UI"]
+        };
+        foreach (var name in candidates)
+        {
+            var font = new Font(name, sizePt, style);
+            if (string.Equals(font.Name, name, StringComparison.OrdinalIgnoreCase))
+                return font;
+            font.Dispose();
+        }
+        return new Font("Segoe UI", sizePt, style);
+    }
+
     private sealed class FullScreenExitOverlayForm : Form
     {
         private string _labelText = string.Empty;
@@ -1491,7 +1512,7 @@ public sealed class RdpChildSessionHost : IDisposable
             BackColor = Color.FromArgb(28, 28, 30);
             Opacity = 0.94;
             Cursor = Cursors.Hand;
-            _labelFont = new Font("Segoe UI", 10f, FontStyle.Regular);
+            _labelFont = CreateUiFont(10f);
 
             MouseEnter += (_, _) => { _isHovered = true; Invalidate(); };
             MouseLeave += (_, _) => { _isHovered = false; _isPressed = false; Invalidate(); };
@@ -1526,6 +1547,9 @@ public sealed class RdpChildSessionHost : IDisposable
 
         public void UpdateLocalization()
         {
+            var oldFont = _labelFont;
+            _labelFont = CreateUiFont(10f);
+            oldFont.Dispose();
             _labelText = Loc.Get("Child_PreviewExitFullScreen");
             UpdateLayoutForDpi();
         }
@@ -1858,6 +1882,7 @@ public sealed class RdpChildSessionHost : IDisposable
         private bool _gameMouseAgentReady;
         private bool _sessionCursorVisible;
         private readonly ToolTip _barToolTip = new();
+        private Font _barToolTipFont;
         private readonly CaptionButton _minimizeButton;
         private readonly CaptionButton _maximizeButton;
         private readonly CaptionButton _closeButton;
@@ -2006,12 +2031,17 @@ public sealed class RdpChildSessionHost : IDisposable
             _iconBox.MouseDown += OnTitleBarMouseDown;
             _iconBox.DoubleClick += (_, _) => ToggleMaximize();
 
+            _barToolTipFont = CreateUiFont(9f);
+            _barToolTip.OwnerDraw = true;
+            _barToolTip.Popup += OnBarToolTipPopup;
+            _barToolTip.Draw += OnBarToolTipDraw;
+
             _titleLabel = new Label
             {
                 Dock = DockStyle.Left,
                 AutoSize = false,
                 ForeColor = Color.FromArgb(236, 236, 240),
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Regular),
+                Font = CreateUiFont(9.5f),
                 TextAlign = ContentAlignment.MiddleLeft,
                 BackColor = Color.Transparent,
                 Text = Loc.Get("Child_PreviewTitleShort")
@@ -2026,7 +2056,7 @@ public sealed class RdpChildSessionHost : IDisposable
                 Dock = DockStyle.Fill,
                 AutoSize = false,
                 ForeColor = Color.FromArgb(148, 148, 158),
-                Font = new Font("Segoe UI", 8.5f, FontStyle.Regular),
+                Font = CreateUiFont(8.5f),
                 TextAlign = ContentAlignment.MiddleLeft,
                 BackColor = Color.Transparent,
                 Text = string.Empty
@@ -2067,7 +2097,7 @@ public sealed class RdpChildSessionHost : IDisposable
                 FlatStyle = FlatStyle.Flat,
                 BackColor = Color.FromArgb(42, 42, 48),
                 ForeColor = Color.FromArgb(240, 240, 245),
-                Font = new Font("Segoe UI", 9f, FontStyle.Regular),
+                Font = CreateUiFont(9f),
                 TextAlign = ContentAlignment.MiddleCenter,
                 UseCompatibleTextRendering = false,
                 Cursor = Cursors.Hand,
@@ -2521,7 +2551,7 @@ public sealed class RdpChildSessionHost : IDisposable
                 FlatStyle = FlatStyle.Flat,
                 BackColor = Color.FromArgb(42, 42, 48),
                 ForeColor = Color.FromArgb(240, 240, 245),
-                Font = new Font("Segoe UI", 9f, FontStyle.Regular),
+                Font = CreateUiFont(9f),
                 TextAlign = ContentAlignment.MiddleCenter,
                 UseCompatibleTextRendering = false,
                 Cursor = Cursors.Hand,
@@ -2973,6 +3003,14 @@ public sealed class RdpChildSessionHost : IDisposable
 
         private void UpdatePreviewLocalization()
         {
+            var oldTipFont = _barToolTipFont;
+            _barToolTipFont = CreateUiFont(9f);
+            oldTipFont.Dispose();
+            ReplaceControlFont(_titleLabel, CreateUiFont(9.5f));
+            ReplaceControlFont(_resolutionLabel, CreateUiFont(8.5f));
+            ReplaceControlFont(_fullScreenButton, CreateUiFont(9f));
+            ReplaceControlFont(_gameMouseButton, CreateUiFont(9f));
+
             Text = Loc.Get("Child_PreviewWindowTitle"); // the taskbar keeps the full name
             _titleLabel.Text = Loc.Get("Child_PreviewTitleShort");
             SetCommandButtonTexts();
@@ -2989,6 +3027,47 @@ public sealed class RdpChildSessionHost : IDisposable
             {
                 _exitOverlay.PositionAtTopCenter(_fullScreenBounds);
             }
+        }
+
+        private const TextFormatFlags BarToolTipTextFlags =
+            TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix;
+
+        private void OnBarToolTipPopup(object? sender, PopupEventArgs e)
+        {
+            var text = e.AssociatedControl is not null ? _barToolTip.GetToolTip(e.AssociatedControl) : null;
+            if (string.IsNullOrEmpty(text)) return;
+
+            var padX = ScalePx(8);
+            var padY = ScalePx(5);
+            var maxWidth = ScalePx(360);
+            using var g = e.AssociatedControl?.CreateGraphics() ?? CreateGraphics();
+            var textSize = TextRenderer.MeasureText(g, text, _barToolTipFont, new Size(maxWidth, int.MaxValue), BarToolTipTextFlags);
+            e.ToolTipSize = new Size(textSize.Width + padX * 2 + ScalePx(2), textSize.Height + padY * 2);
+        }
+
+        private void OnBarToolTipDraw(object? sender, DrawToolTipEventArgs e)
+        {
+            using var bgBrush = new SolidBrush(Color.FromArgb(36, 36, 42));
+            using var borderPen = new Pen(Color.FromArgb(72, 72, 82));
+            e.Graphics.FillRectangle(bgBrush, e.Bounds);
+            e.Graphics.DrawRectangle(borderPen, e.Bounds.X, e.Bounds.Y, e.Bounds.Width - 1, e.Bounds.Height - 1);
+
+            var padX = ScalePx(8);
+            var padY = ScalePx(5);
+            var textBounds = new Rectangle(
+                e.Bounds.X + padX,
+                e.Bounds.Y + padY,
+                Math.Max(1, e.Bounds.Width - padX * 2),
+                Math.Max(1, e.Bounds.Height - padY * 2));
+            TextRenderer.DrawText(e.Graphics, e.ToolTipText, _barToolTipFont, textBounds, Color.FromArgb(240, 240, 245), BarToolTipTextFlags);
+        }
+
+        private static void ReplaceControlFont(Control control, Font newFont)
+        {
+            var oldFont = control.Font;
+            control.Font = newFont;
+            if (oldFont is not null && !ReferenceEquals(oldFont, DefaultFont) && !ReferenceEquals(oldFont, control.Parent?.Font))
+                oldFont.Dispose();
         }
 
         private RdpAxHost CreateAxHost()
@@ -3738,6 +3817,8 @@ public sealed class RdpChildSessionHost : IDisposable
                 _gameMouseTimer.Dispose();
                 _gameMouse.Dispose();
                 _audioMuter.Dispose();
+                _barToolTip.Dispose();
+                _barToolTipFont.Dispose();
                 _directView.Detach(_viewportHost);
                 if (!_exitOverlay.IsDisposed)
                 {
