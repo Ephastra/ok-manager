@@ -25,6 +25,7 @@ internal static partial class Translations
         ["About_Version"] = "Version",
 
         ["About_LinksTitle"] = "Links",
+        ["About_LinkFailed"] = "Could not open this link. Copy it into your browser.\n{0}",
 
         ["About_Website"] = "Website & docs",
 

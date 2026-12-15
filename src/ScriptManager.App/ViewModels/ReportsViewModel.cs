@@ -271,7 +271,7 @@ public sealed partial class ReportsViewModel : ViewModelBase
 
         try
         {
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            BrowserLauncher.OpenReport(path);
             StatusMessage = string.Empty;
         }
         catch (Exception ex)

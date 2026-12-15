@@ -111,6 +111,8 @@
                             </StackPanel>
                         </Button>
                     </WrapPanel>
+                    <SelectableTextBlock Text="{Binding LinkError}" TextWrapping="Wrap"
+                                         IsVisible="{Binding LinkError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 </StackPanel>
             </Border>
         </StackPanel>

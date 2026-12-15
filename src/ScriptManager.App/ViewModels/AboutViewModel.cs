@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -204,7 +203,7 @@ public partial class AboutViewModel : ViewModelBase
     private void OpenReleasePage()
     {
         var url = AvailableUpdate?.ReleaseUrl ?? $"https://github.com/{AppUpdateService.DefaultRepo}/releases/latest";
-        Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        OpenLink(url);
     }
 
     /// <summary>Changelog markdown to plain text: "## v1.2.3 (date)" headings and "- " bullets.</summary>
@@ -222,10 +221,21 @@ public partial class AboutViewModel : ViewModelBase
         return string.Join("\n", lines).Replace("**", string.Empty).Replace("`", string.Empty).Trim();
     }
 
+    [ObservableProperty]
+    private string _linkError = string.Empty;
+
     [RelayCommand]
     private void OpenLink(string? url)
     {
         if (string.IsNullOrWhiteSpace(url)) return;
-        Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        try
+        {
+            BrowserLauncher.OpenUrl(url);
+            LinkError = string.Empty;
+        }
+        catch (Exception)
+        {
+            LinkError = Loc.Format("About_LinkFailed", url);
+        }
     }
 }

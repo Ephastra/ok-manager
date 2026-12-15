@@ -25,6 +25,7 @@ internal static partial class Translations
         ["About_Version"] = "版本",
 
         ["About_LinksTitle"] = "連結",
+        ["About_LinkFailed"] = "無法開啟連結。請複製到瀏覽器中開啟。\n{0}",
 
         ["About_Website"] = "官網與文件",
 

@@ -1009,7 +1009,7 @@ public partial class ScriptsViewModel : ViewModelBase
         if (item?.LastReportPath is not { } path || !File.Exists(path)) return;
         try
         {
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            BrowserLauncher.OpenReport(path);
         }
         catch (Exception ex)
         {
