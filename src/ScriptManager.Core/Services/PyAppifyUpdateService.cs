@@ -65,10 +65,26 @@ public sealed record PyAppifyApp(string InstallRoot, string Name, string AppDir)
 public sealed partial class PyAppifyUpdateService
 {
     private readonly LogHubService _logs;
+    private static readonly HttpClient DefaultIndexClient = new()
+    {
+        Timeout = TimeSpan.FromSeconds(30), MaxResponseContentBufferSize = 4 * 1024 * 1024
+    };
+    private readonly HttpClient _indexClient;
 
-    public PyAppifyUpdateService(LogHubService logs)
+    public PyAppifyUpdateService(LogHubService logs, HttpClient? indexClient = null)
     {
         _logs = logs;
+        _indexClient = indexClient ?? DefaultIndexClient;
+    }
+
+    internal async Task<string?> CheckHttpVersionAsync(PyAppifyApp app, string url, CancellationToken ct)
+    {
+        var json = await _indexClient.GetByteArrayAsync(url, ct).ConfigureAwait(false);
+        var index = JsonNode.Parse(json) ?? throw new InvalidDataException("Empty PyAppify index.");
+        if (((string?)index["app"] is { } name && name != app.Name) ||
+            ((string?)index["profile"] is { } profile && profile != app.ReadPackage().Profile))
+            throw new InvalidDataException("PyAppify index belongs to a different app or profile.");
+        return (string?)index["version"];
     }
 
     public static PyAppifyApp? FindApp(string installRoot)

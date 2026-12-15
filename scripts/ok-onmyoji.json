@@ -30,7 +30,7 @@
     {
       "type": "GitHubRelease",
       "repo": "YunLiuZ/ok-Onmyoji",
-      "assetPattern": "ok-Onmyoji-win32-China-setup*.exe|ok-Onmyoji-win32-Global-setup*.exe",
+      "assetPattern": "ok-Onmyoji-win32-China-setup*-http-update.exe|ok-Onmyoji-win32-China-setup*.exe|ok-Onmyoji-win32-Global-setup*-http-update.exe|ok-Onmyoji-win32-Global-setup*.exe",
       "includePrereleases": false,
       "installerType": "Nsis"
     }

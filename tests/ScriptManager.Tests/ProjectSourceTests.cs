@@ -33,6 +33,10 @@ public sealed class ProjectSourceTests : IDisposable
         var sources = manifest.GetDownloadSources();
         Assert.Equal(new[] { DownloadSourceType.MirrorChyan, DownloadSourceType.GitHubRelease }, sources.Select(s => s.Type));
         Assert.Equal(DownloadSourceType.MirrorChyan, manifest.Source.Type);
+        Assert.Equal(InstallerType.Archive, manifest.Source.InstallerType);
+        Assert.Equal(".zip", manifest.Source.PackageExtension);
+        Assert.True(string.IsNullOrEmpty(manifest.Source.Os));
+        Assert.True(string.IsNullOrEmpty(manifest.Source.Arch));
     }
 
     [Fact]
@@ -267,7 +271,7 @@ public sealed class ProjectSourceTests : IDisposable
         using var http = new HttpClient(new PackageReleaseHandler());
         using var github = new GitHubReleaseService(http);
         using var mirror = new MirrorChyanService(() => null);
-        var resolver = new ReleaseResolverService(github, mirror, new GitCheckoutService(logs), new PyAppifyUpdateService(logs), paths);
+        var resolver = new ReleaseResolverService(github, mirror, new GitCheckoutService(logs), new PyAppifyUpdateService(logs, http), paths);
 
         var app = Assert.IsType<PyAppifyApp>(resolver.FindUpdatableApp(manifest));
         Assert.True(app.IsPortable);
@@ -285,16 +289,101 @@ public sealed class ProjectSourceTests : IDisposable
         Assert.Empty(release.AssetDownloadUrl);
         Assert.False(Directory.Exists(app.RepoDir));
 
+        File.WriteAllText(app.PackagePath, """
+            {"version":"v1.1.19","profile":"Global","index_name":"ok-ww-win32-Global-update.json",
+             "update":{"sources":[{"type":"http","url":"https://example.invalid/releases/"}]}}
+            """);
+        var httpRelease = await resolver.CheckLatestReleaseAsync(manifest);
+        Assert.Equal("v1.1.21", httpRelease.TagName);
+        Assert.Equal("pyappify-package", httpRelease.AssetName);
+        Assert.Empty(httpRelease.AssetDownloadUrl);
+        Assert.NotNull(resolver.FindUpdatableApp(manifest));
+
         File.Delete(Path.Combine(working, "pyappify", "package_update.py"));
         Assert.Null(resolver.FindUpdatableApp(manifest));
         Assert.Null(resolver.FindGitUpdatableApp(manifest));
+    }
+
+    [Theory]
+    [InlineData(DownloadSourceType.Local, null, null)]
+    [InlineData(DownloadSourceType.MirrorChyan, null, null)]
+    [InlineData(DownloadSourceType.MirrorChyan, "win", "x86_64")]
+    public async Task HttpSetup_UsesPackageZipRouteAndChecksWithoutSpendingCdk(
+        DownloadSourceType type, string? os, string? arch)
+    {
+        var root = Path.Combine(_tempRoot, "ok-ww-http-update");
+        var dir = Path.Combine(root, "data", "apps", "ok-ww");
+        var client = Directory.CreateDirectory(Path.Combine(dir, "working", "pyappify"));
+        Directory.CreateDirectory(Path.Combine(dir, "python"));
+        File.WriteAllText(Path.Combine(root, "ok-ww.exe"), "");
+        File.WriteAllText(Path.Combine(dir, "python", "python.exe"), "");
+        File.WriteAllText(Path.Combine(client.FullName, "package_update.py"), "");
+        File.WriteAllText(Path.Combine(dir, "app.json"), "{}");
+        File.WriteAllText(Path.Combine(dir, "pyappify-http-setup.json"), "{}");
+        File.WriteAllText(Path.Combine(dir, "pyappify-package.json"), System.Text.Json.JsonSerializer.Serialize(new
+        {
+            version = "v1.1.19", profile = "China", index_name = "ok-ww-win32-China-update.json",
+            update = new { sources = new object[] { new { type = "mirrorchyan", rid = "okww", os, arch },
+                new { type = "github", repo = "example/portable" } } }
+        }));
+        var manifest = ManifestService.CreateEffectiveManifest(LoadOkww(), type, root);
+        manifest.InstallDirectory = root;
+        manifest.Source = new DownloadSource
+        {
+            Type = type, ResourceId = "setup-only", Os = "win", Arch = "x64",
+            InstallerType = InstallerType.Nsis, PackageExtension = ".exe"
+        };
+        var paths = new AppPaths(_tempRoot);
+        using var logs = new LogHubService(paths);
+        var handler = new MirrorVersionHandler();
+        using var http = new HttpClient(handler);
+        using var mirror = new MirrorChyanService(() => "private-key", http);
+        using var github = new GitHubReleaseService(http);
+        var resolver = new ReleaseResolverService(github, mirror, new GitCheckoutService(logs), new PyAppifyUpdateService(logs), paths);
+        var app = Assert.IsType<PyAppifyApp>(resolver.FindUpdatableApp(manifest));
+        Assert.Null(app.ManagedLauncher);
+        Assert.Null(resolver.FindGitUpdatableApp(manifest));
+        var release = await resolver.CheckLatestReleaseAsync(manifest);
+        Assert.Equal("pyappify-package", release.AssetName);
+        Assert.Equal("v1.1.21", release.TagName);
+        Assert.Empty(release.AssetDownloadUrl);
+        Assert.Equal(".zip", release.ResolvedSource?.PackageExtension);
+        Assert.Equal(InstallerType.Archive, release.ResolvedSource?.InstallerType);
+        Assert.Equal("/api/resources/okww/latest", handler.Request!.AbsolutePath);
+        var query = System.Web.HttpUtility.ParseQueryString(handler.Request.Query);
+        Assert.Equal("", query["cdk"]);
+        Assert.Equal("v1.1.19", query["current_version"]);
+        Assert.Equal(os, query["os"]);
+        Assert.Equal(arch, query["arch"]);
+    }
+
+    private sealed class MirrorVersionHandler : HttpMessageHandler
+    {
+        public Uri? Request { get; private set; }
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Request = request.RequestUri;
+            return Task.FromResult(new HttpResponseMessage
+            {
+                Content = new StringContent("""{"code":0,"data":{"version_name":"v1.1.21"}}""")
+            });
+        }
     }
 
     private sealed class PackageReleaseHandler : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            Assert.Equal("/repos/example/portable/releases/latest", request.RequestUri!.AbsolutePath);
+            if (request.RequestUri!.Host == "example.invalid")
+            {
+                Assert.Equal("/releases/ok-ww-win32-Global-update.json", request.RequestUri.AbsolutePath);
+                Assert.Null(request.Headers.Authorization);
+                return Task.FromResult(new HttpResponseMessage
+                {
+                    Content = new StringContent("""{"version":"v1.1.21","profile":"Global","app":"ok-ww"}""")
+                });
+            }
+            Assert.Equal("/repos/example/portable/releases/latest", request.RequestUri.AbsolutePath);
             return Task.FromResult(new HttpResponseMessage
             {
                 Content = new StringContent("""

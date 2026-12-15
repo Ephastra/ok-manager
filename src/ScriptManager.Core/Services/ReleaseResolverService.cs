@@ -27,14 +27,15 @@ public sealed class ReleaseResolverService
     }
 
     /// <summary>
-    /// PyAppify installs added locally or through GitHub. Explicit MirrorChyan installs
-    /// keep using the manager's configured download source and CDK.
+    /// A MirrorChyan installer and its package updates can have different platform
+    /// filters or resource IDs. Only package installs carry their own ZIP routes.
     /// </summary>
     public PyAppifyApp? FindIncrementalApp(ScriptManifest manifest)
     {
-        if (manifest.Source.Type is not (DownloadSourceType.GitHubRelease or DownloadSourceType.Local)) return null;
+        if (manifest.Source.Type is not (DownloadSourceType.GitHubRelease or DownloadSourceType.Local or DownloadSourceType.MirrorChyan)) return null;
         var installDir = _paths.ResolveInstallDirectory(manifest);
-        return File.Exists(_paths.ResolveExecutablePath(manifest)) ? PyAppifyUpdateService.FindApp(installDir) : null;
+        var app = File.Exists(_paths.ResolveExecutablePath(manifest)) ? PyAppifyUpdateService.FindApp(installDir) : null;
+        return manifest.Source.Type == DownloadSourceType.MirrorChyan && app is not { IsPackage: true } ? null : app;
     }
 
     /// <summary>
@@ -48,28 +49,63 @@ public sealed class ReleaseResolverService
     {
         var app = FindIncrementalApp(manifest);
         if (app is null) return null;
-        if (app.IsPackage) return PackageSource(app) is null ? null : app;
+        if (app.IsPackage) return PackageSources(app, manifest.Source.Type).Any() ? app : null;
         return GitCli.IsAvailable() || app.ManagedLauncher is not null ? app : null;
     }
 
     // Background checks only read metadata. The bundled Python runs on explicit update.
-    private static DownloadSource? PackageSource(PyAppifyApp app)
+    private IEnumerable<DownloadSource> PackageSources(PyAppifyApp app, DownloadSourceType selected)
     {
-        if (!app.HasPackageUpdater) return null;
+        if (!app.HasPackageUpdater) yield break;
         var package = app.ReadPackage();
         var sources = package.Update?["sources"] as JsonArray;
-        var github = sources?.OfType<JsonObject>()
-            .FirstOrDefault(s => string.Equals((string?)s["type"] ?? "github", "github", StringComparison.OrdinalIgnoreCase));
-        if (sources is { Count: > 0 } && github is null) return null;
-        var repo = (string?)github?["repo"] ?? package.Repository;
-        if (string.IsNullOrWhiteSpace(repo) || string.IsNullOrWhiteSpace(package.IndexName)) return null;
-        return new DownloadSource
+        var entries = sources?.OfType<JsonObject>().ToList() ?? [];
+        if (entries.Count == 0) entries.Add(new JsonObject());
+        var hasAlternative = entries.Any(s => !IsMirror(s));
+        if (selected == DownloadSourceType.MirrorChyan)
+            entries = entries.OrderByDescending(IsMirror).ToList();
+
+        foreach (var entry in entries)
         {
-            Type = DownloadSourceType.GitHubRelease,
-            Repo = repo,
-            AssetPattern = package.IndexName,
-            AssetReleaseLookback = 10
-        };
+            if (IsMirror(entry))
+            {
+                if ((string?)entry["rid"] is not { Length: > 0 } rid) continue;
+                if (hasAlternative && (selected == DownloadSourceType.GitHubRelease || !_mirrorChyan.HasCdk)) continue;
+                // Never inherit the NSIS platform: an omitted OS/arch selects the original ZIP.
+                yield return new DownloadSource
+                {
+                    Type = DownloadSourceType.MirrorChyan, ResourceId = rid,
+                    Channel = (string?)entry["channel"] ?? "stable",
+                    Os = (string?)entry["os"], Arch = (string?)entry["arch"],
+                    PackageExtension = ".zip", InstallerType = InstallerType.Archive
+                };
+                continue;
+            }
+            if (string.IsNullOrWhiteSpace(package.IndexName)) continue;
+            switch (((string?)entry["type"] ?? "github").ToLowerInvariant())
+            {
+                case "github":
+                    var repo = (string?)entry["repo"] ?? package.Repository;
+                    if (!string.IsNullOrWhiteSpace(repo))
+                        yield return new DownloadSource
+                        {
+                            Type = DownloadSourceType.GitHubRelease, Repo = repo,
+                            AssetPattern = package.IndexName, AssetReleaseLookback = 10
+                        };
+                    break;
+                case "http":
+                    if (Uri.TryCreate((string?)entry["url"], UriKind.Absolute, out var url) && url.Scheme is "http" or "https")
+                        yield return new DownloadSource
+                        {
+                            Type = DownloadSourceType.DirectUrl,
+                            DirectUrl = url.AbsoluteUri.TrimEnd('/') + "/" + Uri.EscapeDataString(package.IndexName)
+                        };
+                    break;
+            }
+        }
+
+        static bool IsMirror(JsonObject entry) =>
+            string.Equals((string?)entry["type"], "mirrorchyan", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -244,27 +280,56 @@ public sealed class ReleaseResolverService
     public Task<ReleaseInfo> CheckLatestReleaseAsync(
         ScriptManifest manifest,
         CancellationToken cancellationToken = default)
-        => manifest.Source.Type switch
+    {
+        if (FindIncrementalApp(manifest) is { IsPackage: true } package)
+        {
+            var sources = PackageSources(package, manifest.Source.Type).ToList();
+            if (sources.Count > 0) return CheckPackageReleaseAsync(package, sources, cancellationToken);
+        }
+        return manifest.Source.Type switch
         {
             DownloadSourceType.MirrorChyan => _mirrorChyan.CheckLatestReleaseAsync(manifest, currentVersion: null, cancellationToken),
             DownloadSourceType.GitCheckout => _gitCheckout.CheckLatestAsync(manifest, cancellationToken),
-            DownloadSourceType.GitHubRelease or DownloadSourceType.Local when FindIncrementalApp(manifest) is { IsPackage: true } package
-                && PackageSource(package) is { } source => CheckPackageReleaseAsync(package, source, cancellationToken),
             DownloadSourceType.GitHubRelease or DownloadSourceType.Local when FindGitUpdatableApp(manifest) is { } app
                 => _pyAppify.CheckLatestAsync(manifest, app, cancellationToken),
             DownloadSourceType.Local => CheckLocalLatestReleaseAsync(manifest, cancellationToken),
             _ => _gitHub.CheckLatestReleaseAsync(manifest, cancellationToken)
         };
+    }
 
-    private async Task<ReleaseInfo> CheckPackageReleaseAsync(PyAppifyApp app, DownloadSource source, CancellationToken ct)
+    private async Task<ReleaseInfo> CheckPackageReleaseAsync(PyAppifyApp app, List<DownloadSource> sources, CancellationToken ct)
     {
-        var release = await _gitHub.CheckLatestReleaseAsync(new ScriptManifest { Source = source }, ct).ConfigureAwait(false);
-        // The matching asset is an update index. It must never be installed as an archive.
-        return new ReleaseInfo
+        for (var i = 0; ; i++)
         {
-            TagName = release.TagName, Version = release.Version, Name = release.Name,
-            HtmlUrl = release.HtmlUrl, PublishedAt = release.PublishedAt, AssetName = app.UpdateAssetName
-        };
+            var source = sources[i];
+            try
+            {
+                if (source.Type == DownloadSourceType.GitHubRelease)
+                {
+                    var release = await _gitHub.CheckLatestReleaseAsync(new ScriptManifest { Source = source }, ct).ConfigureAwait(false);
+                    // Never offer the update index itself to the archive installer.
+                    return new ReleaseInfo
+                    {
+                        TagName = release.TagName, Version = release.Version, Name = release.Name,
+                        HtmlUrl = release.HtmlUrl, PublishedAt = release.PublishedAt, AssetName = app.UpdateAssetName
+                    };
+                }
+                var tag = source.Type == DownloadSourceType.MirrorChyan
+                    ? (await _mirrorChyan.CheckVersionAsync(source, app.ReadInstalledVersion(), ct).ConfigureAwait(false)).VersionName
+                    : await _pyAppify.CheckHttpVersionAsync(app, source.DirectUrl!, ct).ConfigureAwait(false);
+                if (string.IsNullOrWhiteSpace(tag))
+                    throw new InvalidDataException("Missing PyAppify package version.");
+                return new ReleaseInfo
+                {
+                    TagName = tag, Version = GitHubReleaseService.NormalizeVersion(tag), Name = tag,
+                    AssetName = app.UpdateAssetName, ResolvedSource = source
+                };
+            }
+            catch (Exception) when (i + 1 < sources.Count && !ct.IsCancellationRequested)
+            {
+                // Try the next source from this installed profile.
+            }
+        }
     }
 
     /// <summary>

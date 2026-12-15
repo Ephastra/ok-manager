@@ -29,7 +29,7 @@
     {
       "type": "GitHubRelease",
       "repo": "BnanZ0/ok-nte",
-      "assetPattern": "ok-nte-win-x86_64-*-full.zip|ok-nte-win-x86_64-*-body.zip",
+      "assetPattern": "ok-nte-win32-China-full-*.zip|ok-nte-win-x86_64-*-full.zip|ok-nte-win-x86_64-*-body.zip",
       "includePrereleases": false,
       "installerType": "Archive",
       "stripTopLevelDirectory": true

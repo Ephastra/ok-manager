@@ -16,6 +16,13 @@
   - 通过轻量级子会话运行代理（`ScriptManager.Agent`）与主程序经本地命名管道通信，无需常驻 Windows 服务。
 - **多语言界面与 UAC 权限**：支持简体中文 / 繁体中文 / English（`ScriptManager.Core/Localization`）；默认以管理员权限（`requireAdministrator`）启动，支持深色 / 浅色 / 跟随系统主题切换。
 
+## PyAppify 安装与更新
+
+- GitHub 上的 NSIS 项目在同一配置下优先选择 `*-http-update.exe`，旧版保留原有安装包匹配规则。OK-WW 和 OK-NTE 直接安装完整 ZIP。
+- 安装后，若存在 `data/apps/<应用名>/pyappify-package.json`，版本和更新源以该文件为准。即使根目录存在同名 EXE 或配置中保留了 Git 地址，也走 ZIP 更新。仅在执行更新时调用内置 Python。
+- Mirror 酱的安装包和更新包可以使用不同的 RID 和平台参数。OK-WW 使用 `okww` 并省略 `os` 和 `arch` 获取 ZIP。请勿把网页安装包的 `win/x64` 参数复制到更新源。
+- 检查包版本时无需 CDK。使用管理器的 CDK 下载时，由管理器请求并校验文件，再将本地路径交给 PyAppify 应用更新。增量包失败时会重试完整 ZIP。
+
 ## 项目结构
 
 ```text

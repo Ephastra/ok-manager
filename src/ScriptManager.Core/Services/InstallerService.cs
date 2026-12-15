@@ -58,28 +58,7 @@ public sealed class InstallerService : IDisposable
         var installDir = _paths.ResolveInstallDirectory(manifest);
         Directory.CreateDirectory(installDir);
 
-        var downloadDir = Path.Combine(_paths.DownloadsDirectory, manifest.Id);
-        Directory.CreateDirectory(downloadDir);
-        var packagePath = Path.Combine(downloadDir, release.AssetName);
-
-        // Log only the host: MirrorChyan download links carry a per-CDK token.
-        var host = Uri.TryCreate(release.AssetDownloadUrl, UriKind.Absolute, out var uri) ? uri.Host : "?";
-        _logs.LogInfo(manifest.Id, $"正在从 {host} 下载 {release.AssetName}...", "安装器");
-        await DownloadFileAsync(release.AssetDownloadUrl, packagePath, release.AssetSizeBytes, progress, cancellationToken)
-            .ConfigureAwait(false);
-
-        if (!string.IsNullOrWhiteSpace(release.Sha256))
-        {
-            progress?.Report(new InstallProgressReport("校验中", 70, Detail: "正在校验 SHA-256..."));
-            var actual = await ComputeSha256Async(packagePath, cancellationToken).ConfigureAwait(false);
-            if (!string.Equals(actual, release.Sha256.Trim(), StringComparison.OrdinalIgnoreCase))
-            {
-                File.Delete(packagePath);
-                throw new InvalidOperationException(
-                    $"安装包 SHA-256 校验失败（期望 {release.Sha256}，实际 {actual}），已删除下载文件。");
-            }
-            _logs.LogInfo(manifest.Id, "安装包 SHA-256 校验通过。", "安装器");
-        }
+        var packagePath = await DownloadVerifiedAsync(manifest.Id, release, progress, cancellationToken).ConfigureAwait(false);
 
         if (release.IsIncremental)
         {
@@ -109,6 +88,34 @@ public sealed class InstallerService : IDisposable
         progress?.Report(new InstallProgressReport("安装完成", 100, Detail: $"已安装 {release.TagName}"));
 
         try { File.Delete(packagePath); } catch { /* best effort: packages can be hundreds of MB */ }
+    }
+
+    internal async Task<string> DownloadVerifiedAsync(string id, ReleaseInfo release,
+        IProgress<InstallProgressReport>? progress, CancellationToken cancellationToken)
+    {
+        var downloadDir = Path.Combine(_paths.DownloadsDirectory, id);
+        Directory.CreateDirectory(downloadDir);
+        var packagePath = Path.Combine(downloadDir, release.AssetName);
+
+        // Log only the host: MirrorChyan download links carry a per-CDK token.
+        var host = Uri.TryCreate(release.AssetDownloadUrl, UriKind.Absolute, out var uri) ? uri.Host : "?";
+        _logs.LogInfo(id, $"正在从 {host} 下载 {release.AssetName}...", "安装器");
+        await DownloadFileAsync(release.AssetDownloadUrl, packagePath, release.AssetSizeBytes, progress, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (!string.IsNullOrWhiteSpace(release.Sha256))
+        {
+            progress?.Report(new InstallProgressReport("校验中", 70, Detail: "正在校验 SHA-256..."));
+            var actual = await ComputeSha256Async(packagePath, cancellationToken).ConfigureAwait(false);
+            if (!string.Equals(actual, release.Sha256.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                File.Delete(packagePath);
+                throw new InvalidOperationException(
+                    $"安装包 SHA-256 校验失败（期望 {release.Sha256}，实际 {actual}），已删除下载文件。");
+            }
+            _logs.LogInfo(id, "安装包 SHA-256 校验通过。", "安装器");
+        }
+        return packagePath;
     }
 
     public static async Task<string> ComputeSha256Async(string path, CancellationToken cancellationToken = default)

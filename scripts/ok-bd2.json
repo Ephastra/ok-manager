@@ -21,7 +21,7 @@
     {
       "type": "GitHubRelease",
       "repo": "GodRaymond233/ok-bd2",
-      "assetPattern": "ok-bd2-win32-China-setup-*.exe|ok-bd2-win32-Global-setup-*.exe",
+      "assetPattern": "ok-bd2-win32-China-setup*-http-update.exe|ok-bd2-win32-China-setup-*.exe|ok-bd2-win32-Global-setup*-http-update.exe|ok-bd2-win32-Global-setup-*.exe",
       "includePrereleases": false,
       "installerType": "Nsis"
     }

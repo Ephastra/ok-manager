@@ -21,7 +21,7 @@
     {
       "type": "GitHubRelease",
       "repo": "BnanZ0/ok-duet-night-abyss",
-      "assetPattern": "ok-dna-win32-China-setup*.exe|ok-dna-win32-Global-setup*.exe",
+      "assetPattern": "ok-dna-win32-China-setup*-http-update.exe|ok-dna-win32-China-setup*.exe|ok-dna-win32-Global-setup*-http-update.exe|ok-dna-win32-Global-setup*.exe",
       "includePrereleases": false,
       "installerType": "Nsis"
     }

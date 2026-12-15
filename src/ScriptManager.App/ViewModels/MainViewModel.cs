@@ -739,7 +739,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                     : await _releaseService.CheckLatestReleaseAsync(item.Manifest, ct);
                 item.LatestRelease = release;
                 dialog?.SetStage(Loc.Format("Main_IncrementalUpdatingTo", release.TagName));
-                await _pyAppifyService.UpdateAsync(item.Manifest, pyApp, release.TagName, progress, ct);
+                await _pyAppifyService.UpdateReleaseAsync(item.Manifest, pyApp, release,
+                    _mirrorChyanService, _installerService, progress, ct);
                 installedVersion = release.TagName;
             }
             else

@@ -28,7 +28,7 @@
     {
       "type": "GitHubRelease",
       "repo": "AliceJump/ok-end-field",
-      "assetPattern": "ok-ef-win32-China-setup-*.exe|ok-ef-win32-Global-setup-*.exe",
+      "assetPattern": "ok-ef-win32-China-setup*-http-update.exe|ok-ef-win32-China-setup-*.exe|ok-ef-win32-Global-setup*-http-update.exe|ok-ef-win32-Global-setup-*.exe",
       "includePrereleases": false,
       "installerType": "Nsis"
     }

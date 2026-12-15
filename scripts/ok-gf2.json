@@ -28,7 +28,7 @@
     {
       "type": "GitHubRelease",
       "repo": "ok-oldking/ok-gf2",
-      "assetPattern": "ok-gf2-win32-china-setup-*.exe|ok-gf2-win32-global-setup-*.exe",
+      "assetPattern": "ok-gf2-win32-china-setup*-http-update.exe|ok-gf2-win32-china-setup-*.exe|ok-gf2-win32-global-setup*-http-update.exe|ok-gf2-win32-global-setup-*.exe",
       "includePrereleases": false,
       "installerType": "Nsis"
     }

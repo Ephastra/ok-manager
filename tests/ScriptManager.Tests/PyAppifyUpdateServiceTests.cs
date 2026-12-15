@@ -14,6 +14,64 @@ public sealed class PyAppifyUpdateServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task MirrorZip_VerifiesBothDownloadsAndRetriesFailedDeltaOnceWithoutCurrentVersion()
+    {
+        var paths = new AppPaths(_tempRoot);
+        using var logs = new LogHubService(paths);
+        var handler = new CorruptZipHandler();
+        using var http = new HttpClient(handler);
+        using var mirror = new MirrorChyanService(() => "test-cdk", http);
+        using var installer = new InstallerService(paths, logs, http);
+        var app = new PyAppifyApp(_tempRoot, "demo", Path.Combine(_tempRoot, "data", "apps", "demo"));
+        Directory.CreateDirectory(app.AppDir);
+        File.WriteAllText(app.PackagePath, """{"version":"v1.0.0"}""");
+        var release = new ReleaseInfo
+        {
+            TagName = "v1.0.1",
+            ResolvedSource = new DownloadSource
+            {
+                Type = DownloadSourceType.MirrorChyan, ResourceId = "demo", PackageExtension = ".zip"
+            }
+        };
+        var service = new PyAppifyUpdateService(logs);
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.UpdateReleaseAsync(new ScriptManifest { Id = "demo" }, app, release, mirror, installer, null, default));
+        Assert.Contains("SHA-256", error.Message);
+        Assert.Equal(new[] { "v1.0.0", null }, handler.CurrentVersions);
+        Assert.Equal(2, handler.Downloads);
+        Assert.Equal("v1.0.0", app.ReadInstalledVersion());
+        Assert.False(Directory.Exists(Path.Combine(app.AppDir, ".update")));
+    }
+
+    private sealed class CorruptZipHandler : HttpMessageHandler
+    {
+        public List<string?> CurrentVersions { get; } = [];
+        public int Downloads { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var uri = request.RequestUri!;
+            if (uri.Host == "download.invalid")
+            {
+                Downloads++;
+                return Task.FromResult(new HttpResponseMessage { Content = new StringContent("corrupt") });
+            }
+            var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+            Assert.Equal("test-cdk", query["cdk"]);
+            var current = query["current_version"];
+            CurrentVersions.Add(current);
+            var kind = current == null ? "full" : "incremental";
+            return Task.FromResult(new HttpResponseMessage
+            {
+                Content = new StringContent($$"""
+                    {"code":0,"data":{"version_name":"v1.0.1","url":"https://download.invalid/zip",
+                    "update_type":"{{kind}}","sha256":"{{new string('0', 64)}}" } }
+                    """)
+            });
+        }
+    }
+
+    [Fact]
     public async Task PlainPortableMarker_KeepsGitUpdatesAndDoesNotUseRootExe()
     {
         var (service, app, manifest, logs) = await CreateFixtureAsync();

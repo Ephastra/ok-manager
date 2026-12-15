@@ -28,7 +28,7 @@
     {
       "type": "GitHubRelease",
       "repo": "longer-sausage/ok-ap",
-      "assetPattern": "ok-ap-win32-China-setup-*.exe|ok-ap-win32-Global-setup-*.exe",
+      "assetPattern": "ok-ap-win32-China-setup*-http-update.exe|ok-ap-win32-China-setup-*.exe|ok-ap-win32-Global-setup*-http-update.exe|ok-ap-win32-Global-setup-*.exe",
       "includePrereleases": false,
       "installerType": "Nsis"
     }

@@ -30,7 +30,7 @@
     {
       "type": "GitHubRelease",
       "repo": "baoxin1100/ok-kes",
-      "assetPattern": "ok-kes-win32-China-setup*.exe|ok-kes-win32-Global-setup*.exe",
+      "assetPattern": "ok-kes-win32-China-setup*-http-update.exe|ok-kes-win32-China-setup*.exe|ok-kes-win32-Global-setup*-http-update.exe|ok-kes-win32-Global-setup*.exe",
       "includePrereleases": false,
       "installerType": "Nsis"
     }

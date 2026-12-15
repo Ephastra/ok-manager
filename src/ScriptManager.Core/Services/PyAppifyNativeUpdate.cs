@@ -16,7 +16,20 @@ public sealed partial class PyAppifyUpdateService
         if not hasattr(package_apply, "sync_launcher"):
             old = package_update.read_package().get("files", {}).get("pyappify-launcher.exe", {})
             print("legacy-launcher:" + old.get("sha256", ""))
-        package_update.update_to_version(sys.argv[2], start=False, pid=0, relaunch={"argv": []})
+        if sys.argv[3]:
+            # OK-Manager already authenticated and verified the ZIP. Apply it with the
+            # installed client so deletions, launcher replacement and rollback still work.
+            import json, os, shutil
+            from pathlib import Path
+            app = Path(os.environ["PYAPPIFY_PACKAGE_DIR"])
+            work = app / ".update"
+            work.mkdir(exist_ok=True)
+            shutil.copyfile(package_apply.__file__, work / "package_apply.py")
+            job = dict(app_dir=str(app), package_path=sys.argv[3], version=sys.argv[2],
+                       previous_version=package_update.read_package()["version"], pid=0, relaunch={"argv": []})
+            (work / "package-job.json").write_text(json.dumps(job), encoding="utf-8")
+        else:
+            package_update.update_to_version(sys.argv[2], start=False, pid=0, relaunch={"argv": []})
         """;
 
     // The first portable updater only replaces files under data/apps. Let the newly
@@ -30,14 +43,51 @@ public sealed partial class PyAppifyUpdateService
             install(previous_hashes=[sys.argv[2]] if sys.argv[2] else [])
         """;
 
+    public async Task UpdateReleaseAsync(ScriptManifest manifest, PyAppifyApp app, ReleaseInfo release,
+        MirrorChyanService mirror, InstallerService installer, IProgress<InstallProgressReport>? progress, CancellationToken ct)
+    {
+        if (!app.IsPackage || release.ResolvedSource is not { Type: DownloadSourceType.MirrorChyan } source || !mirror.HasCdk)
+        {
+            await UpdateAsync(manifest, app, release.TagName, progress, ct).ConfigureAwait(false);
+            return;
+        }
+
+        // Keep the manager's CDK and signed URL out of the project's Python process.
+        var target = new ScriptManifest { Id = manifest.Id, Source = source };
+        var current = app.ReadInstalledVersion();
+        while (true)
+        {
+            var download = await mirror.CheckLatestReleaseAsync(target, current, ct).ConfigureAwait(false);
+            if (download.TagName != release.TagName || (current is null && download.IsIncremental))
+                throw new InvalidOperationException($"MirrorChyan did not return the expected package for {release.TagName}.");
+            string? path = null;
+            try
+            {
+                path = await installer.DownloadVerifiedAsync(manifest.Id, download, progress, ct).ConfigureAwait(false);
+                await UpdateWithPyAppifyAsync(manifest.Id, app, release.TagName, progress, ct, path).ConfigureAwait(false);
+                return;
+            }
+            catch (Exception) when (download.IsIncremental && !ct.IsCancellationRequested && app.ReadInstalledVersion() == current)
+            {
+                _logs.LogWarning(manifest.Id, "增量更新失败，改为下载完整更新包。", "pyappify");
+                current = null;
+            }
+            finally
+            {
+                if (path is not null)
+                    try { File.Delete(path); } catch (IOException) { }
+            }
+        }
+    }
+
     private async Task UpdateWithPyAppifyAsync(string id, PyAppifyApp app, string version,
-        IProgress<InstallProgressReport>? progress, CancellationToken ct)
+        IProgress<InstallProgressReport>? progress, CancellationToken ct, string? packagePath = null)
     {
         ct.ThrowIfCancellationRequested();
         _logs.LogInfo(id, $"PyAppify → {version}", "pyappify");
-        progress?.Report(new InstallProgressReport("正在获取更新", 20, Detail: version));
+        if (packagePath is null) progress?.Report(new InstallProgressReport("正在获取更新", 20, Detail: version));
         if (app.IsPackage)
-            await UpdatePackageAsync(id, app, version, progress, ct).ConfigureAwait(false);
+            await UpdatePackageAsync(id, app, version, progress, ct, packagePath).ConfigureAwait(false);
         else
             await UpdateManagedAsync(app, version).ConfigureAwait(false);
 
@@ -47,11 +97,11 @@ public sealed partial class PyAppifyUpdateService
     }
 
     private async Task UpdatePackageAsync(string id, PyAppifyApp app, string version,
-        IProgress<InstallProgressReport>? progress, CancellationToken ct)
+        IProgress<InstallProgressReport>? progress, CancellationToken ct, string? packagePath)
     {
         Task<ProcessResult> RunClient(string code, string arg, CancellationToken token) =>
             ProcessRunner.RunAsync(app.PythonExe,
-                ["-I", "-B", "-X", "utf8", "-c", code, app.WorkingDir, arg], app.WorkingDir,
+                ["-I", "-B", "-X", "utf8", "-c", code, app.WorkingDir, arg, packagePath ?? ""], app.WorkingDir,
                 environment: new Dictionary<string, string> { ["PYAPPIFY_PACKAGE_DIR"] = app.AppDir },
                 cancellationToken: token);
         var result = await RunClient(PreparePackage, version, ct).ConfigureAwait(false);

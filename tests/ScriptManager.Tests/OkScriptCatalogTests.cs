@@ -86,6 +86,31 @@ public sealed class OkScriptCatalogTests : IDisposable
         Assert.Equal(expectedAsset, selected!.Name);
     }
 
+    [Fact]
+    public void DualSetupReleases_PreferHttpSetupForNsisAndFullZipForArchiveProjects()
+    {
+        foreach (var manifest in LoadCatalog().Where(m => m.IsOkScript))
+        {
+            var github = manifest.GetDownloadSources().Single(s => s.Type == DownloadSourceType.GitHubRelease);
+            var name = Path.GetFileNameWithoutExtension(manifest.Executable);
+            var china = $"{name}-win32-China";
+            var global = $"{name}-win32-Global";
+            string[] names =
+            [
+                $"{global}-setup-1.2.3.exe", $"{china}-setup-1.2.3.exe", $"{china}-update.json",
+                $"{global}-setup-1.2.3-http-update.exe", $"{global}-full-v1.2.3.zip",
+                $"{china}-full-v1.2.3.zip", $"{china}-setup-1.2.3-http-update.exe"
+            ];
+            var expected = github.InstallerType == InstallerType.Archive
+                ? $"{china}-full-v1.2.3.zip" : $"{china}-setup-1.2.3-http-update.exe";
+            foreach (var order in new[] { names, names.Reverse().ToArray() })
+            {
+                var assets = order.Select(n => new GitHubReleaseService.GitHubAssetDto { Name = n }).ToList();
+                Assert.Equal(expected, GitHubReleaseService.SelectBestAsset(assets, github.AssetPattern)?.Name);
+            }
+        }
+    }
+
     [Theory]
     [InlineData("ok-nte", "ok-nte-zip", ".zip", InstallerType.Archive)]
     [InlineData("ok-end-field", "ok-end-field", ".exe", InstallerType.Nsis)]

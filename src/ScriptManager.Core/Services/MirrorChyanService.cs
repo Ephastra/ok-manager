@@ -42,7 +42,7 @@ public sealed class MirrorChyanService : IDisposable
         CancellationToken cancellationToken = default)
         => CheckLatestResourceWithCdkAsync(source, _cdkProvider()?.Trim(), currentVersion, cancellationToken);
 
-    public async Task<MirrorChyanLatestResult> CheckLatestResourceWithCdkAsync(
+    public Task<MirrorChyanLatestResult> CheckLatestResourceWithCdkAsync(
         DownloadSource source,
         string? cdk,
         string? currentVersion = null,
@@ -57,6 +57,17 @@ public sealed class MirrorChyanService : IDisposable
             throw new InvalidOperationException("未设置 Mirror酱 CDK，请在「设置」页填写。");
         }
 
+        return QueryAsync(source, cdk, currentVersion, cancellationToken);
+    }
+
+    // A query with a CDK issues a download URL and counts against the daily quota.
+    internal Task<MirrorChyanLatestResult> CheckVersionAsync(
+        DownloadSource source, string? currentVersion, CancellationToken cancellationToken)
+        => QueryAsync(source, "", currentVersion, cancellationToken);
+
+    private async Task<MirrorChyanLatestResult> QueryAsync(
+        DownloadSource source, string cdk, string? currentVersion, CancellationToken cancellationToken)
+    {
         var url = BuildLatestUrl(source, cdk, currentVersion);
         using var response = await _http.GetAsync(url, cancellationToken).ConfigureAwait(false);
         var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);

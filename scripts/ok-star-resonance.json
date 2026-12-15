@@ -21,7 +21,7 @@
     {
       "type": "GitHubRelease",
       "repo": "Sanheiii/ok-star-resonance",
-      "assetPattern": "ok-star-resonance-win32-China-setup*.exe|ok-star-resonance-win32-Global-setup*.exe",
+      "assetPattern": "ok-star-resonance-win32-China-setup*-http-update.exe|ok-star-resonance-win32-China-setup*.exe|ok-star-resonance-win32-Global-setup*-http-update.exe|ok-star-resonance-win32-Global-setup*.exe",
       "includePrereleases": false,
       "installerType": "Nsis"
     }
