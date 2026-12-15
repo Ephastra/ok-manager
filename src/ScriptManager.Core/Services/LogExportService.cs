@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Microsoft.Win32;
 using ScriptManager.Core.Localization;
+using ScriptManager.Core.Services.Notifications;
 
 namespace ScriptManager.Core.Services;
 
@@ -100,7 +102,10 @@ public static class LogExportService
             foreach (var logFile in latestLogs)
             {
                 var dest = Path.Combine(stagingLogsDir, Path.GetFileName(logFile));
-                CopyFileShared(logFile, dest);
+                if (Path.GetFileName(logFile).StartsWith(NotificationService.LogScriptId + "-", StringComparison.OrdinalIgnoreCase))
+                    CopyNotificationLog(logFile, dest);
+                else
+                    CopyFileShared(logFile, dest);
                 stagedLogs.Add(dest);
             }
 
@@ -277,6 +282,20 @@ public static class LogExportService
         {
             throw new InvalidOperationException(
                 $"Creating .zip archive failed (exit {proc.ExitCode}): {stderr.Trim()}");
+        }
+    }
+
+    private static void CopyNotificationLog(string sourcePath, string destinationPath)
+    {
+        // Earlier versions included the full OneBot recipient and sometimes echoed it in the provider error.
+        using var src = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(src);
+        using var writer = new StreamWriter(destinationPath);
+        while (reader.ReadLine() is { } line)
+        {
+            foreach (Match match in Regex.Matches(line, @"(?:user_id|group_id)=([^\s:;,]+)"))
+                line = line.Replace(match.Groups[1].Value, "***", StringComparison.Ordinal);
+            writer.WriteLine(line);
         }
     }
 

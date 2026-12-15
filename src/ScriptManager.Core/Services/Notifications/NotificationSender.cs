@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using MimeKit;
+using ScriptManager.Core.Localization;
 using ScriptManager.Core.Models;
 
 namespace ScriptManager.Core.Services.Notifications;
@@ -252,8 +253,15 @@ public sealed partial class NotificationSender
     /// <summary>The OneBot v11 send_msg endpoint for an HTTP API base address such as http://127.0.0.1:3000.</summary>
     public static string OneBotSendUrl(string address)
     {
-        var url = address.Trim().TrimEnd('/');
-        return url.EndsWith("/send_msg", StringComparison.OrdinalIgnoreCase) ? url : url + "/send_msg";
+        if (!Uri.TryCreate(address?.Trim(), UriKind.Absolute, out var uri) ||
+            uri.Scheme is not ("http" or "https") || string.IsNullOrEmpty(uri.Host) ||
+            uri.UserInfo.Length != 0 || uri.Fragment.Length != 0)
+            throw new ArgumentException(Loc.Get("Notify_OneBotInvalidUrl"));
+
+        var path = uri.AbsolutePath.TrimEnd('/');
+        if (!path.EndsWith("/send_msg", StringComparison.OrdinalIgnoreCase))
+            path += "/send_msg";
+        return new UriBuilder(uri) { Path = path }.Uri.AbsoluteUri;
     }
 
     /// <summary>
@@ -262,40 +270,47 @@ public sealed partial class NotificationSender
     /// </summary>
     private async Task SendOneBotAsync(NotificationChannelConfig c, NotificationMessage message, CancellationToken ct)
     {
-        Require(c.Url, "OneBot HTTP address");
+        var url = OneBotSendUrl(c.Url);
         var users = SplitAddresses(c.QqUserIds);
         var groups = SplitAddresses(c.QqGroupIds);
         if (users.Count == 0 && groups.Count == 0)
-            throw new ArgumentException("Missing QQ number or group number.");
+            throw new ArgumentException(Loc.Get("Notify_OneBotInvalidRecipient"));
 
-        var url = OneBotSendUrl(c.Url);
         var text = Clip($"{message.Title}\n{message.Text}", OneBotMaxChars);
-        var targets = users.Select(id => (Type: "private", Key: "user_id", Id: id))
-            .Concat(groups.Select(id => (Type: "group", Key: "group_id", Id: id)));
+        var targets = users.Select((id, i) => (Type: "private", Key: "user_id", Id: id, Index: i + 1))
+            .Concat(groups.Select((id, i) => (Type: "group", Key: "group_id", Id: id, Index: i + 1)));
 
         var errors = new List<string>();
         foreach (var target in targets)
         {
+            // Identify the field and position only. These diagnostics are included in exported logs.
+            var label = $"{target.Key} #{target.Index}";
+            if (!long.TryParse(target.Id, System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out var id) || id <= 0)
+            {
+                errors.Add($"{label}: {Loc.Get("Notify_OneBotInvalidRecipient")}");
+                continue;
+            }
             try
             {
-                await PostOneBotAsync(url, c.Token, target.Type, target.Key, target.Id, text, ct).ConfigureAwait(false);
+                var error = await PostOneBotAsync(url, c.Token, target.Type, target.Key, id, text, ct).ConfigureAwait(false);
+                if (error is not null) errors.Add($"{label}: {error}");
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                errors.Add($"{target.Key}={target.Id}: {ex.Message}");
+                errors.Add($"{label}: {Loc.Format("Notify_OneBotRequestFailed", ex.GetType().Name)}");
             }
         }
         if (errors.Count > 0)
             throw new InvalidOperationException(string.Join("; ", errors));
     }
 
-    private async Task PostOneBotAsync(string url, string token, string messageType, string idKey, string id, string text, CancellationToken ct)
+    private async Task<string?> PostOneBotAsync(string url, string token, string messageType, string idKey, long id, string text, CancellationToken ct)
     {
         var body = new JsonObject
         {
             ["message_type"] = messageType,
-            // OneBot expects numeric ids; keep anything else as given so the bot can report it.
-            [idKey] = long.TryParse(id, out var numeric) ? JsonValue.Create(numeric) : JsonValue.Create(id),
+            [idKey] = id,
             ["message"] = new JsonArray(new JsonObject
             {
                 ["type"] = "text",
@@ -307,19 +322,27 @@ public sealed partial class NotificationSender
         if (!string.IsNullOrWhiteSpace(token))
             request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token.Trim());
         using var response = await _http.SendAsync(request, ct).ConfigureAwait(false);
-        var responseText = await EnsureSuccessAsync(response, ct).ConfigureAwait(false);
-
-        JsonObject? json;
-        try { json = JsonNode.Parse(responseText) as JsonObject; }
-        catch (JsonException) { json = null; }
-        if (json is null) return;
-        var failed = (TryInt(json["retcode"], out var code) && code != 0)
-            || string.Equals((string?)json["status"], "failed", StringComparison.OrdinalIgnoreCase);
-        if (failed)
+        // A proxy or the wrong port may return an HTML page with HTTP 200. Never log raw responses
+        // or provider messages, which can echo QQ numbers and credentials.
+        if (!response.IsSuccessStatusCode) return $"HTTP {(int)response.StatusCode}";
+        var invalid = Loc.Get("Notify_OneBotInvalidResponse");
+        try
         {
-            var detail = json["wording"] ?? json["message"] ?? json["msg"];
-            throw new InvalidOperationException($"retcode={code}" + (detail is null ? string.Empty : $": {detail}"));
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
+            var root = json.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return invalid;
+            var hasCode = root.TryGetProperty("retcode", out var code);
+            if (hasCode)
+            {
+                if (code.ValueKind != JsonValueKind.Number || !code.TryGetInt32(out var value)) return invalid;
+                if (value != 0) return $"retcode={value}";
+            }
+            if (!root.TryGetProperty("status", out var status)) return hasCode ? null : invalid;
+            if (status.ValueKind != JsonValueKind.String) return invalid;
+            if (string.Equals(status.GetString(), "failed", StringComparison.OrdinalIgnoreCase)) return "status=failed";
+            return string.Equals(status.GetString(), "ok", StringComparison.OrdinalIgnoreCase) ? null : invalid;
         }
+        catch (JsonException) { return invalid; }
     }
 
     // ------------------------------------------------------------------ Discord

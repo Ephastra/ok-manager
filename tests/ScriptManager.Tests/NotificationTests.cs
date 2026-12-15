@@ -225,13 +225,92 @@ public sealed class NotificationTests : IDisposable
 
         Assert.Equal("http://host:3000/send_msg", NotificationSender.OneBotSendUrl(" http://host:3000/send_msg/ "));
 
-        handler.Response = "{\"status\":\"failed\",\"retcode\":1200,\"wording\":\"group not found\"}";
+        handler.Response = "{\"status\":\"failed\",\"retcode\":1200,\"wording\":\"group 20002 not found\"}";
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => sender.SendAsync(channel, NotificationComposer.ComposeTest(), false));
         Assert.Contains("1200", ex.Message);
-        Assert.Contains("group_id=20002", ex.Message);
+        Assert.Contains("group_id #1", ex.Message);
+        Assert.Contains("group_id #2", ex.Message);
+        Assert.DoesNotContain("20002", ex.Message);
+        Assert.DoesNotContain("10001", ex.Message);
 
         channel.QqUserIds = channel.QqGroupIds = string.Empty;
         await Assert.ThrowsAsync<ArgumentException>(() => sender.SendAsync(channel, NotificationComposer.ComposeTest(), false));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("127.0.0.1:3000")]
+    [InlineData("localhost:3000")]
+    [InlineData("/send_msg")]
+    [InlineData("ws://localhost:3000")]
+    [InlineData("https://user:secret@example.org/")]
+    public async Task OneBot_InvalidAddressGivesSetupHintBeforeSending(string address)
+    {
+        var handler = new RecordingHandler("{}");
+        var sender = new NotificationSender(new HttpClient(handler));
+        var channel = new NotificationChannelConfig
+        {
+            Type = NotificationChannelType.OneBot, Url = address, QqUserIds = "userOpenId"
+        };
+        var error = await new NotificationService(sender, () => new()).SendTestAsync(channel);
+        Assert.Contains("http://127.0.0.1:3000", error);
+        Assert.DoesNotContain("secret", error);
+        Assert.DoesNotContain("userOpenId", error);
+        Assert.Empty(handler.Urls);
+    }
+
+    [Fact]
+    public async Task OneBot_InvalidPrivateIdIsSkippedAndValidGroupStillReceivesMessage()
+    {
+        var handler = new RecordingHandler("{\"status\":\"ok\",\"retcode\":0}");
+        var sender = new NotificationSender(new HttpClient(handler));
+        var channel = new NotificationChannelConfig
+        {
+            Type = NotificationChannelType.OneBot, Url = "https://host/api/?access_token=secret",
+            QqUserIds = "userOpenId", QqGroupIds = "20002"
+        };
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => sender.SendAsync(channel, NotificationComposer.ComposeTest(), false));
+        Assert.Contains("OneBot v11", ex.Message);
+        Assert.DoesNotContain("userOpenId", ex.Message);
+        Assert.Equal("https://host/api/send_msg?access_token=secret", Assert.Single(handler.Urls));
+        Assert.Contains("20002", Assert.Single(handler.Bodies));
+    }
+
+    [Theory]
+    [InlineData("<html>Login</html>")]
+    [InlineData("{}")]
+    [InlineData("{\"status\":\"failed\",\"retcode\":0}")]
+    [InlineData("{\"status\":\"ok\",\"retcode\":\"invalid\"}")]
+    [InlineData("{\"status\":\"ok\",\"retcode\":500}")]
+    public async Task OneBot_UnrecognizedOrFailedResponseCannotPassSendTest(string response)
+    {
+        var sender = new NotificationSender(new HttpClient(new RecordingHandler(response)));
+        var service = new NotificationService(sender, () => new());
+        Assert.NotNull(await service.SendTestAsync(new NotificationChannelConfig
+        {
+            Type = NotificationChannelType.OneBot, Url = "http://localhost:3000", QqUserIds = "123456"
+        }));
+    }
+
+    [Fact]
+    public async Task OneBot_HttpErrorDoesNotCopyProviderResponseOrRecipientIntoLog()
+    {
+        var handler = new RecordingHandler("token=secret user_id=123456", HttpStatusCode.Unauthorized);
+        var sender = new NotificationSender(new HttpClient(handler));
+        var settings = new NotificationSettings
+        {
+            Channels = { new NotificationChannelConfig
+            {
+                Type = NotificationChannelType.OneBot, Url = "http://localhost:3000", QqUserIds = "123456"
+            } }
+        };
+        using var logs = new LogHubService(new AppPaths(_tempRoot));
+        var service = new NotificationService(sender, () => settings, logs);
+        await service.NotifyRunAsync(Entry(true, RunHistoryOutcome.Failed, Item("A", RunHistoryItemStatus.Failed)));
+        var log = await File.ReadAllTextAsync(logs.GetLogFilePath(NotificationService.LogScriptId));
+        Assert.Contains("HTTP 401", log);
+        Assert.DoesNotContain("secret", log);
+        Assert.DoesNotContain("123456", log);
     }
 
     [Fact]

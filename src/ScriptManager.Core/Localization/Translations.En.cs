@@ -714,7 +714,11 @@ internal static partial class Translations
         ["Notify_FieldQqUsers"] = "QQ numbers (private)",
         ["Notify_FieldQqGroups"] = "QQ group numbers",
         ["Notify_Type_OneBot"] = "QQ bot (OneBot)",
-        ["Notify_Hint_OneBot"] = "Sends to QQ through a OneBot v11 bot such as NapCat, LLOneBot or Lagrange: enable its HTTP server and enter the address. Fill in QQ numbers, group numbers or both; separate several with commas.",
+        ["Notify_Hint_OneBot"] = "Enable the OneBot v11 HTTP server in NapCat, LLOneBot or Lagrange. Enter its full URL and numeric QQ or group IDs separated by commas. QQ Open Platform app credentials cannot be used here.",
+        ["Notify_OneBotInvalidUrl"] = "Enter the OneBot v11 HTTP or HTTPS server address, for example http://127.0.0.1:3000.",
+        ["Notify_OneBotInvalidRecipient"] = "Enter a positive numeric QQ or group ID. This channel uses OneBot v11. QQ Open Platform OpenIDs are unsupported.",
+        ["Notify_OneBotInvalidResponse"] = "Unexpected response. Check that the address points to a OneBot v11 HTTP server.",
+        ["Notify_OneBotRequestFailed"] = "Check the OneBot HTTP server and access token ({0}).",
 
         // Scheduling
         ["Nav_Scheduling"] = "Scheduling",

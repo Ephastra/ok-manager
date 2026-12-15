@@ -69,6 +69,12 @@ In "Settings → Game GPU", pick the dedicated GPU for every supported game at o
 
 ## Other
 
+### Why am I missing QQ notifications?
+
+1. Enable the OneBot v11 HTTP server in NapCat, LLOneBot or Lagrange. Enter its full URL, for example `http://127.0.0.1:3000`, using the configured port. OK-Manager adds `/send_msg` automatically.
+2. Enter the server's access token if configured. Use numeric QQ or group IDs, separated by commas. This channel does not accept QQ Open Platform app credentials or OpenIDs.
+3. Select **Send Test**. If the response is unexpected, check that the port serves the HTTP API. An error for `group_id #2` refers to the second entry in the group list.
+
 ### What does uninstalling a project delete?
 
 It permanently deletes the project's install folder, including its configuration. A local Git clone is only removed from the list; its files are kept.

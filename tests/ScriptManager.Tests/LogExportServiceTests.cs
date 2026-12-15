@@ -71,6 +71,22 @@ public class LogExportServiceTests : IDisposable
     }
 
     [Fact]
+    public void ExportLatestLogs_RedactsLegacyOneBotRecipientsOnlyInArchive()
+    {
+        var paths = new AppPaths(Path.Combine(_tempRoot, "app"));
+        paths.EnsureDirectoriesExist();
+        var source = Path.Combine(paths.LogsDirectory, "notification-20261205.log");
+        const string original = "user_id=OpenIdABC: invalid URI; group_id=123456: group 123456 unavailable";
+        File.WriteAllText(source, original);
+        var result = LogExportService.ExportLatestLogs(paths, downloadsDirectoryOverride: _tempRoot);
+        using var archive = System.IO.Compression.ZipFile.OpenRead(result.ArchivePath);
+        var entry = Assert.Single(archive.Entries, e => e.Name == Path.GetFileName(source));
+        using var reader = new StreamReader(entry.Open());
+        Assert.Equal("user_id=***: invalid URI; group_id=***: group *** unavailable", reader.ReadLine());
+        Assert.Equal(original, File.ReadAllText(source));
+    }
+
+    [Fact]
     public void ExportLatestLogs_FallsBackToTempDirectory_WhenDownloadsMissing()
     {
         var paths = new AppPaths(Path.Combine(_tempRoot, "app-temp"));

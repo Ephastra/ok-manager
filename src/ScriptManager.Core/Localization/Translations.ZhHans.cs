@@ -714,7 +714,11 @@ internal static partial class Translations
         ["Notify_FieldQqUsers"] = "私聊 QQ 号",
         ["Notify_FieldQqGroups"] = "QQ 群号",
         ["Notify_Type_OneBot"] = "QQ 机器人（OneBot）",
-        ["Notify_Hint_OneBot"] = "通过 NapCat、LLOneBot、Lagrange 等 OneBot v11 机器人推送到 QQ：在机器人中开启 HTTP 服务器并填写其地址。QQ 号与群号至少填一项，多个用逗号分隔。",
+        ["Notify_Hint_OneBot"] = "请在 NapCat、LLOneBot 或 Lagrange 中开启 OneBot v11 HTTP 服务，填写完整地址和数字 QQ 号或群号，多个号码用逗号分隔。此渠道不支持直接使用 QQ 开放平台的应用凭据。",
+        ["Notify_OneBotInvalidUrl"] = "请填写 OneBot v11 服务的完整 HTTP 或 HTTPS 地址，例如 http://127.0.0.1:3000。",
+        ["Notify_OneBotInvalidRecipient"] = "请填写数字 QQ 号或群号。OneBot v11 渠道不支持 QQ 开放平台的 OpenID。",
+        ["Notify_OneBotInvalidResponse"] = "返回内容异常，请确认地址指向 OneBot v11 HTTP 服务。",
+        ["Notify_OneBotRequestFailed"] = "请检查 OneBot HTTP 服务和访问令牌（{0}）。",
 
         // Scheduling
         ["Nav_Scheduling"] = "定时计划",
