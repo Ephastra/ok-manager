@@ -3,6 +3,14 @@
 Each release has a `## vX.Y.Z (YYYY-MM-DD)` section. The release workflow copies the section of the
 tagged version into the GitHub release notes, and OK-Manager shows it as the update notes.
 
+## v0.1.49 (2026-12-15)
+- Turn on Read only in the Child Session preview to watch without sending mouse or keyboard input. Enabling it turns off Game mouse. Preview titles and tooltips now use fonts for the selected language (#77).
+- QQ notifications now check the OneBot v11 HTTP address, numeric recipients and server response. Failure logs and exported notification logs hide recipient IDs (#80).
+- ZZZ OneDragon runs now show as failed when the overall task reports failure, even if the launcher exits with code 0. OneDragon can finish closing the game first (#81).
+- ALAS and custom scripts can target a specific emulator instance. Custom scripts can also detect failure from an output pattern (#76, #78).
+- You can remove a project while keeping its installed files. Fixed crashes when opening links on the About page and failures opening HTML run reports (#74, #75).
+- Fixed PyAppify installer selection and updates. Portable apps use their configured ZIP sources, and setup installations use the 2.x launcher.
+
 ## v0.1.48 (2026-12-14)
 - Child Session preview: fixed viewport clipping on portrait secondary monitors, multi-monitor setups, and resized windows in both Direct View and RDP modes. Added Always-on-Top (Pin) and compact Mini Window (PiP) buttons to the preview title bar (#61, #67).
 - BetterGI: added One-Dragon profile selection in the project card run settings (reads saved profiles from `User/OneDragon/*.json` and passes `startOneDragon "<Name>"`) (#67).
