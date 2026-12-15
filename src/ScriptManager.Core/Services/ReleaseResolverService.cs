@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using ScriptManager.Core.Models;
 
 namespace ScriptManager.Core.Services;
@@ -26,8 +27,8 @@ public sealed class ReleaseResolverService
     }
 
     /// <summary>
-    /// The pyappify app of an install downloaded from GitHub or added locally, which then updates
-    /// incrementally through git instead of downloading the whole package again. Null for other installs.
+    /// PyAppify installs added locally or through GitHub. Explicit MirrorChyan installs
+    /// keep using the manager's configured download source and CDK.
     /// </summary>
     public PyAppifyApp? FindIncrementalApp(ScriptManifest manifest)
     {
@@ -37,12 +38,39 @@ public sealed class ReleaseResolverService
     }
 
     /// <summary>
-    /// The pyappify app to update incrementally with git, or null to download the package instead.
-    /// The git update needs Git for Windows; without it the project's normal download source is used
-    /// (OK-WW installs from a pyappify package even on PCs without git).
+    /// Package archives can include Git profiles from the build. Checking out one of
+    /// those profiles would leave the package manifest and bundled dependencies stale.
     /// </summary>
     public PyAppifyApp? FindGitUpdatableApp(ScriptManifest manifest)
-        => GitCli.IsAvailable() ? FindIncrementalApp(manifest) : null;
+        => GitCli.IsAvailable() && FindIncrementalApp(manifest) is { IsPackage: false } app ? app : null;
+
+    public PyAppifyApp? FindUpdatableApp(ScriptManifest manifest)
+    {
+        var app = FindIncrementalApp(manifest);
+        if (app is null) return null;
+        if (app.IsPackage) return PackageSource(app) is null ? null : app;
+        return GitCli.IsAvailable() || app.ManagedLauncher is not null ? app : null;
+    }
+
+    // Background checks only read metadata. The bundled Python runs on explicit update.
+    private static DownloadSource? PackageSource(PyAppifyApp app)
+    {
+        if (!app.HasPackageUpdater) return null;
+        var package = app.ReadPackage();
+        var sources = package.Update?["sources"] as JsonArray;
+        var github = sources?.OfType<JsonObject>()
+            .FirstOrDefault(s => string.Equals((string?)s["type"] ?? "github", "github", StringComparison.OrdinalIgnoreCase));
+        if (sources is { Count: > 0 } && github is null) return null;
+        var repo = (string?)github?["repo"] ?? package.Repository;
+        if (string.IsNullOrWhiteSpace(repo) || string.IsNullOrWhiteSpace(package.IndexName)) return null;
+        return new DownloadSource
+        {
+            Type = DownloadSourceType.GitHubRelease,
+            Repo = repo,
+            AssetPattern = package.IndexName,
+            AssetReleaseLookback = 10
+        };
+    }
 
     /// <summary>
     /// Reads the installed version from the install's own files: MAA's assembly version, a pyappify
@@ -62,7 +90,7 @@ public sealed class ReleaseResolverService
         {
             try
             {
-                var version = PyAppifyUpdateService.ReadAppJson(app).CurrentVersion;
+                var version = app.ReadInstalledVersion();
                 return string.IsNullOrWhiteSpace(version) ? null : version.Trim();
             }
             catch
@@ -220,11 +248,24 @@ public sealed class ReleaseResolverService
         {
             DownloadSourceType.MirrorChyan => _mirrorChyan.CheckLatestReleaseAsync(manifest, currentVersion: null, cancellationToken),
             DownloadSourceType.GitCheckout => _gitCheckout.CheckLatestAsync(manifest, cancellationToken),
+            DownloadSourceType.GitHubRelease or DownloadSourceType.Local when FindIncrementalApp(manifest) is { IsPackage: true } package
+                && PackageSource(package) is { } source => CheckPackageReleaseAsync(package, source, cancellationToken),
             DownloadSourceType.GitHubRelease or DownloadSourceType.Local when FindGitUpdatableApp(manifest) is { } app
                 => _pyAppify.CheckLatestAsync(manifest, app, cancellationToken),
             DownloadSourceType.Local => CheckLocalLatestReleaseAsync(manifest, cancellationToken),
             _ => _gitHub.CheckLatestReleaseAsync(manifest, cancellationToken)
         };
+
+    private async Task<ReleaseInfo> CheckPackageReleaseAsync(PyAppifyApp app, DownloadSource source, CancellationToken ct)
+    {
+        var release = await _gitHub.CheckLatestReleaseAsync(new ScriptManifest { Source = source }, ct).ConfigureAwait(false);
+        // The matching asset is an update index. It must never be installed as an archive.
+        return new ReleaseInfo
+        {
+            TagName = release.TagName, Version = release.Version, Name = release.Name,
+            HtmlUrl = release.HtmlUrl, PublishedAt = release.PublishedAt, AssetName = app.UpdateAssetName
+        };
+    }
 
     /// <summary>
     /// For a project installed from MirrorChyan, asks MirrorChyan for an incremental package from

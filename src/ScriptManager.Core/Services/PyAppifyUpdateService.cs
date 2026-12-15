@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using ScriptManager.Core.Models;
 
@@ -12,11 +13,45 @@ public sealed record PyAppifyApp(string InstallRoot, string Name, string AppDir)
     public string WorkingDir => Path.Combine(AppDir, "working");
     public string RepoDir => Path.Combine(AppDir, "repo");
     public string PythonExe => Path.Combine(AppDir, "python", "python.exe");
+    public string PackagePath => Path.Combine(AppDir, "pyappify-package.json");
+    public bool IsPackage => File.Exists(PackagePath);
+    public bool IsPortable => IsPackage || File.Exists(Path.Combine(AppDir, "pyappify-portable.json"));
+    public string UpdateAssetName => IsPackage ? "pyappify-package" : "pyappify";
+    public bool HasPackageUpdater => File.Exists(PythonExe) &&
+        (File.Exists(Path.Combine(WorkingDir, "pyappify", "package_update.py")) ||
+         File.Exists(Path.Combine(AppDir, "python", "Lib", "site-packages", "pyappify", "package_update.py")));
+
+    // Both ZIP variants can have the same EXE as setup. Never probe a legacy EXE by running it.
+    public string? ManagedLauncher
+    {
+        get
+        {
+            var exe = Path.Combine(InstallRoot, Name + ".exe");
+            return !IsPortable && File.Exists(exe) && System.Diagnostics.FileVersionInfo.GetVersionInfo(exe).FileMajorPart == 2
+                ? exe : null;
+        }
+    }
+
+    // Skip the potentially large "files" dictionary when reading package metadata.
+    public PackageInfo ReadPackage()
+    {
+        using var stream = File.OpenRead(PackagePath);
+        return JsonSerializer.Deserialize<PackageInfo>(stream) ?? throw new InvalidDataException(PackagePath);
+    }
+
+    public sealed record PackageInfo(
+        [property: JsonPropertyName("version")] string? Version,
+        [property: JsonPropertyName("profile")] string? Profile,
+        [property: JsonPropertyName("repository")] string? Repository,
+        [property: JsonPropertyName("index_name")] string? IndexName,
+        [property: JsonPropertyName("update")] JsonObject? Update);
+
+    public string? ReadInstalledVersion() => IsPackage ? ReadPackage().Version
+        : (string?)JsonNode.Parse(File.ReadAllText(AppJsonPath))?["current_version"];
 }
 
 /// <summary>
-/// Updates an ok-script app installed from a pyappify package incrementally, the way the pyappify
-/// launcher does (pyappify/src-tauri/src/git.rs, app_service.rs) instead of downloading the whole package:
+/// Delegates package and managed 2.x updates to PyAppify. Legacy Git updates work as follows:
 /// <list type="bullet">
 /// <item><c>repo</c> is a bare repository whose work tree is <c>working</c>. Packages ship without it,
 /// so the first update creates it from the current profile's <c>git_url</c> with a shallow fetch of the
@@ -67,8 +102,7 @@ public sealed partial class PyAppifyUpdateService
     /// <summary>
     /// Resolves a direct Python launch (<c>data/apps/&lt;name&gt;/python/python.exe -X utf8 -u "&lt;main_script&gt;"</c>)
     /// for a pyappify-installed ok-script project so it runs without invoking the wrapper <c>.exe</c> or <c>.cmd</c>.
-    /// Sets <see cref="DisablePyAppifyEnvironment"/> and omits all other <c>PYAPPIFY_*</c> variables so the app
-    /// does not run update checks or re-launch the pyappify executable.
+    /// Sets <see cref="DisablePyAppifyEnvironment"/> and preserves portable package identity.
     /// Returns null when the bundled Python interpreter or main script is not present.
     /// </summary>
     public static ResolvedScriptLaunch? TryResolveDirectLaunch(
@@ -127,6 +161,17 @@ public sealed partial class PyAppifyUpdateService
         foreach (var (key, value) in DisablePyAppifyEnvironment)
             env[key] = value;
 
+        if (app.IsPackage)
+        {
+            var package = app.ReadPackage();
+            env["PYAPPIFY_APP_JSON_PATH"] = app.AppJsonPath;
+            env["PYAPPIFY_PACKAGE_DIR"] = app.AppDir;
+            if (!string.IsNullOrWhiteSpace(package.Profile))
+                env["PYAPPIFY_APP_PROFILE"] = package.Profile;
+            if (!string.IsNullOrWhiteSpace(package.Version))
+                env["PYAPPIFY_APP_VERSION"] = env["PYAPPIFY_APP_STARTING_VERSION"] = package.Version;
+        }
+
         return new ResolvedScriptLaunch(app.PythonExe, fullArgs, app.WorkingDir, env);
     }
 
@@ -164,6 +209,8 @@ public sealed partial class PyAppifyUpdateService
     /// <summary>Newest release tag on the profile's update repository (no local repo needed).</summary>
     public async Task<ReleaseInfo> CheckLatestAsync(ScriptManifest manifest, PyAppifyApp app, CancellationToken ct = default)
     {
+        if (app.IsPackage)
+            throw new InvalidOperationException("请通过 PyAppify 更新包检查版本。");
         var info = ReadAppJson(app);
         var output = await GitCli.CheckedAsync(app.AppDir, new[] { "ls-remote", "--tags", "--refs", info.Profile.GitUrl }, ct)
             .ConfigureAwait(false);
@@ -179,7 +226,7 @@ public sealed partial class PyAppifyUpdateService
             TagName = newest,
             Version = GitHubReleaseService.NormalizeVersion(newest),
             Name = newest,
-            AssetName = "pyappify",
+            AssetName = app.UpdateAssetName,
             AssetDownloadUrl = string.Empty,
             HtmlUrl = manifest.HomepageUrl
         };
@@ -192,6 +239,11 @@ public sealed partial class PyAppifyUpdateService
         IProgress<InstallProgressReport>? progress,
         CancellationToken ct)
     {
+        if (app.IsPackage || app.ManagedLauncher is not null)
+        {
+            await UpdateWithPyAppifyAsync(manifest.Id, app, targetTag, progress, ct).ConfigureAwait(false);
+            return;
+        }
         var info = ReadAppJson(app);
         var id = manifest.Id;
 

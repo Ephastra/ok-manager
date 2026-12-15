@@ -242,6 +242,70 @@ public sealed class ProjectSourceTests : IDisposable
     }
 
     [Fact]
+    public async Task PortablePackage_UsesInstalledProfileIndexAndVersionWithoutGitOrRunningPython()
+    {
+        var root = Path.Combine(_tempRoot, "portable");
+        var dir = Path.Combine(root, "data", "apps", "ok-ww");
+        var working = Path.Combine(dir, "working");
+        Directory.CreateDirectory(Path.Combine(working, "pyappify"));
+        Directory.CreateDirectory(Path.Combine(dir, "python"));
+        File.WriteAllText(Path.Combine(root, "ok-ww.exe"), "");
+        File.WriteAllText(Path.Combine(root, "ok-ww.cmd"), "");
+        File.WriteAllText(Path.Combine(dir, "python", "python.exe"), "");
+        File.WriteAllText(Path.Combine(working, "pyappify", "package_update.py"), "");
+        File.WriteAllText(Path.Combine(working, "main.py"), "");
+        File.WriteAllText(Path.Combine(dir, "app.json"), """
+            {"current_version":"v1.1.18","profiles":[{"main_script":"main.py","git_url":"https://example.invalid/stale.git"}]}
+            """);
+        File.WriteAllText(Path.Combine(dir, "pyappify-package.json"), """
+            {"version":"v1.1.19","profile":"Global","index_name":"ok-ww-win32-Global-update.json",
+             "update":{"sources":[{"type":"github","repo":"example/portable"}]},"files":{}}
+            """);
+        var manifest = ManifestService.CreateEffectiveManifest(LoadOkww(), DownloadSourceType.Local, root);
+        var paths = new AppPaths(_tempRoot);
+        using var logs = new LogHubService(paths);
+        using var http = new HttpClient(new PackageReleaseHandler());
+        using var github = new GitHubReleaseService(http);
+        using var mirror = new MirrorChyanService(() => null);
+        var resolver = new ReleaseResolverService(github, mirror, new GitCheckoutService(logs), new PyAppifyUpdateService(logs), paths);
+
+        var app = Assert.IsType<PyAppifyApp>(resolver.FindUpdatableApp(manifest));
+        Assert.True(app.IsPortable);
+        Assert.Null(app.ManagedLauncher);
+        Assert.Null(resolver.FindGitUpdatableApp(manifest));
+        Assert.Equal("v1.1.19", resolver.TryReadLocalInstalledVersion(manifest));
+        var launch = paths.ResolveLaunch(manifest, "--headless");
+        Assert.Equal(app.PythonExe, launch.ExecutablePath);
+        Assert.Equal("Global", launch.EnvironmentVariables!["PYAPPIFY_APP_PROFILE"]);
+        Assert.Equal("v1.1.19", launch.EnvironmentVariables["PYAPPIFY_APP_VERSION"]);
+        Assert.Equal("1", launch.EnvironmentVariables["OK_DISABLE_PYAPPIFY"]);
+        var release = await resolver.CheckLatestReleaseAsync(manifest);
+        Assert.Equal("pyappify-package", release.AssetName);
+        Assert.Equal("v1.1.20", release.TagName);
+        Assert.Empty(release.AssetDownloadUrl);
+        Assert.False(Directory.Exists(app.RepoDir));
+
+        File.Delete(Path.Combine(working, "pyappify", "package_update.py"));
+        Assert.Null(resolver.FindUpdatableApp(manifest));
+        Assert.Null(resolver.FindGitUpdatableApp(manifest));
+    }
+
+    private sealed class PackageReleaseHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Assert.Equal("/repos/example/portable/releases/latest", request.RequestUri!.AbsolutePath);
+            return Task.FromResult(new HttpResponseMessage
+            {
+                Content = new StringContent("""
+                    {"tag_name":"v1.1.20","assets":[{"name":"ok-ww-win32-Global-update.json",
+                      "browser_download_url":"https://example.invalid/index.json"}]}
+                    """)
+            });
+        }
+    }
+
+    [Fact]
     public void ReleaseResolver_CreateInstallManifest_ForLocal_UsesDownloadSourceAndPreservesLocalDirectory()
     {
         var catalog = LoadOkww();

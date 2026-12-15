@@ -14,6 +14,21 @@ public sealed class PyAppifyUpdateServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task PlainPortableMarker_KeepsGitUpdatesAndDoesNotUseRootExe()
+    {
+        var (service, app, manifest, logs) = await CreateFixtureAsync();
+        using var _ = logs;
+        File.WriteAllText(Path.Combine(app.AppDir, "pyappify-portable.json"), "{}");
+        File.WriteAllText(Path.Combine(app.InstallRoot, "demo.exe"), "custom");
+        Assert.True(app.IsPortable);
+        Assert.False(app.IsPackage);
+        Assert.Null(app.ManagedLauncher);
+        await service.UpdateAsync(manifest, app, "v1.0.1", null, CancellationToken.None);
+        Assert.Equal("v1.0.1", app.ReadInstalledVersion());
+        Assert.Equal("custom", File.ReadAllText(Path.Combine(app.InstallRoot, "demo.exe")));
+    }
+
+    [Fact]
     public async Task UpdateAsync_replaces_stale_repo_directory_without_HEAD()
     {
         var (service, app, manifest, logs) = await CreateFixtureAsync();
