@@ -52,6 +52,10 @@ dotnet test ScriptManager.sln
 dotnet run --project src/ScriptManager.App/ScriptManager.App.csproj
 ```
 
+### Mirror 酱在线测试
+
+使用项目维护者提供的专用测试 CDK 进行 Mirror 酱在线检查和测试下载不会产生费用。请将密钥保存在仓库根目录下 `mirrorchyan.local.json` 的 `cdk` 字段中。Git 已忽略该文件。请勿提交密钥或临时下载链接，也不要将其写入日志。
+
 ## 发布与更新
 
 版本号统一在 `Directory.Build.props` 中维护，发布时由 git 标签覆盖。
