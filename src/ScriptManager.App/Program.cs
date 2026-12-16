@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Media;
 using ScriptManager.App.Services;
 using ScriptManager.Core.Services;
 using ScriptManager.Win32;
@@ -133,8 +134,29 @@ sealed class Program
             .WithDeveloperTools()
 #endif
             .WithInterFont()
+            .With(CreateFontOptions())
             .LogToTrace()
             .AfterPlatformServicesSetup(_ => StartupPreload.OnPlatformReady());
+
+    private static FontManagerOptions CreateFontOptions()
+    {
+        // Some installed fonts claim Han characters but draw the same placeholder for every glyph.
+        // Prefer known Chinese families before platform fallback, leaving Latin text and icons alone.
+        var chinese = UnicodeRange.Parse("3000-303F,3400-4DBF,4E00-9FFF,F900-FAFF,FF01-FF60,20000-323AF");
+        string[] families =
+        [
+            "Microsoft YaHei UI", "Microsoft JhengHei UI", "Microsoft YaHei", "Microsoft JhengHei",
+            "Noto Sans SC", "Noto Sans TC", "Noto Sans CJK SC", "Noto Sans CJK TC", "SimSun"
+        ];
+        return new FontManagerOptions
+        {
+            FontFallbacks = families.Select(name => new FontFallback
+            {
+                FontFamily = new FontFamily(name),
+                UnicodeRange = chinese
+            }).ToArray()
+        };
+    }
 
     private static bool RunLaunchChildAgent(uint sessionId, string pipeName)
     {
