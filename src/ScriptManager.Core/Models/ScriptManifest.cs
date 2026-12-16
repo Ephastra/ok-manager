@@ -261,6 +261,9 @@ public sealed class ScriptManifest
     /// </summary>
     public string? QueueCompletionPattern { get; set; }
 
+    /// <summary>Time for normal cleanup after the completion line, before stopping a lingering queue run.</summary>
+    public int QueueCompletionGraceSeconds { get; set; }
+
     /// <summary>
     /// The completion pattern in effect for this run: <see cref="QueueCompletionPattern"/> on the manifest
     /// built by <c>ManifestService.CreateQueueRunManifest</c>, null otherwise (e.g. the Start button).

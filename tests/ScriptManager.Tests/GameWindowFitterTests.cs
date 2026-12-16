@@ -29,6 +29,22 @@ public sealed class GameWindowFitterTests
     }
 
     [Fact]
+    public void OnlyRefitAKnownGameThatShrankAfterOurFullscreenFit()
+    {
+        Rectangle? Fit(Rectangle window, Rectangle? previous, bool enabled = true) =>
+            GameWindowFitter.EvaluateWindow("Endfield.exe", "", window, window.Size, Monitor, Monitor,
+                false, false, [new GameWindowFitRule(new GameWindowSpec { Process = "Endfield.exe" }, enabled)],
+                true, previous).Target;
+
+        Assert.Equal(Monitor, Fit(WorkArea, Monitor));
+        Assert.Null(Fit(WorkArea, null));
+        Assert.Null(Fit(WorkArea, Monitor, false));
+        Assert.Null(Fit(Monitor, Monitor));
+        Assert.Null(Fit(new Rectangle(0, 0, 1920, 800), Monitor));
+        Assert.Null(Fit(new Rectangle(0, 48, 1920, 1032), Monitor));
+    }
+
+    [Fact]
     public void MaximizedWindow_BecomesFullScreen()
     {
         var window = new Rectangle(-8, -8, 1936, 1048);

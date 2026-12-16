@@ -1201,9 +1201,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 var taskText = task is not null
                     ? resize is null ? Loc.Format("Main_QueueTaskPart", task.ClassName) : Loc.Format("Main_QueueTaskResizePart", task.ClassName, resize)
                     : (instance ?? script.March7thTaskLabel) is { } label ? Loc.Format("Main_QueueTaskPart", label) : string.Empty;
-                var runManifest = task is null
-                    ? ManifestService.CreateQueueRunManifest(script.Manifest, script.March7thTaskId)
-                    : script.Manifest;
+                var runManifest = ManifestService.CreateQueueRunManifest(
+                    script.Manifest, script.March7thTaskId, selectedOkScriptTask: task is not null);
+                BetterGiOneDragonService.PrepareQueueExit(runManifest, script.InstallDirectory, instance, _logHub);
                 // ok-script: run the chosen task in console mode and exit when it is done.
                 // MaaFramework (MXU / MFAAvalonia): run the chosen instance instead of the auto-run one.
                 // BetterGI: pass the chosen One-Dragon profile name after startOneDragon.
@@ -1234,16 +1234,19 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                     : new CancellationTokenSource();
                 using var scriptCts = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
                 var scriptCt = scriptCts.Token;
+                string? GetTimeoutError() => timeoutCts.IsCancellationRequested && !ct.IsCancellationRequested
+                    ? timeoutMinutes is { } tm ? Loc.Format("Main_QueueTimeoutMsg", tm) : Loc.Get("Main_ExecFailed")
+                    : null;
 
                 for (var tIndex = 0; tIndex < targets.Count; tIndex++)
                 {
                     if (scriptCt.IsCancellationRequested)
                     {
                         // Timeout firing between targets is a failure, not a user stop.
-                        if (timeoutCts.IsCancellationRequested && !ct.IsCancellationRequested)
+                        if (GetTimeoutError() is { } betweenTargets)
                         {
                             scriptFailed = true;
-                            lastError = timeoutMinutes is { } tmBetween ? Loc.Format("Main_QueueTimeoutMsg", tmBetween) : Loc.Get("Main_ExecFailed");
+                            lastError = betweenTargets;
                             _logHub.LogWarning(script.Id, lastError, "队列");
                         }
                         else
@@ -1298,7 +1301,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                                         headless: mode != ExecutionSessionMode.ChildSession);
                                 prepared = await _runAdapters.PrepareAsync(
                                     runManifest, script.InstallDirectory, target, targetArguments, isQueueRun: true, _logHub, scriptCt);
-                                result = await _coordinator.RunAsync(prepared.Manifest, mode, prepared.ArgumentsOverride, scriptCt);
+                                result = await _coordinator.RunAsync(prepared.Manifest, mode, prepared.ArgumentsOverride, scriptCt, GetTimeoutError);
                             }
                             catch (OperationCanceledException) when (scriptCt.IsCancellationRequested)
                             {
@@ -1336,6 +1339,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                             ownedEmulators,
                             parallelPhase,
                             () => ResolveNextEmulatorKey(NextEmulatorProjects(), targets, capturedTargetIndex),
+                            GetTimeoutError,
                             scriptCt,
                             ct);
                     }
@@ -1344,10 +1348,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                     await ScriptsVm.RecordReportAsync(script, result.ReportPath);
 
                     // A timeout cancellation is a failure, not a user stop.
-                    var wasTimeout = result.WasCancelled && timeoutCts.IsCancellationRequested && !ct.IsCancellationRequested;
-                    var timeoutError = wasTimeout
-                        ? (timeoutMinutes is { } tm ? Loc.Format("Main_QueueTimeoutMsg", tm) : Loc.Get("Main_ExecFailed"))
-                        : null;
+                    var timeoutError = result.TimedOut ? result.ErrorMessage : result.WasCancelled ? GetTimeoutError() : null;
+                    var wasTimeout = timeoutError is not null;
                     if (timeoutError is not null)
                     {
                         _logHub.LogWarning(script.Id, timeoutError, "队列");
@@ -1374,7 +1376,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                         ReportPath = result.ReportPath
                     });
 
-                    if (result.WasCancelled)
+                    if (result.WasCancelled || wasTimeout)
                     {
                         if (!wasTimeout)
                         {
@@ -1647,6 +1649,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         Dictionary<string, EmulatorInstanceInfo> ownedEmulators,
         bool parallelPhase,
         Func<string?> resolveNextEmulatorKey,
+        Func<string?> getTimeoutError,
         CancellationToken ct,
         CancellationToken queueCt)
     {
@@ -1681,7 +1684,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 runManifest, script.InstallDirectory, liveTarget, arguments, isQueueRun: true, _logHub, ct);
 
             return await _coordinator.RunAsync(
-                prepared.Manifest, ExecutionSessionMode.MainDesktop, prepared.ArgumentsOverride, ct);
+                prepared.Manifest, ExecutionSessionMode.MainDesktop, prepared.ArgumentsOverride, ct, getTimeoutError);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

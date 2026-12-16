@@ -42,6 +42,8 @@
     "ok-ww.exe"
   ],
   "arguments": "",
+  "queueFailurePattern": "\\bTaskExecutor:.*\\bDaily Task exception stopped\\b|\\bTaskExecutor:start ExecutorJob\\(\\d+, quit after login timeout,",
+  "queueWaitForExitOnFailure": true,
   "workingDirectory": "",
   "outputEncoding": "utf-8",
   "isOkScript": true,

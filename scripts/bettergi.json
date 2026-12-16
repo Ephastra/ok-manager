@@ -43,6 +43,10 @@
   "arguments": "",
   "queueExecutable": "BetterGI.exe",
   "queueArguments": "startOneDragon",
+  "queueCompletionPattern": "(?:^|\\]\\s*)一条龙和配置组任务结束\\s*$",
+  "queueCompletionGraceSeconds": 30,
+  "queueFailurePattern": "检查每日奖励结果[：:]\\s*未领取|执行配置组任务时失败|\\bERR\\]\\s*.+(?:执行异常|失败[：:]|，跳过)",
+  "queueWaitForExitOnFailure": true,
   "workingDirectory": "",
   "gameWindow": {
     "process": "YuanShen.exe"

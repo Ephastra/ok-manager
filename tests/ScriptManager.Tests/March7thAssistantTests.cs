@@ -142,10 +142,10 @@ public sealed class March7thAssistantTests : IDisposable
     }
 
     [Fact]
-    public void QueueRunManifest_IsTheManifestItself_WhenNoQueueCommandIsSet()
+    public void QueueRunManifest_IsTheManifestItself_WhenNoQueueOverridesAreSet()
     {
-        var okww = LoadCatalog().Single(m => m.Id == "okww");
-        Assert.Same(okww, ManifestService.CreateQueueRunManifest(okww));
+        var manifest = new ScriptManifest { Id = "plain", Executable = "app.exe" };
+        Assert.Same(manifest, ManifestService.CreateQueueRunManifest(manifest));
     }
 
     [Fact]

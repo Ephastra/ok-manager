@@ -38,7 +38,7 @@
   "executable": "MaaEnd.exe",
   "arguments": "",
   "queueArguments": "--autostart --quit-after-run",
-  "queueFailurePattern": "任务启动失败|任務啟動失敗|Failed to start tasks",
+  "queueFailurePattern": "任务启动失败|任務啟動失敗|Failed to start tasks|resolution check failed\\b.*\\bstop_task=true\\b|分辨率不符合要求.*任务已强制停止",
   "workingDirectory": "",
   "outputEncoding": "utf-8",
   "gameWindow": {

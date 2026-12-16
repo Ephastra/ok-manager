@@ -53,6 +53,7 @@ public sealed partial class RunMonitor : IDisposable
     private readonly List<LogEntry> _logLines = new();
     private readonly List<RunIssue> _issues = new();
     private readonly Timer _timer;
+    private readonly MaaTaskProgress? _maaProgress;
     private DateTimeOffset? _lastOutputAt;
     private DateTimeOffset? _lastScreenActivityAt;
     private bool _finished;
@@ -63,7 +64,8 @@ public sealed partial class RunMonitor : IDisposable
         string command,
         string reportDirectory,
         RunMonitorOptions options,
-        LogHubService logs)
+        LogHubService logs,
+        string? installDirectory = null)
     {
         Manifest = manifest;
         Mode = mode;
@@ -72,6 +74,9 @@ public sealed partial class RunMonitor : IDisposable
         _options = options;
         _logs = logs;
         StartedAt = DateTimeOffset.Now;
+        if (manifest.AppAdapter == ScriptAppAdapter.Maa &&
+            (installDirectory ?? manifest.InstallDirectory) is { Length: > 0 } folder && Path.IsPathFullyQualified(folder))
+            _maaProgress = new MaaTaskProgress(folder, StartedAt);
 
         Capture = new RunCapture
         {
@@ -226,10 +231,17 @@ public sealed partial class RunMonitor : IDisposable
     /// <summary>Flags a program that printed output earlier but has been silent for StuckAfter without screen activity.</summary>
     public void CheckSilence(DateTimeOffset now)
     {
+        // Read outside the monitor lock so the file system cannot block log and frame delivery.
+        var progress = _maaProgress?.ReadLatest(now);
         string? warning = null;
         lock (_gate)
         {
             if (_finished || _lastOutputAt is not { } last) return;
+            if (progress is { } at && at > last)
+            {
+                _lastOutputAt = last = at;
+                CloseOpen(RunIssueKind.SilentLog, at);
+            }
             // GUI apps (e.g. MAA) may only emit one-time native warnings on stderr while actively running;
             // if the window is still changing, the app is not stuck.
             if (_lastScreenActivityAt is { } screenAt && now - screenAt < _options.StuckAfter) return;

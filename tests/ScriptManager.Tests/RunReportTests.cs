@@ -113,6 +113,32 @@ public sealed class RunReportTests : IDisposable
     }
 
     [Fact]
+    public void Maa_OnlyFreshTaskProgressDefersSilenceAndAnActualHangStillWarns()
+    {
+        var file = Path.Combine(Directory.CreateDirectory(Path.Combine(_tempRoot, "debug")).FullName, "gui.log");
+        static string Log(DateTimeOffset at, string text) =>
+            $"[{at:yyyy-MM-dd HH:mm:ss.fff}][INF][TaskQueueViewModel]     <2> {text}\r\n";
+        var now = DateTimeOffset.Now;
+        File.WriteAllText(file, Log(now.AddMinutes(2), "开始行动 1~10 次, -60理智"));
+        using var monitor = NewMonitor(new ScriptManifest { Id = "maa", AppAdapter = ScriptAppAdapter.Maa, InstallDirectory = _tempRoot });
+        monitor.AddLog(Line(now, LogLevelKind.StdErr, "one-time native warning"));
+        File.AppendAllText(file, Log(now.AddHours(-1), "开始行动 11~20 次") + Log(now.AddMinutes(2), "更新窗口位置"));
+        monitor.CheckSilence(now.AddMinutes(3));
+        Assert.True(Assert.Single(monitor.Issues).IsOpen);
+
+        File.AppendAllText(file, Log(now.AddMinutes(3), "开始行动 21~30 次, -60理智"));
+        monitor.CheckSilence(now.AddMinutes(4));
+        Assert.False(Assert.Single(monitor.Issues).IsOpen);
+
+        File.Move(file, file + ".old");
+        File.WriteAllText(file, Log(now.AddMinutes(5), "完成任务: 理智作战"));
+        monitor.CheckSilence(now.AddMinutes(6));
+        Assert.Single(monitor.Issues);
+        monitor.CheckSilence(now.AddMinutes(8));
+        Assert.Equal(2, monitor.Issues.Count);
+    }
+
+    [Fact]
     public void SilentLog_IsNotFlagged_WhileScreenIsActivelyChanging()
     {
         using var monitor = NewMonitor();

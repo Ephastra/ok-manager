@@ -12,6 +12,56 @@ public static class BetterGiOneDragonService
 {
     public const string StartOneDragonArgument = "startOneDragon";
 
+    /// <summary>Only stop a lingering One-Dragon run when we know its profile leaves BetterGI open.
+    /// Configured exit actions (and ambiguous profiles) keep their native cleanup and queue timeout.</summary>
+    public static void PrepareQueueExit(ScriptManifest run, string installDirectory, string? profileName, LogHubService logs)
+    {
+        if (run.Id != "bettergi" || run.CompletionLogPattern is null) return;
+        if (LeavesAppOpen(installDirectory, profileName))
+        {
+            logs.LogWarning(run.Id,
+                $"一条龙未设置退出软件。流程结束 {run.QueueCompletionGraceSeconds} 秒后仍未退出时，管家将结束本次进程树（可能包括游戏）。建议将「完成后操作」设为「关闭游戏和软件」。", "队列");
+        }
+        else
+        {
+            run.CompletionLogPattern = null;
+        }
+    }
+
+    private static bool LeavesAppOpen(string installDirectory, string? profileName)
+    {
+        var user = Path.Combine(installDirectory, "User");
+        try
+        {
+            if (string.IsNullOrWhiteSpace(profileName) && File.Exists(Path.Combine(user, "config.json")))
+            {
+                using var config = JsonDocument.Parse(File.ReadAllText(Path.Combine(user, "config.json")));
+                if (config.RootElement.TryGetProperty("SelectedOneDragonFlowConfigName", out var selected))
+                    profileName = selected.GetString();
+            }
+
+            var files = Directory.GetFiles(Path.Combine(user, "OneDragon"), "*.json");
+            if (string.IsNullOrWhiteSpace(profileName) && files.Length != 1) return false;
+            bool? found = null;
+            foreach (var file in files)
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(file));
+                var root = doc.RootElement;
+                if (!string.IsNullOrWhiteSpace(profileName) &&
+                    (!root.TryGetProperty("Name", out var name) || name.GetString() != profileName))
+                    continue;
+                if (found.HasValue) return false;
+                found = !root.TryGetProperty("CompletionAction", out var action) ||
+                    action.GetString()?.Trim() is null or "" or "无" or "关闭游戏";
+            }
+            return found == true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>True when the queue starts the project with <c>startOneDragon</c>.</summary>
     public static bool SupportsProfiles(ScriptManifest manifest) =>
         manifest.QueueArguments?

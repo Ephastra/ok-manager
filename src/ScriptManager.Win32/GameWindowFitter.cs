@@ -38,7 +38,7 @@ public sealed class GameWindowFitter
     private readonly Func<IReadOnlyList<GameWindowFitRule>> _rulesProvider;
     private readonly bool _fitUnknownOversizedWindows;
     private readonly Action<string?, string> _log;
-    private readonly Dictionary<IntPtr, int> _attempts = new();
+    private readonly Dictionary<IntPtr, (int Count, Rectangle? LastTarget)> _attempts = new();
 
     public GameWindowFitter(GameWindowSpec spec, Action<string> log)
         : this(
@@ -98,7 +98,7 @@ public sealed class GameWindowFitter
 
             foreach (var candidate in candidates)
             {
-                if (_attempts.TryGetValue(candidate.Handle, out var attempts) && attempts >= MaxAttemptsPerWindow)
+                if (_attempts.TryGetValue(candidate.Handle, out var attempts) && attempts.Count >= MaxAttemptsPerWindow)
                     continue;
 
                 var decision = EvaluateWindow(
@@ -111,13 +111,15 @@ public sealed class GameWindowFitter
                     candidate.HasFrame,
                     candidate.IsMaximized,
                     rules,
-                    _fitUnknownOversizedWindows);
+                    _fitUnknownOversizedWindows,
+                    attempts.LastTarget);
 
                 if (decision.Target is null)
                     continue;
 
-                _attempts[candidate.Handle] = attempts + 1;
-                if (ApplyBorderless(candidate, decision.Target.Value, decision.ScriptId))
+                var applied = ApplyBorderless(candidate, decision.Target.Value, decision.ScriptId);
+                _attempts[candidate.Handle] = (attempts.Count + 1, applied ? decision.Target : attempts.LastTarget);
+                if (applied)
                     fittedAny = true;
             }
 
@@ -143,9 +145,15 @@ public sealed class GameWindowFitter
         bool hasFrame,
         bool isMaximized,
         IReadOnlyList<GameWindowFitRule> rules,
-        bool fitUnknownOversizedWindows)
+        bool fitUnknownOversizedWindows,
+        Rectangle? lastTarget = null)
     {
-        if (!hasFrame) return (null, null);
+        // A game can clamp itself to the old work area after we removed its frame (#90).
+        // Only revisit our own full-monitor fit, at the same origin and with a taskbar-sized loss.
+        if (!hasFrame && (lastTarget != monitor || windowRect.Location != monitor.Location ||
+            windowRect.Size != clientSize || clientSize.Width != monitor.Width ||
+            monitor.Height - clientSize.Height is <= 0 or > FullHeightSlack))
+            return (null, null);
 
         var matchedKnown = false;
         string? matchedScriptId = null;
@@ -166,6 +174,7 @@ public sealed class GameWindowFitter
 
         if (matchedKnown)
         {
+            if (!hasFrame) return (monitor, matchedScriptId);
             return (ComputeFitTarget(windowRect, clientSize, monitor, workArea, hasFrame, isMaximized), matchedScriptId);
         }
 
@@ -268,7 +277,7 @@ public sealed class GameWindowFitter
         Rectangle MonitorRect,
         Rectangle WorkArea);
 
-    private static List<WindowCandidate> EnumerateCandidateWindows()
+    private List<WindowCandidate> EnumerateCandidateWindows()
     {
         var results = new List<WindowCandidate>();
         var names = new Dictionary<uint, string?>();
@@ -279,7 +288,7 @@ public sealed class GameWindowFitter
 
             var style = (long)GetWindowLongPtrW(hwnd, GWL_STYLE);
             var hasFrame = (style & (WS_CAPTION | WS_THICKFRAME)) != 0;
-            if (!hasFrame) return true;
+            if (!hasFrame && !_attempts.ContainsKey(hwnd)) return true;
 
             if (!GetWindowRect(hwnd, out var wr) || !GetClientRect(hwnd, out var cr)) return true;
             var clientSize = new Size(cr.Right - cr.Left, cr.Bottom - cr.Top);

@@ -30,7 +30,8 @@ public sealed class ScriptExecutionCoordinator
         ScriptManifest manifest,
         ExecutionSessionMode mode,
         string? argumentsOverride = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Func<string?>? getTimeoutError = null)
     {
         if (mode == ExecutionSessionMode.ChildSession && !manifest.SupportsChildSession)
         {
@@ -47,11 +48,11 @@ public sealed class ScriptExecutionCoordinator
         }
 
         var monitor = StartMonitor(manifest, mode, argumentsOverride);
-        using var completion = CompletionWatcher.TryStart(manifest, runner, _logs);
+        using var completion = CompletionWatcher.TryStart(manifest, cancellationToken, _logs);
         ScriptRunResult result;
         try
         {
-            result = await runner.RunAsync(manifest, argumentsOverride, cancellationToken, monitor?.Capture).ConfigureAwait(false);
+            result = await runner.RunAsync(manifest, argumentsOverride, completion?.Token ?? cancellationToken, monitor?.Capture).ConfigureAwait(false);
         }
         catch
         {
@@ -59,9 +60,14 @@ public sealed class ScriptExecutionCoordinator
             throw;
         }
 
-        if (completion is { FailureLine: { } failureLine } && !cancellationToken.IsCancellationRequested)
+        if (result.WasCancelled && getTimeoutError?.Invoke() is { } timeoutError)
         {
-            if (manifest.QueueWaitForExitOnFailure)
+            // Classify the timeout before writing the HTML report as well as the queue history.
+            result = result with { WasCancelled = false, TimedOut = true, ErrorMessage = timeoutError };
+        }
+        else if (completion is { FailureLine: { } failureLine } && !cancellationToken.IsCancellationRequested)
+        {
+            if (manifest.QueueWaitForExitOnFailure && !completion.Token.IsCancellationRequested)
             {
                 // Keep the real exit code and any runner error. A manual stop during cleanup takes priority.
                 if (!result.WasCancelled && result.ErrorMessage is null)
@@ -73,12 +79,13 @@ public sealed class ScriptExecutionCoordinator
             }
             else
             {
-                var error = $"脚本报告无法开始任务，已结束脚本：{failureLine}";
+                var error = $"脚本报告任务失败，已结束脚本：{failureLine}";
                 _logs.LogError(manifest.Id, error, "调度器");
                 result = result with { ExitCode = result.ExitCode == 0 ? -1 : result.ExitCode, WasCancelled = false, ErrorMessage = error };
             }
         }
-        else if (completion is { Matched: true } && result.WasCancelled && !cancellationToken.IsCancellationRequested)
+        else if (completion is { Token.IsCancellationRequested: true } && result.WasCancelled &&
+                 !cancellationToken.IsCancellationRequested)
         {
             _logs.LogInfo(manifest.Id, "已按完成标志结束脚本，本次运行视为成功。", "调度器");
             result = result with { ExitCode = 0, WasCancelled = false, ErrorMessage = null };
@@ -94,7 +101,7 @@ public sealed class ScriptExecutionCoordinator
     private sealed class CompletionWatcher : IDisposable
     {
         private readonly ScriptManifest _manifest;
-        private readonly IScriptSessionRunner _runner;
+        private readonly CancellationTokenSource _run;
         private readonly LogHubService _logs;
         private readonly System.Text.RegularExpressions.Regex? _pattern;
         private readonly System.Text.RegularExpressions.Regex? _failurePattern;
@@ -103,32 +110,32 @@ public sealed class ScriptExecutionCoordinator
 
         private CompletionWatcher(
             ScriptManifest manifest,
-            IScriptSessionRunner runner,
+            CancellationToken cancellationToken,
             LogHubService logs,
             System.Text.RegularExpressions.Regex? pattern,
             System.Text.RegularExpressions.Regex? failurePattern)
         {
             _manifest = manifest;
-            _runner = runner;
+            _run = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             _logs = logs;
             _pattern = pattern;
             _failurePattern = failurePattern;
             _logs.EntryLogged += OnEntry;
         }
 
-        /// <summary>A line matched the completion pattern (and none the failure pattern before it).</summary>
-        public bool Matched => Volatile.Read(ref _matched) == 1 && FailureLine is null;
+        // Scope delayed cancellation to this invocation, even if the next run has the same script id.
+        public CancellationToken Token => _run.Token;
 
-        /// <summary>The output line that matched the failure pattern, if one did first.</summary>
+        /// <summary>The first output line that matched the failure pattern, including during cleanup.</summary>
         public string? FailureLine => Volatile.Read(ref _failureLine);
 
-        public static CompletionWatcher? TryStart(ScriptManifest manifest, IScriptSessionRunner runner, LogHubService logs)
+        public static CompletionWatcher? TryStart(ScriptManifest manifest, CancellationToken cancellationToken, LogHubService logs)
         {
             var pattern = TryCreate(manifest, manifest.CompletionLogPattern, "完成标志", logs);
             var failurePattern = TryCreate(manifest, manifest.FailureLogPattern, "失败标志", logs);
             return pattern is null && failurePattern is null
                 ? null
-                : new CompletionWatcher(manifest, runner, logs, pattern, failurePattern);
+                : new CompletionWatcher(manifest, cancellationToken, logs, pattern, failurePattern);
         }
 
         private static System.Text.RegularExpressions.Regex? TryCreate(ScriptManifest manifest, string? pattern, string label, LogHubService logs)
@@ -157,30 +164,39 @@ public sealed class ScriptExecutionCoordinator
 
         private void OnEntry(LogEntry entry)
         {
-            if (Volatile.Read(ref _matched) == 1 || entry.Level is not (LogLevelKind.StdOut or LogLevelKind.StdErr) ||
+            if ((Volatile.Read(ref _matched) == 1 && _manifest.QueueCompletionGraceSeconds <= 0) ||
+                entry.Level is not (LogLevelKind.StdOut or LogLevelKind.StdErr) ||
                 !string.Equals(entry.ScriptId, _manifest.Id, StringComparison.OrdinalIgnoreCase))
                 return;
 
             var failed = IsMatch(_failurePattern, entry.Message);
-            if (!failed && !IsMatch(_pattern, entry.Message)) return;
-            if (Interlocked.Exchange(ref _matched, 1) == 1) return;
             if (failed)
             {
-                Volatile.Write(ref _failureLine, entry.Message.Trim());
+                // Keep the first failure, including one reported during cleanup. Continue watching
+                // for the end marker even if a subtask failed earlier.
+                Interlocked.CompareExchange(ref _failureLine, entry.Message.Trim(), null);
                 if (_manifest.QueueWaitForExitOnFailure) return;
             }
+            else if (!IsMatch(_pattern, entry.Message)) return;
+            if (Interlocked.Exchange(ref _matched, 1) == 1) return;
 
-            _logs.LogInfo(_manifest.Id, failed
-                ? "检测到失败标志，脚本不会执行任何任务，正在结束脚本..."
-                : "检测到完成标志，所有到期任务已执行完毕，正在结束脚本...", "调度器");
-            _ = Task.Run(async () =>
+            var seconds = failed ? 0 : Math.Clamp(_manifest.QueueCompletionGraceSeconds, 0, 3600);
+            _logs.LogInfo(_manifest.Id, seconds > 0
+                ? $"任务流程结束，等待程序自行退出，{seconds} 秒后仍未退出将结束本次运行。"
+                : failed ? "检测到失败标志，正在结束脚本..." : "检测到完成标志，正在结束脚本...", "调度器");
+            try
             {
-                try { await _runner.StopAsync(_manifest.Id).ConfigureAwait(false); }
-                catch (Exception ex) { _logs.LogWarning(_manifest.Id, $"结束脚本失败: {ex.Message}", "调度器"); }
-            });
+                if (seconds == 0) _ = _run.CancelAsync();
+                else _run.CancelAfter(TimeSpan.FromSeconds(seconds));
+            }
+            catch (ObjectDisposedException) { } // Output raced the end of this run.
         }
 
-        public void Dispose() => _logs.EntryLogged -= OnEntry;
+        public void Dispose()
+        {
+            _logs.EntryLogged -= OnEntry;
+            _run.Dispose();
+        }
     }
 
     private RunMonitor? StartMonitor(ScriptManifest manifest, ExecutionSessionMode mode, string? argumentsOverride)
@@ -195,7 +211,7 @@ public sealed class ScriptExecutionCoordinator
             var launch = _paths.ResolveLaunch(manifest, argumentsOverride);
             var command = $"\"{launch.ExecutablePath}\" {launch.Arguments}".TrimEnd();
             var dir = RunMonitor.NewReportDirectory(_paths, manifest.Id, DateTimeOffset.Now);
-            return new RunMonitor(manifest, mode, command, dir, options, _logs);
+            return new RunMonitor(manifest, mode, command, dir, options, _logs, _paths.ResolveInstallDirectory(manifest));
         }
         catch (Exception ex)
         {

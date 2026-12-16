@@ -31,6 +31,10 @@ Many games and scripts run as administrator, and starting and controlling them n
 
 Set a run timeout in the drop-down at the bottom of the project card (1 hour by default). When it runs out, the project is stopped and marked failed, and the queue moves on. The run report shows screenshots of where it got stuck.
 
+### Why is the queue still waiting after BetterGI finishes One-Dragon?
+
+Set the active One-Dragon profile's completion action to **Close game and software**. If OK-Manager confirms the profile leaves BetterGI open, it waits 30 seconds after the end message before stopping the remaining process tree. This can also close the game. If the profile is unclear, the queue waits for normal exit or the project timeout. Reported subtask failures and unclaimed daily rewards still count as failures.
+
 ### A project failed. Where do I find out why?
 
 Open the run report from the project card, or the "Reports" page for the last 7 days. "Live Logs" shows the output of running projects.

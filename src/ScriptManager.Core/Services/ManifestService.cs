@@ -198,12 +198,13 @@ public sealed class ManifestService
     }
 
     /// <summary>
-    /// The manifest the queue runs when no ok-script task is chosen: <paramref name="manifest"/> with its
+    /// The manifest the queue runs with its
     /// <see cref="ScriptManifest.QueueExecutable"/> / <see cref="ScriptManifest.QueueArguments"/> applied,
     /// and <see cref="ScriptManifest.QueueCompletionPattern"/> / <see cref="ScriptManifest.QueueFailurePattern"/>
     /// in effect, or <paramref name="manifest"/> itself when it sets none of them.
     /// </summary>
-    public static ScriptManifest CreateQueueRunManifest(ScriptManifest manifest, string? march7thTaskId = null)
+    public static ScriptManifest CreateQueueRunManifest(ScriptManifest manifest, string? march7thTaskId = null,
+        bool selectedOkScriptTask = false)
     {
         if (string.IsNullOrWhiteSpace(manifest.QueueExecutable) && manifest.QueueArguments is null &&
             string.IsNullOrWhiteSpace(manifest.QueueCompletionPattern) &&
@@ -215,6 +216,8 @@ public sealed class ManifestService
             copy.CompletionLogPattern = manifest.QueueCompletionPattern;
         if (!string.IsNullOrWhiteSpace(manifest.QueueFailurePattern))
             copy.FailureLogPattern = manifest.QueueFailurePattern;
+        // An explicit ok-script task uses the original launcher and its own task arguments.
+        if (selectedOkScriptTask) return copy;
         if (!string.IsNullOrWhiteSpace(manifest.QueueExecutable))
         {
             copy.Executable = manifest.QueueExecutable;

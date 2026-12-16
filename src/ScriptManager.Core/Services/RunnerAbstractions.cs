@@ -505,6 +505,8 @@ public sealed record ScriptRunResult(
     /// <summary>The run report (report.html) written for this run, if any.</summary>
     public string? ReportPath { get; init; }
 
+    public bool TimedOut { get; init; }
+
     /// <summary>Number of issues flagged by <see cref="RunMonitor"/> during this run.</summary>
     public int IssueCount { get; init; }
 }
