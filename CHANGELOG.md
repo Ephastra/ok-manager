@@ -3,6 +3,11 @@
 Each release has a `## vX.Y.Z (YYYY-MM-DD)` section. The release workflow copies the section of the
 tagged version into the GitHub release notes, and OK-Manager shows it as the update notes.
 
+## v0.1.50 (2026-12-16)
+- If Direct view stops updating, the Child Session preview switches to Remote Desktop after about five seconds. OK-Manager retries capture even when the mouse is still and restores Direct view when fresh frames arrive (#54).
+- In Scheduling, turn on Parallel execution to run projects on the main desktop, in emulators and in a Child Session at the same time. Each selected environment runs one project at a time in queue order (#57, #84).
+- When MuMu times out during shutdown, OK-Manager checks whether the emulator has stopped and retries if it is still running.
+
 ## v0.1.49 (2026-12-15)
 - Turn on Read only in the Child Session preview to watch without sending mouse or keyboard input. Enabling it turns off Game mouse. Preview titles and tooltips now use fonts for the selected language (#77).
 - QQ notifications now check the OneBot v11 HTTP address, numeric recipients and server response. Failure logs and exported notification logs hide recipient IDs (#80).
