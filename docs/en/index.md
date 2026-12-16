@@ -29,7 +29,8 @@ Keep your daily game scripts in one place: install with one click, update automa
 | Infinity Nikki | [Whimbox](https://nikkigallery.vip/whimbox/) | Punishing: Gray Raven | [MAA_Punish](https://github.com/overflow65537/MAA_Punish) |
 | Petit Planet | [MaaPetit](https://github.com/architect9331/MaaPetit) | Fate/Grand Order | [MaaFgo](https://github.com/xlxyvergil/MaaFgo) |
 | Honkai Impact 3rd | [Maa_bbb](https://github.com/miaojiuqing/Maa_bbb) | Warship Girls R | [MRA](https://github.com/Saratoga-Official/MRA) |
-| Naruto Mobile | [MaaAutoNaruto](https://github.com/duorua/narutomobile) | Any game | [Custom script](getting-started.md#add-a-custom-script) |
+| Naruto Mobile | [MaaAutoNaruto](https://github.com/duorua/narutomobile) | Silver Palace | [OK-SP](https://github.com/Els00Qan/ok-sp) |
+| Any game | [Custom script](getting-started.md#add-a-custom-script) | | |
 
 Every project except M9A, MaaFgo, MRA, MaaAutoNaruto, NKAS, ALAS and BAAH can run in a [child session](child-session.md); for MAA, MAA_Punish and Maa_bbb, that means their PC clients.
 

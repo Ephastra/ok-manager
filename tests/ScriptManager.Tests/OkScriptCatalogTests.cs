@@ -41,6 +41,7 @@ public sealed class OkScriptCatalogTests : IDisposable
             "ok-ap",
             "ok-bd2",
             "ok-kes",
+            "ok-sp",
             "ok-star-resonance",
             "ok-onmyoji",
             "ok-duet-night-abyss"
@@ -71,6 +72,7 @@ public sealed class OkScriptCatalogTests : IDisposable
     [InlineData("ok-ap", new[] { "ok-ap-win32-China-portable-v0.6.1.7z", "ok-ap-win32-China-setup-v0.6.1.exe", "ok-ap-win32-online-setup-v0.6.1.exe" }, "ok-ap-win32-China-setup-v0.6.1.exe")]
     [InlineData("ok-bd2", new[] { "ok-bd2-shell-0.3.8-win-x64.zip", "ok-bd2-win32-China-setup-2.2.6.exe", "ok-bd2-win32.zip" }, "ok-bd2-win32-China-setup-2.2.6.exe")]
     [InlineData("ok-kes", new[] { "ok-kes-win32-China-setup.exe", "ok-kes-win32-online-setup.exe" }, "ok-kes-win32-China-setup.exe")]
+    [InlineData("ok-sp", new[] { "ok-sp-win32-Standard-full-v0.2.0.zip", "ok-sp-win32-Standard-setup-0.2.0.exe", "ok-sp-win32-Standard-setup-0.2.0-http-update.exe", "ok-sp-win32-Standard-update.json" }, "ok-sp-win32-Standard-setup-0.2.0-http-update.exe")]
     [InlineData("ok-star-resonance", new[] { "ok-star-resonance-win32-China-setup.exe", "ok-star-resonance-win32-Global-setup.exe", "ok-star-resonance-win32.zip" }, "ok-star-resonance-win32-China-setup.exe")]
     [InlineData("ok-onmyoji", new[] { "ok-Onmyoji-win32-China-setup.exe", "ok-Onmyoji-win32-Global-setup.exe", "ok-Onmyoji-win32-online-setup.exe" }, "ok-Onmyoji-win32-China-setup.exe")]
     [InlineData("ok-duet-night-abyss", new[] { "ok-dna-win32-China-setup.exe", "ok-dna-win32-Global-setup.exe", "ok-dna-win32.zip" }, "ok-dna-win32-China-setup.exe")]
@@ -93,7 +95,10 @@ public sealed class OkScriptCatalogTests : IDisposable
         {
             var github = manifest.GetDownloadSources().Single(s => s.Type == DownloadSourceType.GitHubRelease);
             var name = Path.GetFileNameWithoutExtension(manifest.Executable);
-            var china = $"{name}-win32-China";
+            // Projects with a single pyappify profile (e.g. ok-sp's "Standard") have no China/Global pair.
+            var primaryProfile = github.AssetPattern.Contains("-win32-Standard", StringComparison.OrdinalIgnoreCase)
+                ? "Standard" : "China";
+            var china = $"{name}-win32-{primaryProfile}";
             var global = $"{name}-win32-Global";
             string[] names =
             [
@@ -117,6 +122,7 @@ public sealed class OkScriptCatalogTests : IDisposable
     [InlineData("ok-gf2", "okgf2", ".exe", InstallerType.Nsis)]
     [InlineData("ok-ap", "OK-AzurPromilia", ".exe", InstallerType.Nsis)]
     [InlineData("ok-kes", "ok-kes", ".exe", InstallerType.Nsis)]
+    [InlineData("ok-sp", "ok-sp", ".exe", InstallerType.Nsis)]
     [InlineData("ok-onmyoji", "ok-Onmyoji", ".exe", InstallerType.Nsis)]
     public void MirrorChyanEnabledOkScriptProjects_OfferMirrorChyanThenGitHub(
         string id,

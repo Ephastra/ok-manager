@@ -1,0 +1,50 @@
+{
+  "id": "ok-sp",
+  "name": "OK-SP（白银之城助手）",
+  "description": "白银之城日常助手，包含每日任务、历练体力上限、咖啡工坊订单与红藤秘弈等功能，需使用简体中文游戏界面，支持在隔离的 Windows 子会话中后台运行。",
+  "nameI18n": {
+    "en": "OK-SP (Silver Palace)",
+    "zh-Hant": "OK-SP（白銀之城助手）"
+  },
+  "descriptionI18n": {
+    "en": "Daily assistant for Silver Palace with daily rewards, stamina limits, café orders and the vine card game. Requires the Simplified Chinese game UI. Supports Windows Child Session isolation.",
+    "zh-Hant": "白銀之城日常助手，包含每日任務、歷練體力上限、咖啡工坊訂單與紅藤秘弈等功能，需使用簡體中文遊戲介面，支援在隔離的 Windows 子工作階段中背景執行。"
+  },
+  "category": "游戏自动化",
+  "icon": "icons/ok-sp.png",
+  "homepageUrl": "https://github.com/Els00Qan/ok-sp",
+  "shareLinks": {
+    "baidu": "https://pan.baidu.com/s/1bZzuUSgGQz5lQwk7iECnAQ?pwd=xy6b",
+    "quark": "https://pan.quark.cn/s/0c71b7b00bda"
+  },
+  "sources": [
+    {
+      "type": "MirrorChyan",
+      "resourceId": "ok-sp",
+      "channel": "stable",
+      "os": "win",
+      "arch": "x86_64",
+      "packageExtension": ".exe",
+      "installerType": "Nsis"
+    },
+    {
+      "type": "GitHubRelease",
+      "repo": "Els00Qan/ok-sp",
+      "assetPattern": "ok-sp-win32-Standard-setup*-http-update.exe|ok-sp-win32-Standard-setup*.exe",
+      "includePrereleases": false,
+      "installerType": "Nsis"
+    }
+  ],
+  "installDirectory": "installed/ok-sp",
+  "executable": "ok-sp.exe",
+  "arguments": "",
+  "workingDirectory": "",
+  "outputEncoding": "utf-8",
+  "isOkScript": true,
+  "gameWindow": {
+    "process": "SilverPalaceClient-Win64-Shipping.exe"
+  },
+  "requiresAdmin": true,
+  "supportsChildSession": true,
+  "defaultSessionMode": "ChildSession"
+}
