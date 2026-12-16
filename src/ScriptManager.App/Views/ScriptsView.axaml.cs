@@ -87,6 +87,12 @@ public partial class ScriptsView : UserControl
 
     private ScriptsViewModel? Vm => DataContext as ScriptsViewModel;
 
+    private async void OnTaskPickerOpened(object? sender, EventArgs e)
+    {
+        if (sender is ComboBox { DataContext: ScriptItemViewModel item })
+            await item.RefreshMarch7thTasksAsync();
+    }
+
     private void OnMembershipClick(object? sender, RoutedEventArgs e)
     {
         if (sender is not ToggleSwitch { DataContext: ScriptItemViewModel item }) return;

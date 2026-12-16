@@ -10,14 +10,16 @@ using ScriptManager.Core.Services;
 namespace ScriptManager.App.ViewModels;
 
 /// <summary>A task or instance shared by manual and queued runs.</summary>
-public sealed record QueueTaskOption(OkScriptTask? Task, string Label, string? Instance = null, string? MissingValue = null)
+public sealed record QueueTaskOption(OkScriptTask? Task, string Label, string? Instance = null,
+    string? MissingValue = null, string? March7thTaskId = null)
 {
     public const string InstanceStatePrefix = "instance:";
     public static QueueTaskOption CreateRunProject() => new(null, Loc.Get("Scripts_DefaultWorkflow"));
     public static QueueTaskOption CreateDefaultInstance() => new(null, Loc.Get("Scripts_QueueDefaultInstance"));
     public static QueueTaskOption CreateInstance(string name) => new(null, name, name);
 
-    public string StateValue => MissingValue ?? Task?.ClassName ?? (Instance is null ? string.Empty : InstanceStatePrefix + Instance);
+    public string StateValue => MissingValue ?? Task?.ClassName ?? March7thTaskId ??
+        (Instance is null ? string.Empty : InstanceStatePrefix + Instance);
 
     public override string ToString() => Label;
 }
@@ -145,6 +147,7 @@ public partial class ScriptItemViewModel : ViewModelBase
         // Older versions read a non-null QueueTask as enrollment, including the empty string.
         _isQueueEnabled = state?.QueueTask is not null;
         _savedRunTask = state?.QueueTask ?? state?.RunTask;
+        _savedMarch7thLabel = state?.March7thTaskLabel;
         var initialTimeout = QueueTimeout.Resolve(state?.QueueTimeoutMinutes);
         _queueTimeoutOptions = BuildQueueTimeoutOptions();
         _selectedQueueTimeoutOption = _queueTimeoutOptions.First(o => o.Minutes == initialTimeout);
@@ -299,6 +302,7 @@ public partial class ScriptItemViewModel : ViewModelBase
 
     public string CardTitle => CardName.Title;
     public string CardSubtitle => !IsInstalled && !IsBusy ? StatusBadgeText
+        : IsLoadingMarch7thTasks ? Loc.Get("Scripts_LoadingTasks")
         : StatusMessage == Loc.Get("Common_Ready") ? CardName.Game ?? StatusMessage : StatusMessage;
 
     // Git checkout versions include a branch prefix. Keep the full version and update details in the tooltip.
@@ -795,6 +799,14 @@ public partial class ScriptItemViewModel : ViewModelBase
     }
 
     private string? _savedRunTask;
+    private string? _savedMarch7thLabel;
+    private IReadOnlyList<March7thTask>? _march7thTasks;
+    private Task? _march7thRefresh;
+    private bool IsMarch7th => !IsCustom && Id.Equals(March7thQueueArguments.ScriptId, StringComparison.OrdinalIgnoreCase);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CardSubtitle))]
+    private bool _isLoadingMarch7thTasks;
 
     /// <summary>True while the dropdown options are rebuilt, so the rebuild is not saved as a user choice.</summary>
     public bool IsRefreshingQueueOptions { get; private set; }
@@ -815,6 +827,8 @@ public partial class ScriptItemViewModel : ViewModelBase
             if (!IsRefreshingQueueOptions)
             {
                 _savedRunTask = value.StateValue;
+                if (value.March7thTaskId is not null)
+                    _savedMarch7thLabel = value.Label;
                 if (IsInQueue && !IsRunning)
                     QueueStatus = null;
             }
@@ -826,7 +840,7 @@ public partial class ScriptItemViewModel : ViewModelBase
         }
     }
 
-    public bool ShowTaskPicker => QueueTaskOptions.Count > 1 || HasOneTimeTasks;
+    public bool ShowTaskPicker => QueueTaskOptions.Count > 1 || HasOneTimeTasks || (IsMarch7th && IsInstalled);
 
     // ---- Queue: per-project run timeout dropdown ----
 
@@ -884,8 +898,12 @@ public partial class ScriptItemViewModel : ViewModelBase
     /// <summary>The MaaFramework instance to run with <c>-i</c>; null = the launcher's auto-run instance.</summary>
     public string? QueueInstance => _selectedQueueTaskOption.Instance;
 
-    /// <summary>What the queue runs, for history and notifications: the ok-script task or the instance name.</summary>
-    public string? QueueTaskName => QueueTask?.ClassName ?? QueueInstance;
+    // Retain a missing ID so a later queue run can retry discovery and history keeps the right task.
+    public string? March7thTaskId => IsMarch7th ? RunTaskStateValue : null;
+    public string? March7thTaskLabel => _selectedQueueTaskOption.March7thTaskId is null ? null : _selectedQueueTaskOption.Label;
+
+    /// <summary>Stable task identifier for history, daily completion and notifications.</summary>
+    public string? QueueTaskName => QueueTask?.ClassName ?? QueueInstance ?? March7thTaskId;
     public GameResolution? QueueResize => QueueTask is null ? null : _selectedResolutionOption.Resolution;
     public bool ShowResolution => QueueTask is not null;
 
@@ -929,7 +947,24 @@ public partial class ScriptItemViewModel : ViewModelBase
     {
         List<QueueTaskOption> options;
         QueueTaskOption defaultOption;
-        if (HasOneTimeTasks)
+        if (IsMarch7th)
+        {
+            var tasks = _march7thTasks ?? [];
+            var main = tasks.FirstOrDefault(t => t.Id == March7thTaskService.DefaultId);
+            defaultOption = new(null, main?.Name ?? Loc.Get("Scripts_March7thFullRun"),
+                March7thTaskId: March7thTaskService.DefaultId);
+            options = [defaultOption];
+            foreach (var task in tasks)
+                if (task.Id != March7thTaskService.DefaultId)
+                    options.Add(new(null, task.Name, March7thTaskId: task.Id));
+
+            // Show the last choice without executing a discovered program during startup.
+            // Non-default tasks are checked against the live list again before running.
+            if (_march7thTasks is null && _savedRunTask != March7thTaskService.DefaultId &&
+                March7thTaskService.IsTaskId(_savedRunTask))
+                options.Add(new(null, _savedMarch7thLabel ?? _savedRunTask!, March7thTaskId: _savedRunTask));
+        }
+        else if (HasOneTimeTasks)
         {
             options = OneTimeTasks.Select(t => new QueueTaskOption(t, t.DisplayName(Loc.CurrentLanguage))).ToList();
             var task = OkScriptTaskService.SelectDefaultTask(OneTimeTasks, queueArguments: Manifest.QueueArguments);
@@ -947,7 +982,7 @@ public partial class ScriptItemViewModel : ViewModelBase
         }
 
         // Keep an unavailable selection through scans and updates. Never run an unrelated fallback task.
-        var selected = string.IsNullOrEmpty(_savedRunTask) || OkScriptTaskService.IsHiddenQueueTaskName(_savedRunTask)
+        var selected = string.IsNullOrEmpty(_savedRunTask) || (!IsMarch7th && OkScriptTaskService.IsHiddenQueueTaskName(_savedRunTask))
             ? defaultOption
             : options.FirstOrDefault(o => o.StateValue == _savedRunTask);
         if (selected is null)
@@ -963,7 +998,7 @@ public partial class ScriptItemViewModel : ViewModelBase
 
     public void RefreshOneTimeTasks()
     {
-        OneTimeTasks = IsInstalled
+        OneTimeTasks = IsInstalled && !IsMarch7th
             ? OkScriptTaskService.FilterQueueTasks(OkScriptTaskService.LoadTasks(InstallDirectory))
             : Array.Empty<OkScriptTask>();
         MaaInstances = IsInstalled && OneTimeTasks.Count == 0
@@ -977,7 +1012,44 @@ public partial class ScriptItemViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasOneTimeTasks));
         OnPropertyChanged(nameof(HasMaaInstances));
         OnPropertyChanged(nameof(TaskPickerTooltip));
+        RefreshTaskOptions();
+    }
 
+    // The manager runs elevated. Only query a project's CLI on a picker or run request.
+    public Task RefreshMarch7thTasksAsync()
+    {
+        if (!IsMarch7th || !IsInstalled) return Task.CompletedTask;
+        if (_march7thRefresh is { IsCompleted: false }) return _march7thRefresh;
+        return _march7thRefresh = LoadMarch7thTasksAsync();
+    }
+
+    private async Task LoadMarch7thTasksAsync()
+    {
+        IsLoadingMarch7thTasks = true;
+        try
+        {
+            var tasks = await March7thTaskService.LoadAsync(InstallDirectory);
+            if (!IsInstalled) return;
+            SetMarch7thTasks(tasks);
+            if (tasks.Count == 0)
+                StatusMessage = Loc.Get("Scripts_March7thListFailed");
+            else if (StatusMessage == Loc.Get("Scripts_March7thListFailed"))
+                StatusMessage = Loc.Get("Common_Ready");
+        }
+        finally
+        {
+            IsLoadingMarch7thTasks = false;
+        }
+    }
+
+    public void SetMarch7thTasks(IReadOnlyList<March7thTask> tasks)
+    {
+        _march7thTasks = tasks;
+        RefreshTaskOptions();
+    }
+
+    private void RefreshTaskOptions()
+    {
         IsRefreshingQueueOptions = true;
         try
         {

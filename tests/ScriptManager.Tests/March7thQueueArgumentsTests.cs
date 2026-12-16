@@ -49,6 +49,37 @@ public sealed class March7thQueueArgumentsTests : IDisposable
     }
 
     [Fact]
+    public void SelectedTask_RespectsRotationSupportAndPostRunScripts()
+    {
+        WriteFile(Path.Combine("accounts", "accounts.yaml"), "rotate: true\n");
+        WriteFile("config.yaml", "after_finish: RunScript\n");
+        string Resolve(string task) => March7thQueueArguments.Resolve(_tempRoot,
+            March7thQueueArguments.WithTask("main --non-interactive --after-finish Exit", task));
+
+        Assert.Equal("daily --non-interactive --account all", Resolve("daily"));
+        Assert.Equal("power --non-interactive --account all", Resolve("power"));
+        Assert.Equal("game --non-interactive", Resolve("game"));
+        Assert.Equal("app_update --non-interactive", Resolve("app_update"));
+        Assert.Equal("divergenttemp --non-interactive", Resolve("divergenttemp"));
+    }
+
+    [Fact]
+    public void CurrentUserdataSettingsTakePriorityOverLegacyRotationAndPostRunActions()
+    {
+        WriteFile(Path.Combine("accounts", "accounts.yaml"), "rotate: true\n");
+        WriteFile("config.yaml", "after_finish: RunScript\n");
+        var accounts = Path.Combine("userdata", "accounts", "accounts.yaml");
+        WriteFile(accounts, "enabled: false\naccounts:\n  - uid: '123'\n    rotate: true\n");
+        WriteFile(Path.Combine("userdata", "config.yaml"), "after_finish: Shutdown\n");
+        const string args = "daily --non-interactive --after-finish Exit";
+        Assert.Equal(args, March7thQueueArguments.Resolve(_tempRoot, args));
+
+        WriteFile(accounts, "enabled: true\naccounts:\n  - uid: '123'\n    rotate: true\n");
+        WriteFile(Path.Combine("userdata", "config.yaml"), "after_finish: RunScript\n");
+        Assert.Equal("daily --non-interactive --account all", March7thQueueArguments.Resolve(_tempRoot, args));
+    }
+
+    [Fact]
     public void RunScriptAfterFinish_DoesNotOverrideWithExit()
     {
         WriteFile("config.yaml", "after_finish: RunScript\n");

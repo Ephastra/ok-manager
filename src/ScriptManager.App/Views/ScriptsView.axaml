@@ -327,6 +327,7 @@
                                             <ComboBox HorizontalAlignment="Stretch" VerticalAlignment="Center"
                                                       IsVisible="{Binding ShowTaskPicker}" IsEnabled="{Binding CanEditRunSettings}"
                                                       ItemsSource="{Binding QueueTaskOptions}" SelectedItem="{Binding SelectedQueueTaskOption}"
+                                                      DropDownOpened="OnTaskPickerOpened"
                                                       AutomationProperties.Name="{Binding TaskPickerName}"
                                                       ToolTip.Tip="{Binding TaskPickerTooltip}" />
                                             <ComboBox Grid.Column="1" Padding="26,5,0,5" HorizontalAlignment="Stretch" VerticalAlignment="Center"

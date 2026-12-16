@@ -6,7 +6,7 @@ namespace ScriptManager.Core.Services;
 /// Adjusts March 7th Assistant's queue arguments for users who configured multi-account workflows (#62):
 /// <list type="bullet">
 /// <item>When <c>accounts.yaml</c> enables multi-account rotation (<c>rotate: true</c>), adds <c>--account all</c>
-/// so every rotating account runs instead of only the current account.</item>
+/// for tasks that support rotation.</item>
 /// <item>When <c>config.yaml</c> sets <c>after_finish: RunScript</c> (classic multi-account script chain),
 /// removes <c>--after-finish Exit</c> so the configured post-run script is not overridden.</item>
 /// </list>
@@ -20,6 +20,9 @@ public static partial class March7thQueueArguments
     [GeneratedRegex(@"^\s*rotate\s*:\s*true\b", RegexOptions.IgnoreCase | RegexOptions.Multiline)]
     private static partial Regex RotateTrueRegex();
 
+    [GeneratedRegex(@"^enabled\s*:\s*false\b", RegexOptions.IgnoreCase | RegexOptions.Multiline)]
+    private static partial Regex RotationDisabledRegex();
+
     [GeneratedRegex(@"^\s*after_finish\s*:\s*[""']?RunScript[""']?\s*(?:#.*)?$", RegexOptions.IgnoreCase | RegexOptions.Multiline)]
     private static partial Regex AfterFinishRunScriptRegex();
 
@@ -29,6 +32,24 @@ public static partial class March7thQueueArguments
     [GeneratedRegex(@"(?:^|\s)--account(?:\s|=)", RegexOptions.IgnoreCase)]
     private static partial Regex AccountFlagRegex();
 
+    public static string WithTask(string baseArguments, string taskId)
+    {
+        if (!March7thTaskService.IsTaskId(taskId))
+            throw new ArgumentException("Invalid March 7th task ID.", nameof(taskId));
+
+        // Replace only the positional task, preserving the manifest's unattended run flags.
+        var args = baseArguments.Trim();
+        if (args.StartsWith('-')) return $"{taskId} {args}";
+        var flags = args.IndexOfAny([' ', '\t']);
+        return flags < 0 ? taskId : taskId + args[flags..];
+    }
+
+    // March7thAssistant module/accounts/runtime.py ROTATABLE. Other tasks reject --account all.
+    private static bool CanRotate(string taskId) => taskId is
+        "main" or "routine" or "daily" or "power" or "currencywars" or "divergent" or "fight" or
+        "universe" or "forgottenhall" or "purefiction" or "apocalyptic" or "redemption" or
+        "character_export" or "screen_test";
+
     public static string Resolve(string installDir, string baseArguments)
     {
         if (string.IsNullOrWhiteSpace(installDir) || string.IsNullOrWhiteSpace(baseArguments))
@@ -36,7 +57,7 @@ public static partial class March7thQueueArguments
 
         var args = baseArguments.Trim();
 
-        if (HasMultiAccountRotation(installDir) && !AccountFlagRegex().IsMatch(args))
+        if (CanRotate(args.Split([' ', '\t'], 2)[0]) && !AccountFlagRegex().IsMatch(args) && HasMultiAccountRotation(installDir))
             args = $"{args} --account all";
 
         if (UsesRunScriptAfterFinish(installDir))
@@ -45,41 +66,29 @@ public static partial class March7thQueueArguments
         return args;
     }
 
-    public static bool HasMultiAccountRotation(string installDir)
-    {
-        foreach (var relative in new[] { Path.Combine("accounts", "accounts.yaml"), Path.Combine("data", "accounts", "accounts.yaml") })
-        {
-            var path = Path.Combine(installDir, relative);
-            if (!File.Exists(path)) continue;
-            try
-            {
-                if (RotateTrueRegex().IsMatch(File.ReadAllText(path)))
-                    return true;
-            }
-            catch
-            {
-                // Unreadable config: fall back to base arguments.
-            }
-        }
-        return false;
-    }
+    public static bool HasMultiAccountRotation(string installDir) =>
+        ReadConfig(installDir, Path.Combine("accounts", "accounts.yaml")) is { } accounts &&
+        !RotationDisabledRegex().IsMatch(accounts) && RotateTrueRegex().IsMatch(accounts);
 
-    public static bool UsesRunScriptAfterFinish(string installDir)
+    public static bool UsesRunScriptAfterFinish(string installDir) =>
+        ReadConfig(installDir, "config.yaml") is { } config && AfterFinishRunScriptRegex().IsMatch(config);
+
+    private static string? ReadConfig(string installDir, string relative)
     {
-        foreach (var relative in new[] { "config.yaml", Path.Combine("data", "config.yaml") })
+        // The desktop app now stores its settings in userdata. Prefer it over pre-migration files.
+        foreach (var root in new[] { "userdata", "", "data" })
         {
-            var path = Path.Combine(installDir, relative);
+            var path = Path.Combine(installDir, root, relative);
             if (!File.Exists(path)) continue;
             try
             {
-                if (AfterFinishRunScriptRegex().IsMatch(File.ReadAllText(path)))
-                    return true;
+                return File.ReadAllText(path);
             }
-            catch
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // Unreadable config: fall back to base arguments.
+                return null;
             }
         }
-        return false;
+        return null;
     }
 }

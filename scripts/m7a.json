@@ -1,14 +1,14 @@
 {
   "id": "m7a",
   "name": "三月七小助手（崩坏：星穹铁道）",
-  "description": "崩坏：星穹铁道自动化工具，启动打开图形界面（首次使用需在其中确认），队列中以命令行完整运行，支持在隔离的 Windows 子会话中后台运行。",
+  "description": "崩坏：星穹铁道自动化工具。首次使用请打开界面完成确认。手动和队列运行可选择完整运行或单项任务，支持 Windows 子会话。",
   "nameI18n": {
     "en": "March 7th Assistant (Honkai: Star Rail)",
     "zh-Hant": "三月七小助手（崩壞：星穹鐵道）"
   },
   "descriptionI18n": {
-    "en": "Honkai: Star Rail automation tool. Start opens the GUI (confirm on first run); queue runs the full CLI workflow. Supports Windows Child Session isolation.",
-    "zh-Hant": "崩壞：星穹鐵道自動化工具，啟動開啟圖形介面（首次使用需在其中確認），佇列中以命令列完整執行，支援在隔離的 Windows 子工作階段中背景執行。"
+    "en": "Honkai: Star Rail automation tool. Open the UI for first-run confirmation. Choose a full run or an individual task for manual and queued runs. Supports Windows Child Sessions.",
+    "zh-Hant": "崩壞：星穹鐵道自動化工具。首次使用請開啟介面完成確認。手動與佇列執行可選擇完整執行或單項任務，支援 Windows 子工作階段。"
   },
   "category": "游戏自动化",
   "icon": "icons/m7a.webp",

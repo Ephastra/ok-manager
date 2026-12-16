@@ -1132,7 +1132,16 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             async Task RunProjectAsync(ScriptItemViewModel script)
             {
                 visited.Add(script.Id);
-
+                if (script.CanStart && script.March7thTaskId is not (null or March7thTaskService.DefaultId))
+                {
+                    try { await script.RefreshMarch7thTasksAsync().WaitAsync(ct); }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                    {
+                        // Leave it pending for the queue's cancellation/history pass.
+                        visited.Remove(script.Id);
+                        return;
+                    }
+                }
                 if (!script.CanStart)
                 {
                     SetQueueStatus(script, QueueItemStatus.Failed);
@@ -1191,9 +1200,10 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 var resize = script.QueueResize;
                 var taskText = task is not null
                     ? resize is null ? Loc.Format("Main_QueueTaskPart", task.ClassName) : Loc.Format("Main_QueueTaskResizePart", task.ClassName, resize)
-                    : instance is not null ? Loc.Format("Main_QueueTaskPart", instance) : string.Empty;
-                // Other projects may name a separate unattended command line for the queue (三月七: main).
-                var runManifest = task is null ? ManifestService.CreateQueueRunManifest(script.Manifest) : script.Manifest;
+                    : (instance ?? script.March7thTaskLabel) is { } label ? Loc.Format("Main_QueueTaskPart", label) : string.Empty;
+                var runManifest = task is null
+                    ? ManifestService.CreateQueueRunManifest(script.Manifest, script.March7thTaskId)
+                    : script.Manifest;
                 // ok-script: run the chosen task in console mode and exit when it is done.
                 // MaaFramework (MXU / MFAAvalonia): run the chosen instance instead of the auto-run one.
                 // BetterGI: pass the chosen One-Dragon profile name after startOneDragon.

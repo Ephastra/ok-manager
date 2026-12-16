@@ -53,13 +53,15 @@ public sealed class InstalledScriptState
     public List<string> SelectedEmulatorInstanceKeys { get; set; } = new();
 
     /// <summary>
-    /// What the queue runs for this project: null = not in the queue, "" = start the project normally,
-    /// otherwise the class name of the ok-script one-time task to run.
+    /// Same selection as RunTask when queued. Null means not in the queue.
     /// </summary>
     public string? QueueTask { get; set; }
 
-    /// <summary>Task, "instance:name" or empty for the default workflow. Kept even outside the queue.</summary>
+    /// <summary>Task class, March 7th task ID, "instance:name" or empty for the default workflow.</summary>
     public string? RunTask { get; set; }
+
+    /// <summary>Display name for the selected task before opening the March 7th task list.</summary>
+    public string? March7thTaskLabel { get; set; }
 
     /// <summary>Game resolution (WIDTHxHEIGHT) to resize to before an ok-script task; null = do not resize.</summary>
     public string? QueueResize { get; set; }

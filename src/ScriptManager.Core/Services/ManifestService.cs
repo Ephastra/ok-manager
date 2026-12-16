@@ -203,7 +203,7 @@ public sealed class ManifestService
     /// and <see cref="ScriptManifest.QueueCompletionPattern"/> / <see cref="ScriptManifest.QueueFailurePattern"/>
     /// in effect, or <paramref name="manifest"/> itself when it sets none of them.
     /// </summary>
-    public static ScriptManifest CreateQueueRunManifest(ScriptManifest manifest)
+    public static ScriptManifest CreateQueueRunManifest(ScriptManifest manifest, string? march7thTaskId = null)
     {
         if (string.IsNullOrWhiteSpace(manifest.QueueExecutable) && manifest.QueueArguments is null &&
             string.IsNullOrWhiteSpace(manifest.QueueCompletionPattern) &&
@@ -222,6 +222,8 @@ public sealed class ManifestService
         }
         if (manifest.QueueArguments is not null)
             copy.Arguments = manifest.QueueArguments;
+        if (march7thTaskId is not null && manifest.Id.Equals(March7thQueueArguments.ScriptId, StringComparison.OrdinalIgnoreCase))
+            copy.Arguments = March7thQueueArguments.WithTask(copy.Arguments, march7thTaskId);
         return copy;
     }
 

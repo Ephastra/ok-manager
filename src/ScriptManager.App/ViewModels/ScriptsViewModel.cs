@@ -956,7 +956,8 @@ public partial class ScriptsViewModel : ViewModelBase
 
             // The status line includes manual launches. Only a queue run can complete a queue entry.
             script.QueueStatus = script.IsInQueue && latestQueued.TryGetValue(script.Id, out var queued)
-                && (queued.TaskName is null || queued.TaskName == script.QueueTaskName)
+                && (queued.TaskName == script.QueueTaskName ||
+                    (queued.TaskName is null && script.March7thTaskId is null or March7thTaskService.DefaultId))
                 ? queued.Status switch
                 {
                     RunHistoryItemStatus.Succeeded => QueueItemStatus.Succeeded,
@@ -1022,6 +1023,7 @@ public partial class ScriptsViewModel : ViewModelBase
         state.DesktopTargetEnabled = item.DesktopTargetEnabled;
         state.SelectedEmulatorInstanceKeys = item.SelectedEmulatorInstanceKeys.ToList();
         state.RunTask = item.RunTaskStateValue;
+        state.March7thTaskLabel = item.March7thTaskLabel;
         state.QueueTask = item.QueueTaskStateValue;
         state.QueueResize = item.QueueResizeStateValue;
         state.QueueTimeoutMinutes = item.QueueTimeoutStateValue;
