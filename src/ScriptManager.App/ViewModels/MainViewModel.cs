@@ -968,6 +968,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             return;
         }
         var single = only is not null;
+        var parallel = single ? QueueEnvironment.None : AppState.Scheduling.ActiveParallelEnvironments;
         if (single && (!only!.CanStart || !only.HasValidTask || !only.HasRunTarget)) return;
         PowerCountdownVm.CancelIfActive();
 
@@ -1006,7 +1007,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 return;
             }
 
-            if (!initialQueued.SequenceEqual(rawQueued))
+            if (parallel == QueueEnvironment.None && !initialQueued.SequenceEqual(rawQueued))
             {
                 var orderText = string.Join(" → ", initialQueued.Select(s => s.Name));
                 _logHub.LogInfo("system", $"已优先合并子会话项目以复用同一子会话，执行顺序：{orderText}", "队列");
@@ -1045,6 +1046,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         var failed = false;
         var usedChildSession = false;
         string? childSessionLoginCancelReason = null;
+        string? childSessionLoginFailure = null;
+        var ownedEmulators = new Dictionary<string, EmulatorInstanceInfo>(StringComparer.OrdinalIgnoreCase);
+        var parallelPhase = parallel != QueueEnvironment.None;
         var queueStartedAt = DateTimeOffset.Now;
         var runItems = new List<RunHistoryItem>();
 
@@ -1072,41 +1076,61 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             if (!single)
                 QueueVm.QueueStatusText = Loc.Format("Main_QueueRunningCount", initialQueued.Count);
 
-            while (true)
+            IReadOnlyList<ScriptItemViewModel> PendingInCardOrder() =>
+                ScriptsVm.Scripts.Where(s => s.IsInQueue && !s.IsQueueCompleted && !visited.Contains(s.Id)).ToList();
+
+            static QueueEnvironment Environments(ScriptItemViewModel script) =>
+                script.CanStart && script.HasValidTask
+                    ? ParallelQueue.RequiredEnvironments(script.ResolveExecutionTargets())
+                    : QueueEnvironment.None;
+
+            IReadOnlyList<ScriptItemViewModel> NextEmulatorProjects() => parallelPhase
+                ? PendingInCardOrder().Where(s =>
+                {
+                    var required = Environments(s);
+                    return required.HasFlag(QueueEnvironment.Emulator) && ParallelQueue.Includes(parallel, required);
+                }).Take(1).ToList()
+                : GetRemainingQueuedScripts(visited, usedChildSession);
+
+            async Task<bool> ConnectBeforeEmulatorsAsync(ScriptItemViewModel firstChild)
             {
-                var remaining = GetRemainingQueuedScripts(visited, usedChildSession);
-                if (remaining.Count == 0)
-                    break;
-
-                if (ct.IsCancellationRequested)
+                using var loginCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                if (firstChild.QueueTimeoutMinutes is { } minutes)
+                    loginCts.CancelAfter(TimeSpan.FromMinutes(minutes));
+                usedChildSession = true;
+                QueueVm.QueueStatusText = Loc.Get("Main_ChildConnecting");
+                try
                 {
-                    foreach (var pending in remaining)
-                    {
-                        visited.Add(pending.Id);
-                        SetQueueStatus(pending, QueueItemStatus.Cancelled);
-                        var now = DateTimeOffset.Now;
-                        runItems.Add(new RunHistoryItem
-                        {
-                            ScriptId = pending.Id,
-                            ScriptName = pending.Name,
-                            TargetName = pending.TargetSummaryText,
-                            TaskName = pending.QueueTaskName,
-                            StartedAt = now,
-                            EndedAt = now,
-                            Status = RunHistoryItemStatus.Cancelled,
-                            ExitCode = -1
-                        });
-                    }
-                    break;
+                    await _childController.EnsureConnectedWithAgentAsync(loginCts.Token);
+                    return _childController.IsAgentConnected;
                 }
-
-                if (!single)
+                catch (OperationCanceledException) when (loginCts.IsCancellationRequested && !ct.IsCancellationRequested)
                 {
-                    foreach (var pending in remaining)
-                        pending.QueueStatus ??= QueueItemStatus.Pending;
+                    childSessionLoginFailure = Loc.Format("Main_QueueTimeoutMsg", firstChild.QueueTimeoutMinutes);
                 }
+                catch (OperationCanceledException ex)
+                {
+                    if (!ct.IsCancellationRequested) childSessionLoginCancelReason = ex.Message;
+                }
+                catch (Exception ex)
+                {
+                    childSessionLoginFailure = ex.Message;
+                    _logHub.LogError("child-session", $"连接子会话失败，其他项目将依次运行。{ex.Message}", "队列");
+                }
+                return false;
+            }
 
-                var script = remaining[0];
+            void ShowParallelProgress()
+            {
+                if (!parallelPhase || ct.IsCancellationRequested) return;
+                var names = ScriptsVm.Scripts.Where(s => s.QueueStatus == QueueItemStatus.Running)
+                    .Select(s => s.Name).ToList();
+                if (names.Count > 0)
+                    QueueVm.QueueStatusText = Loc.Format("Main_ParallelRunning", string.Join(" · ", names));
+            }
+
+            async Task RunProjectAsync(ScriptItemViewModel script)
+            {
                 visited.Add(script.Id);
 
                 if (!script.CanStart)
@@ -1127,7 +1151,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                         ExitCode = -1,
                         ErrorMessage = script.StatusMessage
                     });
-                    continue;
+                    return;
                 }
 
                 var targets = script.ResolveExecutionTargets();
@@ -1151,7 +1175,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                         ExitCode = -1,
                         ErrorMessage = script.StatusMessage
                     });
-                    continue;
+                    return;
                 }
 
                 var task = script.QueueTask;
@@ -1182,6 +1206,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                         : null;
 
                 SetQueueStatus(script, QueueItemStatus.Running);
+                ShowParallelProgress();
                 script.RunState = ScriptRunState.Running;
                 // Optional "project started" push (off by default); not awaited so the run is not delayed.
                 _ = _notificationService.NotifyProjectStartAsync(
@@ -1227,7 +1252,11 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                     if (target.Kind == ExecutionTargetKind.Desktop)
                     {
                         var mode = target.SessionMode;
-                        if (mode == ExecutionSessionMode.ChildSession && childSessionLoginCancelReason is not null)
+                        if (mode == ExecutionSessionMode.ChildSession && childSessionLoginFailure is not null)
+                        {
+                            result = new ScriptRunResult(script.Id, -1, WasCancelled: false, ErrorMessage: childSessionLoginFailure);
+                        }
+                        else if (mode == ExecutionSessionMode.ChildSession && childSessionLoginCancelReason is not null)
                         {
                             _logHub.LogInfo(script.Id, $"已跳过子会话运行：{childSessionLoginCancelReason}", "队列");
                             result = new ScriptRunResult(script.Id, -1, WasCancelled: true, ErrorMessage: childSessionLoginCancelReason);
@@ -1241,7 +1270,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
                             var targetText = target.ShortDisplayName;
                             script.StatusMessage = Loc.Format("Main_QueueExecutingItem", stepPrefix, taskText, targetText);
-                            QueueVm.QueueStatusText = Loc.Format("Main_QueueStatusExecuting", script.Name, stepPrefix, taskText, targetText);
+                            if (!parallelPhase)
+                                QueueVm.QueueStatusText = Loc.Format("Main_QueueStatusExecuting", script.Name, stepPrefix, taskText, targetText);
 
                             PreparedScriptRun? prepared = null;
                             try
@@ -1293,7 +1323,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                             arguments,
                             stepPrefix,
                             taskText,
-                            () => ResolveNextEmulatorKey(GetRemainingQueuedScripts(visited, usedChildSession), targets, capturedTargetIndex),
+                            ownedEmulators,
+                            parallelPhase,
+                            () => ResolveNextEmulatorKey(NextEmulatorProjects(), targets, capturedTargetIndex),
                             scriptCt,
                             ct);
                     }
@@ -1363,7 +1395,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                     SetQueueStatus(script, QueueItemStatus.Cancelled);
                     script.RunState = ScriptRunState.Idle;
                     script.StatusMessage = lastError ?? Loc.Get("Main_Stopped");
-                    continue;
+                    return;
                 }
 
                 if (!scriptFailed)
@@ -1381,6 +1413,62 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                     script.RunState = ScriptRunState.Error;
                     script.StatusMessage = lastError ?? Loc.Get("Main_ExecFailed");
                 }
+            }
+
+            if (parallelPhase)
+            {
+                _logHub.LogInfo("system", $"本次队列启用并行执行（{parallel}）。", "队列");
+                await ParallelQueue.RunAsync(parallel, PendingInCardOrder, Environments, async script =>
+                {
+                    try { await RunProjectAsync(script); }
+                    finally { ShowParallelProgress(); }
+                }, () => _childController.IsAgentConnected, ConnectBeforeEmulatorsAsync, ct);
+                parallelPhase = false;
+
+                if (usedChildSession && !HasRemainingChildSessionTarget(PendingInCardOrder()) &&
+                    !_pipeHost.HasRunningScripts)
+                {
+                    await DisconnectChildSessionAsync();
+                    usedChildSession = false;
+                }
+            }
+
+            // The default queue, single-project runs and any projects outside the selected environments.
+            while (true)
+            {
+                var remaining = GetRemainingQueuedScripts(visited, usedChildSession);
+                if (remaining.Count == 0)
+                    break;
+
+                if (ct.IsCancellationRequested)
+                {
+                    foreach (var pending in remaining)
+                    {
+                        visited.Add(pending.Id);
+                        SetQueueStatus(pending, QueueItemStatus.Cancelled);
+                        var now = DateTimeOffset.Now;
+                        runItems.Add(new RunHistoryItem
+                        {
+                            ScriptId = pending.Id,
+                            ScriptName = pending.Name,
+                            TargetName = pending.TargetSummaryText,
+                            TaskName = pending.QueueTaskName,
+                            StartedAt = now,
+                            EndedAt = now,
+                            Status = RunHistoryItemStatus.Cancelled,
+                            ExitCode = -1
+                        });
+                    }
+                    break;
+                }
+
+                if (!single)
+                {
+                    foreach (var pending in remaining)
+                        pending.QueueStatus ??= QueueItemStatus.Pending;
+                }
+
+                await RunProjectAsync(remaining[0]);
 
                 if (usedChildSession &&
                     !HasRemainingChildSessionTarget(GetRemainingQueuedScripts(visited, usedChildSession)) &&
@@ -1413,12 +1501,18 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         }
         finally
         {
-            var wasCancelled = ct.IsCancellationRequested;
+            // A live edit can remove a project that was going to reuse an emulator.
+            if (!ct.IsCancellationRequested)
+            {
+                foreach (var owned in ownedEmulators.Values)
+                    await StopQueueEmulatorAsync(owned, EmulatorManagerService.LogScriptId);
+            }
             if (usedChildSession && !_pipeHost.HasRunningScripts)
             {
                 await DisconnectChildSessionAsync();
             }
 
+            var wasCancelled = ct.IsCancellationRequested;
             _activeQueueVisitedIds = null;
             if (single)
             {
@@ -1540,12 +1634,13 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         string? arguments,
         string stepPrefix,
         string taskText,
+        Dictionary<string, EmulatorInstanceInfo> ownedEmulators,
+        bool parallelPhase,
         Func<string?> resolveNextEmulatorKey,
         CancellationToken ct,
         CancellationToken queueCt)
     {
         var label = $"{instance.BrandName} #{instance.Index}";
-        var startedByUs = false;
         PreparedScriptRun? prepared = null;
 
         try
@@ -1554,7 +1649,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             if (current.Status != EmulatorInstanceStatus.Online)
             {
                 script.StatusMessage = Loc.Format("Main_QueueStartingEmulator", stepPrefix, label);
-                QueueVm.QueueStatusText = Loc.Format("Main_QueueStatusStartingEmulator", label, script.Name);
+                if (!parallelPhase)
+                    QueueVm.QueueStatusText = Loc.Format("Main_QueueStatusStartingEmulator", label, script.Name);
 
                 current = await _emulatorManager.StartInstanceAsync(
                     current,
@@ -1562,12 +1658,13 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                         EmulatorVm.UpdateInstanceInfo(current with { Status = status })),
                     ct,
                     hideWindow: AppState.AutoHideEmulatorWindow);
-                startedByUs = true;
+                ownedEmulators[current.InstanceKey] = current;
                 Dispatcher.UIThread.Post(() => EmulatorVm.UpdateInstanceInfo(current));
             }
 
             script.StatusMessage = Loc.Format("Main_QueueExecutingItem", stepPrefix, taskText, label);
-            QueueVm.QueueStatusText = Loc.Format("Main_QueueStatusExecuting", script.Name, stepPrefix, taskText, label);
+            if (!parallelPhase)
+                QueueVm.QueueStatusText = Loc.Format("Main_QueueStatusExecuting", script.Name, stepPrefix, taskText, label);
 
             var liveTarget = ExecutionTarget.Emulator(current);
             prepared = await _runAdapters.PrepareAsync(
@@ -1589,25 +1686,30 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         {
             prepared?.Dispose();
 
-            if (startedByUs &&
-                !queueCt.IsCancellationRequested &&
-                !string.Equals(resolveNextEmulatorKey(), instance.InstanceKey, StringComparison.OrdinalIgnoreCase))
+            if (!queueCt.IsCancellationRequested &&
+                !string.Equals(resolveNextEmulatorKey(), instance.InstanceKey, StringComparison.OrdinalIgnoreCase) &&
+                ownedEmulators.Remove(instance.InstanceKey, out var owned))
             {
-                try
-                {
-                    script.StatusMessage = Loc.Format("Main_QueueStoppingEmulator", stepPrefix, label);
-                    var stopped = await _emulatorManager.StopInstanceAsync(
-                        instance,
-                        status => Dispatcher.UIThread.Post(() =>
-                            EmulatorVm.UpdateInstanceInfo(instance with { Status = status })),
-                        CancellationToken.None);
-                    Dispatcher.UIThread.Post(() => EmulatorVm.UpdateInstanceInfo(stopped));
-                }
-                catch (Exception ex)
-                {
-                    _logHub.LogWarning(script.Id, $"关闭模拟器「{label}」时出现异常: {ex.Message}", "模拟器");
-                }
+                script.StatusMessage = Loc.Format("Main_QueueStoppingEmulator", stepPrefix, label);
+                await StopQueueEmulatorAsync(owned, script.Id);
             }
+        }
+    }
+
+    private async Task StopQueueEmulatorAsync(EmulatorInstanceInfo instance, string scriptId)
+    {
+        try
+        {
+            var stopped = await _emulatorManager.StopInstanceAsync(
+                instance,
+                status => Dispatcher.UIThread.Post(() =>
+                    EmulatorVm.UpdateInstanceInfo(instance with { Status = status })),
+                CancellationToken.None);
+            Dispatcher.UIThread.Post(() => EmulatorVm.UpdateInstanceInfo(stopped));
+        }
+        catch (Exception ex)
+        {
+            _logHub.LogWarning(scriptId, $"关闭模拟器「{instance.BrandName} #{instance.Index}」时出现异常: {ex.Message}", "模拟器");
         }
     }
 

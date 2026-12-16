@@ -3,6 +3,17 @@ using System.Text.Json.Serialization;
 
 namespace ScriptManager.Core.Models;
 
+[Flags]
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum QueueEnvironment
+{
+    None = 0,
+    MainDesktop = 1,
+    Emulator = 2,
+    ChildSession = 4,
+    All = MainDesktop | Emulator | ChildSession
+}
+
 /// <summary>What to do with this PC once the queue has finished.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum PostQueuePowerAction
@@ -47,6 +58,19 @@ public sealed class SchedulingSettings
 {
     public List<ScheduledRunTime> Times { get; set; } = new();
 
+    public bool ParallelExecution { get; set; }
+    public QueueEnvironment ParallelEnvironments { get; set; } = QueueEnvironment.All;
+
+    [JsonIgnore]
+    public QueueEnvironment ActiveParallelEnvironments =>
+        ParallelExecution && IsValidSelection(ParallelEnvironments) ? ParallelEnvironments : QueueEnvironment.None;
+
+    public static bool IsValidSelection(QueueEnvironment selection) =>
+        selection is QueueEnvironment.All
+            or (QueueEnvironment.MainDesktop | QueueEnvironment.Emulator)
+            or (QueueEnvironment.MainDesktop | QueueEnvironment.ChildSession)
+            or (QueueEnvironment.Emulator | QueueEnvironment.ChildSession);
+
     /// <summary>Wake this PC from sleep or hibernation shortly before each scheduled run.</summary>
     public bool WakeToRun { get; set; }
 
@@ -73,6 +97,8 @@ public sealed class SchedulingSettings
     public SchedulingSettings Clone() => new()
     {
         Times = Times?.Select(t => t.Clone()).ToList() ?? new(),
+        ParallelExecution = ParallelExecution,
+        ParallelEnvironments = ParallelEnvironments,
         WakeToRun = WakeToRun,
         WakeLeadMinutes = WakeLeadMinutes,
         PowerAction = PowerAction,

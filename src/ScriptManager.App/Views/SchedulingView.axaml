@@ -179,6 +179,31 @@
                 </StackPanel>
             </Border>
 
+            <Border Classes="card">
+                <StackPanel Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding [Sched_Parallel], Source={x:Static loc:Loc.Instance}}" Classes="section-title" />
+                            <TextBlock Text="{Binding [Sched_ParallelDesc], Source={x:Static loc:Loc.Instance}}" Classes="muted" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" MinWidth="0" VerticalAlignment="Center"
+                                      AutomationProperties.Name="{Binding [Sched_Parallel], Source={x:Static loc:Loc.Instance}}"
+                                      IsChecked="{Binding ParallelExecution}" />
+                    </Grid>
+                    <StackPanel Spacing="6" IsVisible="{Binding ParallelExecution}">
+                        <WrapPanel>
+                            <CheckBox Margin="0,0,20,0" Content="{Binding [Common_MainDesktop], Source={x:Static loc:Loc.Instance}}"
+                                      IsChecked="{Binding ParallelMainDesktop, Mode=TwoWay}" IsEnabled="{Binding CanToggleMainDesktop}" />
+                            <CheckBox Margin="0,0,20,0" Content="{Binding [Nav_Emulator], Source={x:Static loc:Loc.Instance}}"
+                                      IsChecked="{Binding ParallelEmulator, Mode=TwoWay}" IsEnabled="{Binding CanToggleEmulator}" />
+                            <CheckBox Content="{Binding [Common_ChildSession], Source={x:Static loc:Loc.Instance}}"
+                                      IsChecked="{Binding ParallelChildSession, Mode=TwoWay}" IsEnabled="{Binding CanToggleChildSession}" />
+                        </WrapPanel>
+                        <TextBlock Text="{Binding [Sched_ParallelHint], Source={x:Static loc:Loc.Instance}}" Classes="muted" TextWrapping="Wrap" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
             <!-- After the queue -->
             <Border Classes="card">
                 <StackPanel Spacing="12">

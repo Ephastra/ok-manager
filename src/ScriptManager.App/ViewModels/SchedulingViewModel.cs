@@ -145,6 +145,61 @@ public partial class SchedulingViewModel : ViewModelBase
         _ => Loc.Get("Sched_WakeTimersUnknown")
     };
 
+    [ObservableProperty]
+    private bool _parallelExecution;
+
+    private QueueEnvironment _parallelEnvironments = QueueEnvironment.All;
+
+    public bool ParallelMainDesktop
+    {
+        get => _parallelEnvironments.HasFlag(QueueEnvironment.MainDesktop);
+        set => SetParallelEnvironment(QueueEnvironment.MainDesktop, value);
+    }
+
+    public bool ParallelEmulator
+    {
+        get => _parallelEnvironments.HasFlag(QueueEnvironment.Emulator);
+        set => SetParallelEnvironment(QueueEnvironment.Emulator, value);
+    }
+
+    public bool ParallelChildSession
+    {
+        get => _parallelEnvironments.HasFlag(QueueEnvironment.ChildSession);
+        set => SetParallelEnvironment(QueueEnvironment.ChildSession, value);
+    }
+
+    public bool CanToggleMainDesktop => !ParallelMainDesktop || _parallelEnvironments == QueueEnvironment.All;
+    public bool CanToggleEmulator => !ParallelEmulator || _parallelEnvironments == QueueEnvironment.All;
+    public bool CanToggleChildSession => !ParallelChildSession || _parallelEnvironments == QueueEnvironment.All;
+
+    private void UpdateParallelEnvironments(QueueEnvironment selection)
+    {
+        _parallelEnvironments = selection;
+        OnPropertyChanged(nameof(ParallelMainDesktop));
+        OnPropertyChanged(nameof(ParallelEmulator));
+        OnPropertyChanged(nameof(ParallelChildSession));
+        OnPropertyChanged(nameof(CanToggleMainDesktop));
+        OnPropertyChanged(nameof(CanToggleEmulator));
+        OnPropertyChanged(nameof(CanToggleChildSession));
+    }
+
+    private async void SetParallelEnvironment(QueueEnvironment environment, bool enabled)
+    {
+        var selection = enabled ? _parallelEnvironments | environment : _parallelEnvironments & ~environment;
+        if (_isLoading || selection == _parallelEnvironments || !SchedulingSettings.IsValidSelection(selection)) return;
+        UpdateParallelEnvironments(selection);
+        _appState.Scheduling.ParallelEnvironments = selection;
+        await SaveSettingsAsync();
+    }
+
+    async partial void OnParallelExecutionChanged(bool value)
+    {
+        if (_isLoading) return;
+        _appState.Scheduling.ParallelExecution = value;
+        _appState.Scheduling.ParallelEnvironments = _parallelEnvironments;
+        await SaveSettingsAsync();
+    }
+
     // ---- After the queue ----
 
     [ObservableProperty]
@@ -263,6 +318,9 @@ public partial class SchedulingViewModel : ViewModelBase
             AutoStartWithWindows = _appState.AutoStartWithWindows;
             SelectedAutoRunOption = AutoRunOptions.FirstOrDefault(o => o.Mode == _appState.QueueAutoRunMode) ?? AutoRunOptions[0];
             WakeToRun = s.WakeToRun;
+            ParallelExecution = s.ActiveParallelEnvironments != QueueEnvironment.None;
+            UpdateParallelEnvironments(SchedulingSettings.IsValidSelection(s.ParallelEnvironments)
+                ? s.ParallelEnvironments : QueueEnvironment.All);
             SelectedWakeLead = Closest(WakeLeadOptions, s.WakeLeadMinutes, o => o.Value);
             SelectedPowerAction = PowerActions.FirstOrDefault(o => o.Action == s.PowerAction) ?? PowerActions[0];
             PowerActionOnlyAfterAutoRun = s.PowerActionOnlyAfterAutoRun;

@@ -110,6 +110,8 @@ public sealed class SchedulingTests
         var state = new AppState();
         state.Scheduling.Times.Add(At("06:15", DayOfWeek.Monday, DayOfWeek.Friday));
         state.Scheduling.WakeToRun = true;
+        state.Scheduling.ParallelExecution = true;
+        state.Scheduling.ParallelEnvironments = QueueEnvironment.MainDesktop | QueueEnvironment.ChildSession;
         state.Scheduling.PowerAction = PostQueuePowerAction.Hibernate;
         state.Scheduling.LastFiredSlot = "2026-12-07T06:15";
 
@@ -123,6 +125,8 @@ public sealed class SchedulingTests
         Assert.Equal("06:15", entry.Time);
         Assert.Equal(new[] { DayOfWeek.Monday, DayOfWeek.Friday }, entry.Days);
         Assert.True(loaded.Scheduling.WakeToRun);
+        Assert.Equal(QueueEnvironment.MainDesktop | QueueEnvironment.ChildSession,
+            loaded.Scheduling.ActiveParallelEnvironments);
         Assert.Equal(PostQueuePowerAction.Hibernate, loaded.Scheduling.PowerAction);
         Assert.Equal("2026-12-07T06:15", loaded.Scheduling.LastFiredSlot);
     }

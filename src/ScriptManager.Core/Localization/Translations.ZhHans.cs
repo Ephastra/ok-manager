@@ -770,6 +770,10 @@ internal static partial class Translations
         ["Sched_WakeTimersEnableFailed"] = "无法开启唤醒定时器: {0}",
         ["Sched_WakeSyncFailed"] = "无法设置唤醒任务: {0}",
         ["Sched_WakeNote"] = "在已登录 Windows 时，可从睡眠和休眠中唤醒；已关机的电脑无法唤醒。部分电脑还需在 BIOS 中允许定时唤醒。",
+        ["Sched_Parallel"] = "并行执行",
+        ["Sched_ParallelDesc"] = "选择两到三个运行位置并行执行。每个位置按卡片顺序逐个运行项目。",
+        ["Sched_ParallelHint"] = "只要项目包含未勾选的运行位置，整个项目就会在并行任务结束后依次执行。设置从下次队列开始生效。",
+        ["Main_ParallelRunning"] = "并行执行中 · {0}",
         ["Sched_AfterTitle"] = "队列完成后",
         ["Sched_AfterDesc"] = "队列中的所有项目运行完毕后，电脑要做什么。",
         ["Sched_Power_None"] = "不操作",

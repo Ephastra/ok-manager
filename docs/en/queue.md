@@ -2,7 +2,7 @@
 
 ## Run queue
 
-Click "Start Queue" to run the queued projects in card order. Projects completed in the queue today are skipped.
+By default, Start Queue runs the queued projects in card order. Projects completed in the queue today are skipped.
 
 - **Open UI** opens the app for setup. Custom scripts show **Launch**. Both use the child session when selected and the main desktop otherwise. Hover over the button to check where the app will open.
 - **Run task** runs the selected task on the chosen desktop, child session or emulator. Multiple targets run in the order shown. Manual runs leave today's queue progress unchanged.
@@ -31,6 +31,14 @@ Automatic runs and the power action are set on the "Scheduling" page; the queue 
 | When OK-Manager starts | Start with Windows, and running the queue after the app starts or after the PC has been idle for 15 minutes (at most once a day) |
 | Wake this PC | Wakes the PC from sleep or hibernation a few minutes before each scheduled run. Windows wake timers must be allowed; the page shows whether they are and can turn them on. A PC that is shut down cannot be woken |
 | After the queue finishes | Do nothing, sleep, hibernate or shut down, after a countdown you can cancel. It can be limited to automatic runs, so a queue you start yourself never turns the PC off |
+
+### Parallel execution
+
+In **Scheduling**, turn on **Parallel execution** and select two or three environments. This applies to the next manual or automatic queue. Each environment runs one project at a time in card order. All emulator instances share one queue.
+
+For example, set ALAS to an emulator and OK-WW and OK-AP to the child session. Select **Emulators** and **Child Session**. OK-Manager connects the child session first, then runs OK-WW followed by OK-AP while ALAS runs. If ALAS starts the emulator itself and its target is Main Desktop, select **Main Desktop** instead of **Emulators**.
+
+A project with multiple targets reserves all its environments and runs its targets in the configured order. Projects with any unchecked environment run sequentially after the parallel projects finish. Queue result notifications and power actions wait for all projects to finish.
 
 ## Tray and startup
 

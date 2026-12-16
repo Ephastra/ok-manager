@@ -770,6 +770,10 @@ internal static partial class Translations
         ["Sched_WakeTimersEnableFailed"] = "Could not allow wake timers: {0}",
         ["Sched_WakeSyncFailed"] = "Could not set up the wake task: {0}",
         ["Sched_WakeNote"] = "Works from sleep and hibernation while you are signed in to Windows; a PC that is shut down cannot be woken. Some PCs also need wake timers allowed in the BIOS.",
+        ["Sched_Parallel"] = "Parallel execution",
+        ["Sched_ParallelDesc"] = "Choose two or three environments to run at the same time. Each runs one project at a time in card order.",
+        ["Sched_ParallelHint"] = "Projects that use any unchecked environment run one at a time afterwards. Changes apply to the next queue.",
+        ["Main_ParallelRunning"] = "Running in parallel · {0}",
         ["Sched_AfterTitle"] = "After the queue finishes",
         ["Sched_AfterDesc"] = "What to do with this PC once every queued project has run.",
         ["Sched_Power_None"] = "Do nothing",
