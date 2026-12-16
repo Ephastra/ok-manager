@@ -3,6 +3,14 @@
 Each release has a `## vX.Y.Z (YYYY-MM-DD)` section. The release workflow copies the section of the
 tagged version into the GitHub release notes, and OK-Manager shows it as the update notes.
 
+## v0.1.51 (2026-12-17)
+- In a Child Session, OK-Manager restores a game window that shrinks vertically after being fitted to the screen. The queue stops MaaEnd when it aborts over an invalid resolution. Run reports distinguish timeouts from manual stops (#90).
+- OK-WW login timeouts and Daily Task exceptions now count as failures even when the launcher exits with code 0 (#91).
+- If the active BetterGI profile leaves the app open, OK-Manager warns you and waits 30 seconds after One-Dragon ends before stopping the remaining process tree. This can also close the game. Explicit subtask failures and unclaimed daily rewards still count as failures (#86).
+- MAA combat progress in `debug/gui.log` now counts as activity when checking for stalls (#89).
+- Choose an individual March 7th Assistant task for manual and queued runs. The catalog now includes OK-SP for Silver Palace and links to project websites.
+- Chinese characters now use Chinese fonts before falling back to system fonts.
+
 ## v0.1.50 (2026-12-16)
 - If Direct view stops updating, the Child Session preview switches to Remote Desktop after about five seconds. OK-Manager retries capture even when the mouse is still and restores Direct view when fresh frames arrive (#54).
 - In Scheduling, turn on Parallel execution to run projects on the main desktop, in emulators and in a Child Session at the same time. Each selected environment runs one project at a time in queue order (#57, #84).
