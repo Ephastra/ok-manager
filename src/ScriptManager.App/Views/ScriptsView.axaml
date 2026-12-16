@@ -578,6 +578,17 @@
                                                         <TextBlock Text="GitHub" VerticalAlignment="Center" />
                                                     </StackPanel>
                                                 </Button>
+                                                <Button Classes="footer-action"
+                                                        IsVisible="{Binding Manifest.OfficialWebsite, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                                        ToolTip.Tip="{Binding Manifest.OfficialWebsiteUrl}"
+                                                        AutomationProperties.Name="{Binding [Scripts_OfficialWebsite], Source={x:Static loc:Loc.Instance}}"
+                                                        Command="{Binding $parent[UserControl].((vm:ScriptsViewModel)DataContext).OpenOfficialWebsiteCommand}"
+                                                        CommandParameter="{Binding Manifest}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                                        <PathIcon Width="13" Height="13" Data="{StaticResource GlobeIcon}" />
+                                                        <TextBlock Text="{Binding [Scripts_OfficialWebsite], Source={x:Static loc:Loc.Instance}}" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </Button>
                                                 <Border Classes="v-divider" Background="{DynamicResource ProjectStroke}" Height="16" Margin="5,0" />
                                                 <Button Classes="footer-action danger"
                                                         IsEnabled="{Binding CanRemove}"
@@ -653,6 +664,14 @@
                                                 <StackPanel Grid.Column="1" Spacing="3">
                                                     <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="4">
                                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                        <Button Classes="footer-action" Padding="5" MinHeight="24" VerticalAlignment="Center"
+                                                                IsVisible="{Binding Manifest.OfficialWebsite, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                                                ToolTip.Tip="{Binding [Scripts_OfficialWebsite], Source={x:Static loc:Loc.Instance}}"
+                                                                AutomationProperties.Name="{Binding [Scripts_OfficialWebsite], Source={x:Static loc:Loc.Instance}}"
+                                                                Command="{Binding $parent[UserControl].((vm:ScriptsViewModel)DataContext).OpenOfficialWebsiteCommand}"
+                                                                CommandParameter="{Binding Manifest}">
+                                                            <PathIcon Width="14" Height="14" Data="{StaticResource GlobeIcon}" />
+                                                        </Button>
                                                         <Border Classes="badge" VerticalAlignment="Center" IsVisible="{Binding HasBadge}">
                                                             <TextBlock Text="{Binding BadgeText}" FontSize="11" FontWeight="SemiBold" />
                                                         </Border>

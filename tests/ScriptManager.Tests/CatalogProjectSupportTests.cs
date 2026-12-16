@@ -29,6 +29,37 @@ public sealed class CatalogProjectSupportTests : IDisposable
     }
 
     [Fact]
+    public void OfficialWebsites_AreSeparateFromGitHubLinks()
+    {
+        var catalog = LoadCatalog();
+        foreach (var project in catalog.Where(m => m.OfficialWebsiteUrl is not null))
+        {
+            Assert.NotNull(project.OfficialWebsite);
+            Assert.NotEqual("github.com", project.OfficialWebsite.Host);
+            Assert.NotEqual(project.HomepageUrl, project.OfficialWebsite.AbsoluteUri);
+        }
+
+        var maaend = catalog.Single(m => m.Id == "maaend");
+        Assert.Equal("https://github.com/MaaEnd/MaaEnd", maaend.HomepageUrl);
+        Assert.Equal("https://maaend.com/", maaend.OfficialWebsite?.AbsoluteUri);
+        var whimbox = catalog.Single(m => m.Id == "whimbox");
+        Assert.Equal("https://github.com/nikkigallery/Whimbox", whimbox.HomepageUrl);
+        Assert.Equal("https://nikkigallery.vip/whimbox/", whimbox.OfficialWebsite?.AbsoluteUri);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("docs/guide")]
+    [InlineData("http://example.org/")]
+    [InlineData("file:///C:/example.exe")]
+    public void OfficialWebsite_RequiresAnAbsoluteHttpsUrl(string? url)
+    {
+        var manifest = new ScriptManifest { HomepageUrl = "https://github.com/sample/project", OfficialWebsiteUrl = url };
+        Assert.Null(manifest.OfficialWebsite);
+    }
+
+    [Fact]
     public void MaaEndAndWhimbox_SupportChildSessionByDefault()
     {
         var catalog = LoadCatalog();

@@ -151,6 +151,16 @@ public sealed class ScriptManifest
                 ? null
                 : Path.GetFullPath(Path.Combine(Path.GetDirectoryName(ManifestPath)!, Icon));
     public string? HomepageUrl { get; set; }
+
+    /// <summary>Optional official site or documentation, separate from the GitHub repository.</summary>
+    public string? OfficialWebsiteUrl { get; set; }
+
+    [JsonIgnore]
+    public Uri? OfficialWebsite => Uri.TryCreate(OfficialWebsiteUrl, UriKind.Absolute, out var uri) &&
+                                   uri.Scheme == Uri.UriSchemeHttps
+        ? uri
+        : null;
+
     public NetdiskShareLinks? ShareLinks { get; set; }
     public DownloadSource Source { get; set; } = new();
 

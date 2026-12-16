@@ -505,6 +505,22 @@ public partial class ScriptsViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    private async Task OpenOfficialWebsiteAsync(ScriptManifest? manifest)
+    {
+        if (manifest?.OfficialWebsite is not { } website) return;
+
+        try
+        {
+            BrowserLauncher.OpenUrl(website.AbsoluteUri);
+        }
+        catch (Exception)
+        {
+            if (AlertHandler is not null)
+                await AlertHandler(Loc.Get("Scripts_OfficialWebsite"), Loc.Format("About_LinkFailed", website.AbsoluteUri));
+        }
+    }
+
+    [RelayCommand]
     private void OpenShareLink(string? link)
     {
         if (!Uri.TryCreate(link, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)

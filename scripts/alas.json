@@ -13,6 +13,7 @@
   "category": "游戏自动化",
   "icon": "icons/alas.png",
   "homepageUrl": "https://github.com/LmeSzinc/AzurLaneAutoScript",
+  "officialWebsiteUrl": "https://alas.azurlane.cloud/",
   "sources": [
     {
       "type": "GitHubRelease",

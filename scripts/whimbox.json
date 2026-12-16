@@ -12,7 +12,8 @@
   },
   "category": "游戏自动化",
   "icon": "icons/whimbox.png",
-  "homepageUrl": "https://nikkigallery.vip/whimbox/",
+  "homepageUrl": "https://github.com/nikkigallery/Whimbox",
+  "officialWebsiteUrl": "https://nikkigallery.vip/whimbox/",
   "sources": [
     {
       "type": "GitHubRelease",

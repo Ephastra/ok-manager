@@ -277,6 +277,7 @@ internal static partial class Translations
         ["Main_QueueUpdating"] = "正在更新「{0}」...",
         ["Scripts_More"] = "更多",
         ["Scripts_OpenHomepage"] = "在 GitHub 上打开项目主页",
+        ["Scripts_OfficialWebsite"] = "官网",
         ["Queue_StopBtn"] = "停止队列",
         ["Queue_StoppingBtn"] = "正在停止…",
         ["Queue_StartTip"] = "按列表顺序运行已加入队列的项目",

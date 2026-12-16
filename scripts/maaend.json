@@ -12,7 +12,8 @@
   },
   "category": "游戏自动化",
   "icon": "icons/maaend.png",
-  "homepageUrl": "https://maaend.com/",
+  "homepageUrl": "https://github.com/MaaEnd/MaaEnd",
+  "officialWebsiteUrl": "https://maaend.com/",
   "sources": [
     {
       "type": "MirrorChyan",

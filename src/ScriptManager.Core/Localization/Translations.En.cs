@@ -277,6 +277,7 @@ internal static partial class Translations
         ["Main_QueueUpdating"] = "Updating \"{0}\" before queue...",
         ["Scripts_More"] = "More",
         ["Scripts_OpenHomepage"] = "Open the project page on GitHub",
+        ["Scripts_OfficialWebsite"] = "Official website",
         ["Queue_StopBtn"] = "Stop Queue",
         ["Queue_StoppingBtn"] = "Stopping…",
         ["Queue_StartTip"] = "Run the projects in the queue in list order",
