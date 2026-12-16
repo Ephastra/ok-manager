@@ -70,7 +70,7 @@ public sealed class DefaultEmulatorCliRunner : IEmulatorCliRunner
 
         try
         {
-            await process.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
+            await process.WaitForProcessExitOnlyAsync(timeoutCts.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -80,8 +80,12 @@ public sealed class DefaultEmulatorCliRunner : IEmulatorCliRunner
             throw;
         }
 
-        process.WaitForExit();
-        return new ProcessResult(process.ExitCode, stdout.ToString().TrimEnd(), stderr.ToString().TrimEnd());
+        // A helper started by the manager can inherit its pipes and outlive the command.
+        await process.DrainOutputAndCancelAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(false);
+        string output, error;
+        lock (stdout) output = stdout.ToString().TrimEnd();
+        lock (stderr) error = stderr.ToString().TrimEnd();
+        return new ProcessResult(process.ExitCode, output, error);
     }
 }
 
@@ -328,7 +332,17 @@ public sealed partial class EmulatorManagerService
         if (!emu.SupportsInstanceControl)
             throw new NotSupportedException($"暂不支持直接控制「{instance.BrandName}」实例。");
 
-        var current = await GetInstanceStatusAsync(instance, ct).ConfigureAwait(false) ?? instance;
+        EmulatorInstanceInfo current;
+        try
+        {
+            current = await GetInstanceStatusAsync(instance, ct).ConfigureAwait(false) ?? instance;
+        }
+        catch (TimeoutException ex) when (instance.Type == EmulatorType.MuMu)
+        {
+            // The queue's original snapshot can still say Offline even though we just ran on this instance.
+            _logHub?.LogWarning(LogScriptId, $"停止 {instance.BrandName} #{instance.Index} 前查询状态超时，继续发送关闭命令。{ex.Message}", LogSource);
+            current = instance with { Status = EmulatorInstanceStatus.Unknown };
+        }
         if (current.Status == EmulatorInstanceStatus.Offline)
         {
             _logHub?.LogInfo(LogScriptId, $"{instance.BrandName} 实例 #{instance.Index}（{instance.Name}）已处于停止状态。", LogSource);
@@ -338,21 +352,7 @@ public sealed partial class EmulatorManagerService
         _logHub?.LogInfo(LogScriptId, $"正在停止 {instance.BrandName} 实例 #{instance.Index}（{instance.Name}）...", LogSource);
         onStatusChanged?.Invoke(EmulatorInstanceStatus.Stopping);
 
-        ProcessResult stopResult = instance.Type switch
-        {
-            EmulatorType.MuMu => await RunManagerAsync(emu, ["control", "-v", instance.Index, "shutdown"], ct).ConfigureAwait(false),
-            EmulatorType.LDPlayer => await RunManagerAsync(emu, ["quit", "--index", instance.Index], ct).ConfigureAwait(false),
-            _ => throw new NotSupportedException($"不支持的模拟器类型: {instance.Type}")
-        };
-
-        if (stopResult.ExitCode != 0)
-        {
-            var detail = string.IsNullOrWhiteSpace(stopResult.CombinedOutput)
-                ? $"退出码 {stopResult.ExitCode}"
-                : stopResult.CombinedOutput;
-            _logHub?.LogError(LogScriptId, $"停止 {instance.BrandName} #{instance.Index} 失败: {detail}", LogSource);
-            throw new InvalidOperationException($"停止模拟器失败: {detail}");
-        }
+        var retryIfOnline = !await SendStopCommandAsync(emu, instance.Index, ct).ConfigureAwait(false);
 
         var deadline = DateTimeOffset.UtcNow + _operationTimeout;
         var last = current;
@@ -363,43 +363,75 @@ public sealed partial class EmulatorManagerService
             ct.ThrowIfCancellationRequested();
             await Task.Delay(_pollInterval, ct).ConfigureAwait(false);
 
+            EmulatorInstanceInfo? polled;
             try
             {
-                var polled = await GetInstanceStatusAsync(instance, ct).ConfigureAwait(false);
-                if (polled is not null)
-                {
-                    last = polled;
-                    if (polled.Status == EmulatorInstanceStatus.Offline)
-                    {
-                        // MuMu can momentarily report offline then revert to a stale online snapshot;
-                        // require consecutive offline readings for MuMuCloseSettleDuration (from AUTO-MAS).
-                        if (instance.Type == EmulatorType.MuMu && _mumuCloseSettle > TimeSpan.Zero)
-                        {
-                            offlineSince ??= DateTimeOffset.UtcNow;
-                            if (DateTimeOffset.UtcNow - offlineSince.Value < _mumuCloseSettle)
-                                continue;
-                        }
-
-                        onStatusChanged?.Invoke(EmulatorInstanceStatus.Offline);
-                        _logHub?.LogInfo(LogScriptId, $"{instance.BrandName} 实例 #{instance.Index}（{polled.Name}）已停止。", LogSource);
-                        return polled;
-                    }
-                    else
-                    {
-                        offlineSince = null;
-                    }
-                }
+                polled = await GetInstanceStatusAsync(instance, ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
+                offlineSince = null;
                 _logHub?.LogWarning(LogScriptId, $"等待 {instance.BrandName} #{instance.Index} 停止时查询状态失败: {ex.Message}", LogSource);
+                continue;
             }
+
+            if (polled is null) continue;
+            last = polled;
+            if (polled.Status != EmulatorInstanceStatus.Offline)
+            {
+                offlineSince = null;
+                if (retryIfOnline && polled.Status == EmulatorInstanceStatus.Online)
+                {
+                    retryIfOnline = false;
+                    _logHub?.LogWarning(LogScriptId, $"{instance.BrandName} #{instance.Index} 仍在线，重试一次关闭命令。", LogSource);
+                    await SendStopCommandAsync(emu, instance.Index, ct).ConfigureAwait(false);
+                }
+                continue;
+            }
+
+            // MuMu can momentarily report offline before reverting to a stale online snapshot.
+            if (instance.Type == EmulatorType.MuMu && _mumuCloseSettle > TimeSpan.Zero)
+            {
+                offlineSince ??= DateTimeOffset.UtcNow;
+                if (DateTimeOffset.UtcNow - offlineSince.Value < _mumuCloseSettle)
+                    continue;
+            }
+
+            onStatusChanged?.Invoke(EmulatorInstanceStatus.Offline);
+            _logHub?.LogInfo(LogScriptId, $"{instance.BrandName} 实例 #{instance.Index}（{polled.Name}）已停止。", LogSource);
+            return polled;
         }
 
-        if (last.Status == EmulatorInstanceStatus.Offline)
-            return last;
-
         throw new TimeoutException($"等待 {instance.BrandName} 实例 #{instance.Index} 停止超时（当前状态: {last.Status}）。");
+    }
+
+    private async Task<bool> SendStopCommandAsync(DetectedEmulator emu, string index, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        ProcessResult result;
+        try
+        {
+            result = emu.Type switch
+            {
+                EmulatorType.MuMu => await RunManagerAsync(emu, ["control", "-v", index, "shutdown"], ct).ConfigureAwait(false),
+                EmulatorType.LDPlayer => await RunManagerAsync(emu, ["quit", "--index", index], ct).ConfigureAwait(false),
+                _ => throw new NotSupportedException($"不支持的模拟器类型: {emu.Type}")
+            };
+        }
+        catch (TimeoutException ex) when (emu.Type == EmulatorType.MuMu)
+        {
+            // The manager may already have delivered shutdown. Check before sending it again.
+            _logHub?.LogWarning(LogScriptId, $"{emu.BrandName} #{index} 关闭命令超时，将核实实例状态。{ex.Message}", LogSource);
+            return false;
+        }
+
+        if (result.ExitCode == 0) return true;
+
+        var detail = string.IsNullOrWhiteSpace(result.CombinedOutput)
+            ? $"退出码 {result.ExitCode}"
+            : result.CombinedOutput;
+        _logHub?.LogError(LogScriptId, $"停止 {emu.BrandName} #{index} 失败: {detail}", LogSource);
+        throw new InvalidOperationException($"停止模拟器失败: {detail}");
     }
 
     private async Task<string?> TryReadVersionAsync(DetectedEmulator emulator, CancellationToken ct)

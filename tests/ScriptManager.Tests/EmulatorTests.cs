@@ -183,6 +183,60 @@ public sealed class EmulatorTests : IDisposable
     }
 
     [Fact]
+    public async Task EmulatorCli_ReturnsManagerOutputWhenChildKeepsPipesOpen()
+    {
+        var result = await new DefaultEmulatorCliRunner().RunAsync(
+            "cmd.exe", ["/D", "/C", "echo MANAGER_OUTPUT & start /B ping -n 7 127.0.0.1 & exit /B 7"],
+            _tempRoot, TimeSpan.FromSeconds(4));
+
+        Assert.Equal(7, result.ExitCode);
+        Assert.Contains("MANAGER_OUTPUT", result.StdOut);
+    }
+
+    [Theory]
+    [InlineData(true, false, 1)]  // The initial info query times out before shutdown.
+    [InlineData(false, true, 1)]  // Shutdown took effect even though the command timed out.
+    [InlineData(false, false, 2)] // Still online after the timeout, retry once.
+    public async Task StopMuMuInstance_RecoversFromManagerTimeout(
+        bool infoTimeout, bool stoppedOnTimeout, int expectedShutdownCount)
+    {
+        var cli = new FakeCliRunner();
+        var shutdownCount = 0;
+        cli.Handler = (_, args) =>
+        {
+            switch (string.Join(' ', args))
+            {
+                case "info -v 1":
+                    if (infoTimeout && shutdownCount == 0)
+                        throw new TimeoutException();
+                    var online = shutdownCount == 0 || (!infoTimeout && !stoppedOnTimeout && shutdownCount == 1);
+                    var json = $$"""{"index":1,"name":"MuMu","is_android_started":{{(online ? "true" : "false")}}}""";
+                    return new ProcessResult(0, json, "");
+                case "control -v 1 shutdown":
+                    if (++shutdownCount == 1 && !infoTimeout)
+                        throw new TimeoutException();
+                    return new ProcessResult(0, "ok", "");
+                default:
+                    throw new InvalidOperationException("Unexpected command");
+            }
+        };
+
+        var service = new EmulatorManagerService(new EmulatorDiscoveryService(), cliRunner: cli,
+            operationTimeout: TimeSpan.FromSeconds(2), pollInterval: TimeSpan.FromMilliseconds(1),
+            mumuCloseSettle: TimeSpan.Zero);
+        // The queue passes the instance as scanned before it was started.
+        var instance = new EmulatorInstanceInfo("mumu", EmulatorType.MuMu, "MuMu", @"C:\MuMu\MuMuManager.exe",
+            "1", "MuMu", EmulatorInstanceStatus.Offline, "127.0.0.1:16416");
+
+        var stopped = await service.StopInstanceAsync(instance);
+
+        Assert.Equal(EmulatorInstanceStatus.Offline, stopped.Status);
+        Assert.Equal(expectedShutdownCount, shutdownCount);
+        Assert.All(cli.Invocations, command => Assert.True(command is "info -v 1" or "control -v 1 shutdown"));
+        Assert.Equal("info -v 1", cli.Invocations.Last());
+    }
+
+    [Fact]
     public async Task StartAndStopLDPlayerInstance_InvokesExpectedCommandsAndPollsStatus()
     {
         var cli = new FakeCliRunner();
