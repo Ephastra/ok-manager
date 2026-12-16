@@ -589,7 +589,7 @@ internal static class Program
     private static readonly object _captureLock = new();
     private static string? _directViewStreamName; // the stream the host asked for; null while direct view is off
 
-    private static void StartDirectView(string streamName, int attempt = 1)
+    private static void StartDirectView(string streamName, int attempt = 1, bool allowStallRestart = true)
     {
         const int maxAttempts = 10;
         lock (_captureLock)
@@ -598,7 +598,7 @@ internal static class Program
             if (_directView is not null || _directViewStreamName != streamName) return;
             try
             {
-                var streamer = DirectViewStreamer.Start(streamName, SendChildSessionLog);
+                var streamer = DirectViewStreamer.Start(streamName, SendChildSessionLog, allowStallRestart);
                 streamer.Lost += reason => RestartDirectView(streamer, streamName, reason);
                 _directView = streamer;
                 SendSessionGpu(streamer.AdapterName); // the display may have moved to another GPU
@@ -614,7 +614,7 @@ internal static class Program
                 if (attempt >= maxAttempts) return;
             }
         }
-        _ = Task.Delay(2000).ContinueWith(_ => StartDirectView(streamName, attempt + 1), TaskScheduler.Default);
+        _ = Task.Delay(2000).ContinueWith(_ => StartDirectView(streamName, attempt + 1, allowStallRestart), TaskScheduler.Default);
     }
 
     /// <summary>Starts a fresh capture when the running one stopped working (unless direct view was turned off).</summary>
@@ -623,17 +623,13 @@ internal static class Program
         lock (_captureLock)
         {
             if (!ReferenceEquals(_directView, lost)) return;
-            SendChildSessionLog($"直连画面已重新开始捕获（{reason}）。");
             _directView = null;
-            try { lost.Dispose(); } catch { }
         }
+        // A stalled Windows capture may block in Close. Keep the pipe free to stop or replace this stream.
+        SendChildSessionLog($"直连画面捕获中断（{reason}），正在尝试重新捕获。");
+        try { lost.Dispose(); } catch { }
         Thread.Sleep(500); // let a display that is being re-created settle
-        lock (_captureLock)
-        {
-            // Turned off, or turned off and on again, meanwhile.
-            if (_directView is not null || _directViewStreamName != streamName) return;
-            StartDirectView(streamName);
-        }
+        StartDirectView(streamName, allowStallRestart: false);
     }
 
     private static void StopDirectView()

@@ -61,7 +61,7 @@ Set the project's run target to "Main Desktop" on its card. It then runs on your
 
 ### The preview freezes, but the run report shows the game running
 
-Turn off "Direct view" in the "Child Session" page's settings to use the Remote Desktop picture instead. The preview only changes what you see; it does not affect the scripts.
+After about five seconds without a new frame, the preview switches to the Remote Desktop picture. Direct view resumes when fresh frames arrive. If the preview keeps freezing, turn off "Direct view" in the Child Session settings. Switching the preview mode doesn't affect running scripts.
 
 ### Moving the mouse in the preview does not turn the game camera
 

@@ -21,12 +21,20 @@ namespace ScriptManager.Win32;
 /// </remarks>
 internal sealed unsafe class DirectViewSurface : Control
 {
-    private ChildSessionFrameBuffer? _buffer;
-    private Thread? _thread;
-    private volatile bool _stopping;
-    private nint _swapChainHwnd;
+    // A blocked Present may outlive Stop's join timeout. Keep the buffer and timestamps with their
+    // render loop so a late frame cannot bring a stopped stream back on top of RDP.
+    private sealed class RenderSession
+    {
+        public volatile bool Stopping;
+        public long LastPresentedMs = -1;
+    }
 
-    /// <summary>Raised on the render thread every 10 s with the frames drawn per second, and on errors.</summary>
+    private RenderSession? _session;
+    private Thread? _thread;
+    private readonly System.Windows.Forms.Timer _frameTimer = new() { Interval = 250 };
+    private bool _showingFrames;
+
+    /// <summary>Reports frame rate, rendering errors and fallback to Remote Desktop.</summary>
     public event Action<string>? DiagnosticLog;
 
     public DirectViewSurface()
@@ -36,9 +44,30 @@ internal sealed unsafe class DirectViewSurface : Control
         TabStop = false;
         BackColor = System.Drawing.Color.Black;
         Visible = false;
+        _frameTimer.Tick += (_, _) => UpdateFrameVisibility();
     }
 
     public bool IsRunning => _thread is not null;
+
+    // The agent can hang while tearing down a lost capture. Never wait for it (or the render thread)
+    // to tell us to uncover RDP. A quiet desktop can resume normally on its next frame.
+    private void UpdateFrameVisibility()
+    {
+        if (_session is not { } session) return;
+        var show = DirectViewWatchdog.ShouldShow(Interlocked.Read(ref session.LastPresentedMs), Environment.TickCount64);
+        if (show == _showingFrames) return;
+        _showingFrames = show;
+        Visible = show;
+        if (show)
+        {
+            if (IsAttachedInside) Reposition();
+            else BringToFront();
+        }
+        else
+        {
+            DiagnosticLog?.Invoke("直连画面未更新，已切回远程桌面画面。");
+        }
+    }
 
     private nint _container;
     private nint _inputWindow;
@@ -147,23 +176,24 @@ internal sealed unsafe class DirectViewSurface : Control
     public void Start(ChildSessionFrameBuffer buffer)
     {
         Stop();
-        _ = Handle;
-        _buffer = buffer;
-        _stopping = false;
-        _swapChainHwnd = Handle;
-        _thread = new Thread(RenderLoop) { IsBackground = true, Name = "DirectView-Render", Priority = ThreadPriority.AboveNormal };
+        var hwnd = Handle;
+        var session = _session = new RenderSession();
+        _thread = new Thread(() => RenderLoop(session, buffer, hwnd))
+            { IsBackground = true, Name = "DirectView-Render", Priority = ThreadPriority.AboveNormal };
         _thread.Start();
+        _frameTimer.Start();
     }
 
     public void Stop()
     {
-        if (_thread is null) return;
-        _stopping = true;
-        _thread.Join(3000);
-        _thread = null;
-        _buffer?.Dispose();
-        _buffer = null;
+        if (_session is null) return;
+        _frameTimer.Stop();
+        _session.Stopping = true;
+        _session = null;
+        _showingFrames = false;
         Visible = false;
+        _thread?.Join(3000);
+        _thread = null;
     }
 
     protected override void WndProc(ref Message m)
@@ -185,36 +215,42 @@ internal sealed unsafe class DirectViewSurface : Control
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) Stop();
+        if (disposing)
+        {
+            Stop();
+            _frameTimer.Dispose();
+        }
         base.Dispose(disposing);
     }
 
-    private void RenderLoop()
+    private void RenderLoop(RenderSession session, ChildSessionFrameBuffer buffer, nint hwnd)
     {
-        var buffer = _buffer!;
         nint device = 0, context = 0, swapChain = 0;
         int chainWidth = 0, chainHeight = 0;
         long lastSequence = 0, drawn = 0, lastDrawn = 0;
         var clock = Stopwatch.StartNew();
         var lastReport = clock.Elapsed;
-        var shown = false;
 
         try
         {
             Check(D3D11CreateDevice(0, 1, 0, 0x20, 0, 0, 7, out device, out _, out context), "D3D11CreateDevice");
 
-            while (!_stopping)
+            while (!session.Stopping)
             {
                 buffer.FrameEvent.WaitOne(100);
-                if (_stopping) break;
+                if (session.Stopping) break;
                 if (!buffer.TryGetLatest(out var sequence, out var slot, out var width, out var height, out var stride)
                     || sequence == lastSequence)
                     continue;
 
                 if (swapChain == 0 || width != chainWidth || height != chainHeight)
                 {
-                    if (swapChain != 0) Marshal.Release(swapChain);
-                    swapChain = CreateSwapChain(device, _swapChainHwnd, width, height);
+                    if (swapChain != 0)
+                    {
+                        Marshal.Release(swapChain);
+                        swapChain = 0;
+                    }
+                    swapChain = CreateSwapChain(device, hwnd, width, height);
                     chainWidth = width;
                     chainHeight = height;
                 }
@@ -239,24 +275,9 @@ internal sealed unsafe class DirectViewSurface : Control
 
                 lastSequence = sequence;
                 // Interval 0: a newer frame replaces one not yet shown instead of waiting for the next refresh.
-                ((delegate* unmanaged[Stdcall]<nint, uint, uint, int>)Vtbl(swapChain)[8])(swapChain, 0, 0);
+                Check(((delegate* unmanaged[Stdcall]<nint, uint, uint, int>)Vtbl(swapChain)[8])(swapChain, 0, 0), "Present");
+                Interlocked.Exchange(ref session.LastPresentedMs, Environment.TickCount64);
                 drawn++;
-
-                if (!shown)
-                {
-                    shown = true;
-                    try
-                    {
-                        BeginInvoke(() =>
-                        {
-                            if (_stopping) return;
-                            Visible = true;
-                            if (IsAttachedInside) Reposition();
-                            else BringToFront();
-                        });
-                    }
-                    catch { /* closing */ }
-                }
 
                 var now = clock.Elapsed;
                 if (now - lastReport >= TimeSpan.FromSeconds(10))
@@ -270,10 +291,11 @@ internal sealed unsafe class DirectViewSurface : Control
         catch (Exception ex)
         {
             DiagnosticLog?.Invoke($"直连画面绘制失败：{ex.Message}");
-            try { BeginInvoke(() => Visible = false); } catch { }
+            Interlocked.Exchange(ref session.LastPresentedMs, -1);
         }
         finally
         {
+            buffer.Dispose();
             if (swapChain != 0) Marshal.Release(swapChain);
             if (context != 0) Marshal.Release(context);
             if (device != 0) Marshal.Release(device);

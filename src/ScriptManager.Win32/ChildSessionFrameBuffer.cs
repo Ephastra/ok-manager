@@ -41,6 +41,8 @@ public sealed unsafe class ChildSessionFrameBuffer : IDisposable
         _view = view;
         _frameEvent = frameEvent;
         SlotCapacity = slotCapacity;
+        // A restarted agent capture reopens the same mapping. Its first frame must have a new sequence.
+        _nextSequence = Volatile.Read(ref *Latest) + 1;
     }
 
     /// <summary>The host creates the buffer for frames up to <paramref name="maxWidth"/> x <paramref name="maxHeight"/>.</summary>
@@ -128,7 +130,7 @@ public sealed unsafe class ChildSessionFrameBuffer : IDisposable
 
     // ---- writer (agent) ----
 
-    private long _nextSequence = 1;
+    private long _nextSequence;
 
     /// <summary>
     /// Writes one frame of <paramref name="height"/> rows from <paramref name="source"/> (row pitch

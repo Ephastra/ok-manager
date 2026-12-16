@@ -94,9 +94,8 @@ internal sealed unsafe class DirectViewStreamer : IDisposable
     private Timer? _watchdog;
     private readonly object _watchLock = new();
     private int _lostRaised;
-    private long _watchFrames = -1;
+    private DirectViewWatchdog? _frameWatchdog;
     private (int X, int Y) _watchCursor;
-    private int _stalledTicks;
 
     /// <summary>
     /// The capture stopped working and should be started again (the reason, for the log). Windows re-creates the
@@ -130,13 +129,14 @@ internal sealed unsafe class DirectViewStreamer : IDisposable
     /// Starts capturing the primary display into the buffer named <paramref name="streamName"/>, or only counting
     /// frames when it is null.
     /// </summary>
-    public static DirectViewStreamer Start(string? streamName, Action<string> log)
+    public static DirectViewStreamer Start(string? streamName, Action<string> log, bool allowStallRestart = true)
     {
         if (!GraphicsCaptureSession.IsSupported())
             throw new NotSupportedException("Windows.Graphics.Capture is not supported in this session.");
 
         var buffer = streamName is null ? null : ChildSessionFrameBuffer.Open(streamName);
         nint device = 0, context = 0, factory = 0, adapter = 0;
+        DirectViewStreamer? streamer = null;
         try
         {
             // The device goes on the GPU that drives the session's display: Windows can move that display to another
@@ -165,7 +165,8 @@ internal sealed unsafe class DirectViewStreamer : IDisposable
             var size = item.Size;
             var pool = Direct3D11CaptureFramePool.CreateFreeThreaded(winrtDevice, DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, size);
             var session = pool.CreateCaptureSession(item);
-            var streamer = new DirectViewStreamer(log, buffer, device, context, winrtDevice, pool, session, size.Width, size.Height);
+            streamer = new DirectViewStreamer(log, buffer, device, context, winrtDevice, pool, session, size.Width, size.Height);
+            if (buffer is not null) streamer._frameWatchdog = new DirectViewWatchdog(allowStallRestart);
             streamer._monitor = monitor;
             streamer._factory = factory;
             streamer.AdapterName = adapterName;
@@ -182,6 +183,12 @@ internal sealed unsafe class DirectViewStreamer : IDisposable
         }
         catch
         {
+            // StartCapture can fail after the readback worker has started. Stop it before releasing its resources.
+            if (streamer is not null)
+            {
+                streamer.Dispose();
+                throw;
+            }
             if (context != 0) Marshal.Release(context);
             if (device != 0) Marshal.Release(device);
             if (adapter != 0) Marshal.Release(adapter);
@@ -328,7 +335,7 @@ internal sealed unsafe class DirectViewStreamer : IDisposable
 
                 if (written)
                 {
-                    _published++;
+                    Interlocked.Increment(ref _published);
                 }
                 else if (!_reportedTooLarge)
                 {
@@ -357,9 +364,8 @@ internal sealed unsafe class DirectViewStreamer : IDisposable
     }
 
     /// <summary>
-    /// Once a second: the display was replaced (another monitor handle), the GPUs or displays changed (DXGI's
-    /// factory is no longer current), or the session's cursor moved while no frame arrived for two seconds. With the cursor in the frames (direct view), any movement makes a frame, so a
-    /// moving cursor without frames means the capture is stuck.
+    /// Check the display and successful shared-memory writes once a second. FrameArrived alone doesn't
+    /// guarantee the preview received anything, and games can keep the cursor stationary.
     /// </summary>
     private void Watch()
     {
@@ -383,20 +389,11 @@ internal sealed unsafe class DirectViewStreamer : IDisposable
                 RaiseLost("显示配置已变化");
                 return;
             }
-            if (_buffer is null) return; // counting only: no cursor in the frames to go by
-            var frames = FramesCaptured;
-            GetCursorPos(out var cursor);
-            var moved = (cursor.X, cursor.Y) != _watchCursor;
+            if (_frameWatchdog is null) return; // FPS counting only
+            var moved = GetCursorPos(out var cursor) && (cursor.X, cursor.Y) != _watchCursor;
             _watchCursor = (cursor.X, cursor.Y);
-            if (frames != _watchFrames)
-            {
-                _watchFrames = frames;
-                _stalledTicks = 0;
-            }
-            else if (moved && ++_stalledTicks >= 2)
-            {
-                RaiseLost("鼠标在动但没有新画面");
-            }
+            if (_frameWatchdog.ShouldRestart(Interlocked.Read(ref _published), moved))
+                RaiseLost("未能传送新画面");
         }
         catch
         {
