@@ -3,6 +3,9 @@
 Each release has a `## vX.Y.Z (YYYY-MM-DD)` section. The release workflow copies the section of the
 tagged version into the GitHub release notes, and OK-Manager shows it as the update notes.
 
+## v0.1.52 (2026-12-17)
+- OK-AP and OK-SP install and update from their full zip package (MirrorChyan and GitHub), like OK-WW. Before, OK-AP installs from MirrorChyan, and updates of OK-AP v0.10.x installed from MirrorChyan, failed because the zip was run as a setup program. Updating an older OK-AP install keeps its settings.
+
 ## v0.1.51 (2026-12-17)
 - In a Child Session, OK-Manager restores a game window that shrinks vertically after being fitted to the screen. The queue stops MaaEnd when it aborts over an invalid resolution. Run reports distinguish timeouts from manual stops (#90).
 - OK-WW login timeouts and Daily Task exceptions now count as failures even when the launcher exits with code 0 (#91).
