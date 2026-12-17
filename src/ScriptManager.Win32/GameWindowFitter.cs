@@ -25,9 +25,11 @@ public sealed record GameWindowFitRule(GameWindowSpec Spec, bool FitToScreen = t
 /// </summary>
 public sealed class GameWindowFitter
 {
-    /// <summary>How many times one window is fixed before giving up (the game keeps restoring its frame).</summary>
+    /// <summary>Limit repeated frame removal and consecutive failed adjustments per window.</summary>
     public const int MaxAttemptsPerWindow = 5;
 
+    // Skip one normal two-second poll if a game immediately undoes a borderless resize.
+    private const int RecoveryIntervalMs = 4000;
     private const int MinGameWindowSide = 400;
 
     // Slack used to decide that a shrunk client area was meant to fill the screen:
@@ -38,7 +40,10 @@ public sealed class GameWindowFitter
     private readonly Func<IReadOnlyList<GameWindowFitRule>> _rulesProvider;
     private readonly bool _fitUnknownOversizedWindows;
     private readonly Action<string?, string> _log;
-    private readonly Dictionary<IntPtr, (int Count, Rectangle? LastTarget)> _attempts = new();
+    private readonly Dictionary<IntPtr, FitState> _attempts = new();
+
+    private readonly record struct FitState(
+        Rectangle? LastTarget, int FrameAttempts, int ConsecutiveFailures, long NextRecoveryMs);
 
     public GameWindowFitter(GameWindowSpec spec, Action<string> log)
         : this(
@@ -98,28 +103,7 @@ public sealed class GameWindowFitter
 
             foreach (var candidate in candidates)
             {
-                if (_attempts.TryGetValue(candidate.Handle, out var attempts) && attempts.Count >= MaxAttemptsPerWindow)
-                    continue;
-
-                var decision = EvaluateWindow(
-                    candidate.ProcessName,
-                    candidate.Title,
-                    candidate.WindowRect,
-                    candidate.ClientSize,
-                    candidate.MonitorRect,
-                    candidate.WorkArea,
-                    candidate.HasFrame,
-                    candidate.IsMaximized,
-                    rules,
-                    _fitUnknownOversizedWindows,
-                    attempts.LastTarget);
-
-                if (decision.Target is null)
-                    continue;
-
-                var applied = ApplyBorderless(candidate, decision.Target.Value, decision.ScriptId);
-                _attempts[candidate.Handle] = (attempts.Count + 1, applied ? decision.Target : attempts.LastTarget);
-                if (applied)
+                if (TryFitWindow(candidate, rules, Environment.TickCount64, ApplyBorderless))
                     fittedAny = true;
             }
 
@@ -129,6 +113,36 @@ public sealed class GameWindowFitter
         {
             if (previous != IntPtr.Zero) SetThreadDpiAwarenessContext(previous);
         }
+    }
+
+    internal bool TryFitWindow(WindowCandidate candidate, IReadOnlyList<GameWindowFitRule> rules,
+        long nowMs, Func<WindowCandidate, Rectangle, string?, Size?> apply)
+    {
+        _attempts.TryGetValue(candidate.Handle, out var state);
+        if (state.ConsecutiveFailures >= MaxAttemptsPerWindow ||
+            (candidate.HasFrame ? state.FrameAttempts >= MaxAttemptsPerWindow : nowMs < state.NextRecoveryMs))
+            return false;
+
+        var decision = EvaluateWindow(candidate.ProcessName, candidate.Title, candidate.WindowRect,
+            candidate.ClientSize, candidate.MonitorRect, candidate.WorkArea, candidate.HasFrame,
+            candidate.IsMaximized, rules, _fitUnknownOversizedWindows, state.LastTarget);
+        if (decision.Target is not { } target) return false;
+
+        // A successful SetWindowPos can still leave the client clamped to the work area.
+        // Remember that we fitted this handle, but only reset failures on a measured fit.
+        var actual = apply(candidate, target, decision.ScriptId);
+        var fitted = actual == target.Size;
+        var next = new FitState(
+            actual.HasValue ? target : state.LastTarget,
+            state.FrameAttempts + (candidate.HasFrame ? 1 : 0),
+            fitted ? 0 : state.ConsecutiveFailures + 1,
+            candidate.HasFrame ? 0 : nowMs + RecoveryIntervalMs);
+        _attempts[candidate.Handle] = next;
+        if (next.ConsecutiveFailures == MaxAttemptsPerWindow)
+            _log(decision.ScriptId, $"窗口「{candidate.ProcessName}」连续调整失败 {MaxAttemptsPerWindow} 次，停止调整此窗口。");
+        else if (candidate.HasFrame && next.FrameAttempts == MaxAttemptsPerWindow)
+            _log(decision.ScriptId, $"窗口「{candidate.ProcessName}」已尝试去除边框 {MaxAttemptsPerWindow} 次，不再重复去除边框。");
+        return fitted;
     }
 
     /// <summary>
@@ -234,7 +248,7 @@ public sealed class GameWindowFitter
         return monitor;
     }
 
-    private bool ApplyBorderless(WindowCandidate candidate, Rectangle target, string? scriptId)
+    private Size? ApplyBorderless(WindowCandidate candidate, Rectangle target, string? scriptId)
     {
         var label = candidate.ProcessName ?? "游戏";
         if (candidate.IsMaximized) ShowWindow(candidate.Handle, SW_RESTORE);
@@ -244,7 +258,7 @@ public sealed class GameWindowFitter
         if (SetWindowLongPtrW(candidate.Handle, GWL_STYLE, (IntPtr)newStyle) == IntPtr.Zero && Marshal.GetLastWin32Error() != 0)
         {
             _log(scriptId, $"无法去除窗口「{label}」边框（错误 {Marshal.GetLastWin32Error()}），程序可能以更高权限运行。");
-            return false;
+            return null;
         }
 
         var exStyle = (long)GetWindowLongPtrW(candidate.Handle, GWL_EXSTYLE);
@@ -255,17 +269,28 @@ public sealed class GameWindowFitter
                 SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE))
         {
             _log(scriptId, $"无法移动窗口「{label}」（错误 {Marshal.GetLastWin32Error()}）。");
-            return false;
+            return null;
         }
 
-        GetClientRect(candidate.Handle, out var after);
-        _log(scriptId, $"窗口「{label}」边框超出子会话屏幕（窗口 {candidate.WindowRect.Width}x{candidate.WindowRect.Height}，" +
+        if (!GetClientRect(candidate.Handle, out var after))
+        {
+            _log(scriptId, $"无法确认窗口「{label}」调整后的客户区大小。");
+            return Size.Empty;
+        }
+        var actual = new Size(after.Right - after.Left, after.Bottom - after.Top);
+        if (actual != target.Size)
+        {
+            _log(scriptId, $"窗口「{label}」调整后客户区为 {actual.Width}x{actual.Height}，未达到目标 {target.Width}x{target.Height}。");
+            return actual;
+        }
+        var reason = candidate.HasFrame ? "边框超出子会话屏幕" : "无边框客户区再次缩小";
+        _log(scriptId, $"窗口「{label}」{reason}（句柄 0x{candidate.Handle:X}，窗口 {candidate.WindowRect.Width}x{candidate.WindowRect.Height}，" +
                        $"客户区 {candidate.ClientSize.Width}x{candidate.ClientSize.Height}，屏幕 {candidate.MonitorRect.Width}x{candidate.MonitorRect.Height}），" +
-                       $"已改为无边框：客户区 {after.Right - after.Left}x{after.Bottom - after.Top} @ ({target.X},{target.Y})。");
-        return true;
+                       $"已调整为无边框：客户区 {actual.Width}x{actual.Height} @ ({target.X},{target.Y})。");
+        return actual;
     }
 
-    private sealed record WindowCandidate(
+    internal sealed record WindowCandidate(
         IntPtr Handle,
         string? ProcessName,
         string Title,

@@ -9,6 +9,84 @@ public sealed class GameWindowFitterTests
 {
     private static readonly Rectangle Monitor = new(0, 0, 1920, 1080);
     private static readonly Rectangle WorkArea = new(0, 0, 1920, 1032); // 48 px taskbar
+    private static readonly GameWindowFitRule[] EndfieldRules =
+        [new(new GameWindowSpec { Process = "Endfield.exe" }, ScriptId: "maaend")];
+    private static readonly GameWindowFitter.WindowCandidate Endfield = new(
+        1, "Endfield.exe", "Endfield", 0, true, false, new Rectangle(-8, -31, 1936, 1071),
+        WorkArea.Size, Monitor, WorkArea);
+    private static readonly GameWindowFitter.WindowCandidate Shrunk =
+        Endfield with { HasFrame = false, WindowRect = WorkArea };
+
+    [Fact]
+    public void RepeatedBorderlessShrinks_StillRecoverAfterFiveFits()
+    {
+        var fitter = new GameWindowFitter(() => EndfieldRules, (_, _) => { });
+        var fits = 0;
+        Size? Apply(GameWindowFitter.WindowCandidate window, Rectangle target, string? script)
+        {
+            Assert.Equal(Monitor, target);
+            Assert.Equal("maaend", script);
+            fits++;
+            return target.Size;
+        }
+
+        // #96: the first fit removed the frame. Later the client repeatedly lost 48 px.
+        Assert.True(fitter.TryFitWindow(Endfield, EndfieldRules, 0, Apply));
+        foreach (var second in new[] { 2, 6, 13, 22, 35, 50 })
+            Assert.True(fitter.TryFitWindow(Shrunk, EndfieldRules, second * 1000, Apply));
+        Assert.Equal(7, fits);
+    }
+
+    [Fact]
+    public void BorderlessRecovery_IsRateLimitedAndRequiresTheSameWindow()
+    {
+        var fitter = new GameWindowFitter(() => EndfieldRules, (_, _) => { });
+        var fits = 0;
+        bool Fit(GameWindowFitter.WindowCandidate window, long nowMs) =>
+            fitter.TryFitWindow(window, EndfieldRules, nowMs, (_, target, _) => { fits++; return target.Size; });
+
+        Assert.True(Fit(Endfield, 0));
+        Assert.True(Fit(Shrunk, 2000));
+        Assert.False(Fit(Shrunk, 4000));
+        Assert.False(Fit(Shrunk with { Handle = 2 }, 6000));
+        Assert.True(Fit(Shrunk, 6000));
+        Assert.Equal(3, fits);
+    }
+
+    [Fact]
+    public void RepeatedFrameRestorationAndFailedRecovery_RemainBoundedPerHandle()
+    {
+        var fitter = new GameWindowFitter(() => EndfieldRules, (_, _) => { });
+        int frames = 0, failures = 0;
+        Assert.True(fitter.TryFitWindow(Endfield, EndfieldRules, 0, (_, target, _) => target.Size));
+        for (var i = 1; i <= GameWindowFitter.MaxAttemptsPerWindow + 2; i++)
+        {
+            fitter.TryFitWindow(Endfield with { Handle = 2 }, EndfieldRules, i * 10000,
+                (_, target, _) => { frames++; return target.Size; });
+            fitter.TryFitWindow(Shrunk, EndfieldRules, i * 10000,
+                (_, _, _) => { failures++; return null; });
+        }
+        Assert.Equal(GameWindowFitter.MaxAttemptsPerWindow, frames);
+        Assert.Equal(GameWindowFitter.MaxAttemptsPerWindow, failures);
+    }
+
+    [Fact]
+    public void ClampedClient_CountsAsFailureUntilTheMeasuredSizeMatches()
+    {
+        var messages = new List<string>();
+        var fitter = new GameWindowFitter(() => EndfieldRules, (_, message) => messages.Add(message));
+        bool Fit(GameWindowFitter.WindowCandidate window, int second, Size result) =>
+            fitter.TryFitWindow(window, EndfieldRules, second * 1000, (_, _, _) => result);
+
+        Assert.False(Fit(Endfield, 0, WorkArea.Size));
+        Assert.False(Fit(Shrunk, 2, WorkArea.Size));
+        Assert.True(Fit(Shrunk, 6, Monitor.Size));
+        for (var i = 1; i <= GameWindowFitter.MaxAttemptsPerWindow; i++)
+            Assert.False(Fit(Shrunk, 6 + 4 * i, WorkArea.Size));
+        Assert.False(Fit(Shrunk, 60, Monitor.Size));
+        Assert.Single(messages);
+        Assert.Contains("连续调整失败", messages[0]);
+    }
 
     [Fact]
     public void FullSizeClient_FrameOffScreen_BecomesBorderlessAtOrigin()
