@@ -1,5 +1,6 @@
 using ScriptManager.Core.Models;
 using ScriptManager.Core.Services;
+using ScriptManager.Win32;
 
 namespace ScriptManager.Tests;
 
@@ -16,6 +17,50 @@ public sealed class QueueOutcomeTests : IDisposable
         File.Copy(Path.Combine(AppContext.BaseDirectory, "../../../../../scripts", file),
             Path.Combine(_paths.ScriptsDirectory, file));
         return Assert.Single(new ManifestService(_paths).LoadAll().Manifests);
+    }
+
+    [Fact]
+    public async Task MaaEnd_ShellWaitIsBoundedAndCancellable()
+    {
+        Assert.True(await ChildSessionTaskbar.WaitForShellAsync(TimeSpan.Zero, default, () => true));
+        Assert.False(await ChildSessionTaskbar.WaitForShellAsync(TimeSpan.Zero, default, () => false));
+        using var stop = new CancellationTokenSource();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            ChildSessionTaskbar.WaitForShellAsync(TimeSpan.FromSeconds(30), stop.Token, () =>
+            {
+                stop.Cancel();
+                return false;
+            }));
+    }
+
+    [Fact]
+    public void MaaEnd_RequiresNewUnfinishedWebViewForThisProcess()
+    {
+        Assert.False(MaaEndStartup.AppliesTo("maaend", ""));
+        Assert.False(MaaEndStartup.AppliesTo("other", "--autostart"));
+        var folder = Directory.CreateDirectory(Path.Combine(_paths.BaseDirectory, "debug"));
+        var file = Path.Combine(folder.FullName, "mxu-tauri.log");
+        const string start = "启动 elevated=true exe=MaaEnd.exe (pid=49840)\n[startup] 开始创建主 WebView\n";
+        File.WriteAllText(file, start);
+        var startup = new MaaEndStartup(_paths.BaseDirectory);
+        var stale = startup.CheckDeadline(49840, false);
+        Assert.False(stale.Failed);
+        Assert.Contains("无窗口", stale.Message);
+        File.AppendAllText(file, start);
+        Assert.False(startup.CheckDeadline(9988, false).Failed);
+        Assert.Null(startup.CheckDeadline(49840, true).Message);
+        var stalled = startup.CheckDeadline(49840, false);
+        Assert.True(stalled.Failed);
+        Assert.Contains("debug/mxu-tauri.log", stalled.Message);
+        File.AppendAllText(file, "[startup] 主 WebView 已创建，耗时 7154ms\n");
+        Assert.Null(startup.CheckDeadline(49840, false).Message);
+        var next = new MaaEndStartup(_paths.BaseDirectory);
+        File.AppendAllText(file, start);
+        next.Observe("正在执行预任务: 启动游戏（PC）");
+        Assert.Null(next.CheckDeadline(49840, false).Message);
+        var shared = new MaaEndStartup(_paths.BaseDirectory);
+        File.AppendAllText(file, "启动 (pid=123)\n" + start);
+        Assert.False(shared.CheckDeadline(123, false).Failed);
     }
 
     private sealed class Runner(LogHubService logs, string[] lines, bool stayOpen, bool manual) : IScriptSessionRunner
@@ -53,7 +98,9 @@ public sealed class QueueOutcomeTests : IDisposable
     [Theory]
     [InlineData("resolution check failed aspect_ratio_ok=false height=1032 stop_task=true width=1920")]
     [InlineData("警告：分辨率不符合要求！🚨 🚫 任务已强制停止")]
-    public async Task MaaEnd_StopsOnTerminalResolutionFailure(string line)
+    [InlineData("预任务执行失败: Error: 预任务退出码: 1")]
+    [InlineData("[Task] 实例 全套日常: 任务启动异常：Error: 预任务退出码：-12")]
+    public async Task MaaEnd_StopsOnTerminalFailure(string line)
     {
         var result = await Run(ManifestService.CreateQueueRunManifest(Load("maaend")), [line], stayOpen: true);
         Assert.False(result.WasCancelled);
@@ -64,7 +111,8 @@ public sealed class QueueOutcomeTests : IDisposable
     public async Task MaaEnd_IgnoresRecoverableChecks()
     {
         var result = await Run(ManifestService.CreateQueueRunManifest(Load("maaend")),
-            ["resolution check failed aspect_ratio_ok=false stop_task=false", "resolution check passed"]);
+            ["resolution check failed aspect_ratio_ok=false stop_task=false", "resolution check passed",
+             "预任务执行失败: Error: 预任务退出码: 0", "任务启动异常: 正在重试", "Screen copy failed 6"]);
         Assert.Null(result.ErrorMessage);
     }
 
@@ -173,6 +221,37 @@ public sealed class QueueOutcomeTests : IDisposable
         Assert.False(result.WasCancelled);
         Assert.Equal(failed, result.ErrorMessage is not null);
         if (!staysOpen) Assert.Contains("cleanup finished", File.ReadAllText(result.ReportPath!));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task BetterGi_RecoveredTeleportDoesNotFailTheRun(bool staysOpen)
+    {
+        var run = ManifestService.CreateQueueRunManifest(Load("bettergi"));
+        run.QueueCompletionGraceSeconds = 1;
+        var result = await Run(run, [
+            "[12:36:48 ERR] 前往合成台领取奖励执行异常：点击传送点后未出现交互面板",
+            "[12:36:49 INF] 重试前往合成台领取奖励",
+            "[12:36:54 INF] 传送完成",
+            "[12:37:05 INF] 合成浓缩树脂",
+            "[12:42:54 INF] 检查每日奖励结果：今日奖励已领取",
+            "[12:42:56 INF] 一条龙和配置组任务结束"], staysOpen);
+        Assert.Null(result.ErrorMessage);
+        Assert.False(result.WasCancelled);
+        Assert.Equal(0, result.ExitCode);
+    }
+
+    [Theory]
+    [InlineData("[12:36:50 ERR] 合成执行异常：再次失败")]
+    [InlineData("[12:36:50 ERR] 其他任务执行异常：失败")]
+    [InlineData("检查每日奖励结果：未领取")]
+    public async Task BetterGi_RetryCannotClearOtherOrExhaustedFailures(string error)
+    {
+        var run = ManifestService.CreateQueueRunManifest(Load("bettergi"));
+        var result = await Run(run, ["[12:36:48 ERR] 合成执行异常：超时", "[12:36:49 INF] 重试合成",
+            error, "[12:36:51 INF] 重试其他", "检查每日奖励结果：今日奖励已领取", "一条龙和配置组任务结束"]);
+        Assert.Contains(error, result.ErrorMessage);
     }
 
     public void Dispose()

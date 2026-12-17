@@ -261,6 +261,24 @@ internal static class Program
             // SetForegroundWindow, GetCursorPos, or SendInput.
             using var keepAwake = new KeepAwakeHold($"child:{scriptId}", keepDisplayOn: true);
 
+            MaaEndStartup? startup = null;
+            if (MaaEndStartup.AppliesTo(scriptId, arguments))
+            {
+                // RDP login and pipe connection can both precede Explorer initialization.
+                var wait = Stopwatch.StartNew();
+                var ready = await ChildSessionTaskbar.WaitForShellAsync(TimeSpan.FromSeconds(30), managed.Cts.Token)
+                    .ConfigureAwait(false);
+                await SendAsync(new AgentMessage
+                {
+                    Type = AgentMessageType.Log, ScriptId = scriptId, LogSource = "ChildAgent",
+                    LogLevel = ready ? LogLevelKind.Info : LogLevelKind.Warning,
+                    Message = $"MaaEnd 启动前等待桌面 {wait.ElapsedMilliseconds} ms，" +
+                        (ready ? "任务栏已响应。" : "未确认任务栏响应，继续尝试启动。")
+                }).ConfigureAwait(false);
+                managed.Cts.Token.ThrowIfCancellationRequested();
+                startup = new MaaEndStartup(workingDir);
+            }
+
             var psi = new ProcessStartInfo
             {
                 FileName = executable,
@@ -292,6 +310,7 @@ internal static class Program
             {
                 if (e.Data is not null)
                 {
+                    startup?.Observe(e.Data);
                     _ = SendAsync(new AgentMessage
                     {
                         Type = AgentMessageType.Log,
@@ -307,6 +326,7 @@ internal static class Program
             {
                 if (e.Data is not null)
                 {
+                    startup?.Observe(e.Data);
                     _ = SendAsync(new AgentMessage
                     {
                         Type = AgentMessageType.Log,
@@ -392,7 +412,36 @@ internal static class Program
 
             try
             {
-                await process.WaitForProcessExitOnlyAsync(managed.Cts.Token).ConfigureAwait(false);
+                var exit = process.WaitForProcessExitOnlyAsync(managed.Cts.Token);
+                if (startup is not null && await Task.WhenAny(exit, Task.Delay(MaaEndStartup.Deadline, watchCts.Token))
+                        .ConfigureAwait(false) != exit && !process.HasExited)
+                {
+                    managed.Cts.Token.ThrowIfCancellationRequested();
+                    var check = startup.CheckDeadline(process.Id, HasWindowOrExited(process));
+                    if (check.Message is not null && !process.HasExited)
+                    {
+                        await SendAsync(new AgentMessage
+                        {
+                            Type = AgentMessageType.Log, ScriptId = scriptId, LogSource = "ChildAgent",
+                            LogLevel = check.Failed ? LogLevelKind.Error : LogLevelKind.Warning,
+                            Message = check.Message
+                        }).ConfigureAwait(false);
+                        managed.Cts.Token.ThrowIfCancellationRequested();
+                        if (check.Failed && !process.HasExited)
+                        {
+                            managed.TerminateTree();
+                            await exit.ConfigureAwait(false);
+                            managed.Cts.Token.ThrowIfCancellationRequested();
+                            await SendAsync(new AgentMessage
+                            {
+                                Type = AgentMessageType.ScriptExited, ScriptId = scriptId,
+                                ExitCode = -1, Message = check.Message
+                            }).ConfigureAwait(false);
+                            return;
+                        }
+                    }
+                }
+                await exit.ConfigureAwait(false);
 
                 if (managed.Job is { ActiveProcessCount: > 0 } job)
                 {
@@ -449,6 +498,14 @@ internal static class Program
                 ScriptId = scriptId,
                 ExitCode = process.ExitCode,
                 WasCancelled = false
+            }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (managed.Cts.IsCancellationRequested)
+        {
+            await SendAsync(new AgentMessage
+            {
+                Type = AgentMessageType.ScriptExited, ScriptId = scriptId,
+                ExitCode = -1, WasCancelled = true, Message = "Terminated in Child Session."
             }).ConfigureAwait(false);
         }
         catch (Exception ex)
@@ -745,6 +802,20 @@ internal static class Program
             LogSource = "ChildAgent",
             Message = message
         });
+
+    private static bool HasWindowOrExited(Process process)
+    {
+        try
+        {
+            process.Refresh();
+            return process.HasExited || process.MainWindowHandle != IntPtr.Zero;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            // An unavailable window query cannot establish a stalled startup.
+            return true;
+        }
+    }
 
     private static void StopScript(string scriptId)
     {

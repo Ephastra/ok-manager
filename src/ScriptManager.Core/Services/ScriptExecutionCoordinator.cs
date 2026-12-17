@@ -105,6 +105,7 @@ public sealed class ScriptExecutionCoordinator
         private readonly LogHubService _logs;
         private readonly System.Text.RegularExpressions.Regex? _pattern;
         private readonly System.Text.RegularExpressions.Regex? _failurePattern;
+        private readonly BetterGiOneDragonService.AttemptFailures? _attempts;
         private int _matched;
         private string? _failureLine;
 
@@ -120,14 +121,16 @@ public sealed class ScriptExecutionCoordinator
             _logs = logs;
             _pattern = pattern;
             _failurePattern = failurePattern;
+            if (manifest.Id == "bettergi" && failurePattern is not null && manifest.QueueWaitForExitOnFailure)
+                _attempts = new();
             _logs.EntryLogged += OnEntry;
         }
 
         // Scope delayed cancellation to this invocation, even if the next run has the same script id.
         public CancellationToken Token => _run.Token;
 
-        /// <summary>The first output line that matched the failure pattern, including during cleanup.</summary>
-        public string? FailureLine => Volatile.Read(ref _failureLine);
+        /// <summary>Prefer a terminal failure over an unretried attempt error.</summary>
+        public string? FailureLine => Volatile.Read(ref _failureLine) ?? _attempts?.First;
 
         public static CompletionWatcher? TryStart(ScriptManifest manifest, CancellationToken cancellationToken, LogHubService logs)
         {
@@ -170,6 +173,7 @@ public sealed class ScriptExecutionCoordinator
                 return;
 
             var failed = IsMatch(_failurePattern, entry.Message);
+            if (_attempts?.Observe(entry.Message, failed) == true) return;
             if (failed)
             {
                 // Keep the first failure, including one reported during cleanup. Continue watching

@@ -9,7 +9,7 @@ public enum RunIssueKind
     /// <summary>The screen did not change for a long time.</summary>
     StillScreen,
 
-    /// <summary>The program printed nothing for a long time (only for programs that print output).</summary>
+    /// <summary>A program expected to produce output has been silent for a long time.</summary>
     SilentLog,
 
     /// <summary>An error was logged.</summary>
@@ -83,6 +83,8 @@ public sealed partial class RunMonitor : IDisposable
             FramesDirectory = Path.Combine(reportDirectory, "frames"),
             Interval = options.Interval,
             GameWindow = manifest.GameWindow,
+            OnStarted = mode == ExecutionSessionMode.ChildSession && MaaEndStartup.AppliesTo(manifest.Id, manifest.Arguments ?? "")
+                ? StartSilenceTimer : null,
             OnFrame = AddFrame
         };
 
@@ -228,7 +230,13 @@ public sealed partial class RunMonitor : IDisposable
         return since;
     }
 
-    /// <summary>Flags a program that printed output earlier but has been silent for StuckAfter without screen activity.</summary>
+    private void StartSilenceTimer()
+    {
+        // Logon and agent startup can take minutes. Only count silence after the PID is confirmed.
+        lock (_gate) _lastOutputAt ??= DateTimeOffset.Now;
+    }
+
+    /// <summary>Flags prolonged silence without recent screen activity.</summary>
     public void CheckSilence(DateTimeOffset now)
     {
         // Read outside the monitor lock so the file system cannot block log and frame delivery.

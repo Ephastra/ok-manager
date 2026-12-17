@@ -12,6 +12,37 @@ public static class BetterGiOneDragonService
 {
     public const string StartOneDragonArgument = "startOneDragon";
 
+    // BetterGI logs an ERR on every attempt. Only an explicit retry of that same task
+    // supersedes the exception. The final attempt remains failed if there is no retry.
+    internal sealed class AttemptFailures
+    {
+        private readonly Dictionary<string, string> _pending = new(StringComparer.Ordinal);
+
+        public string? First
+        {
+            get { lock (_pending) return _pending.Values.FirstOrDefault(); }
+        }
+
+        public bool Observe(string line, bool failed)
+        {
+            var marker = failed ? " ERR]" : " INF]";
+            var index = line.IndexOf(marker, StringComparison.Ordinal);
+            if (index < 0) return false;
+            var message = line.AsSpan(index + marker.Length).Trim();
+            if (!failed)
+            {
+                if (message.StartsWith("重试", StringComparison.Ordinal))
+                    lock (_pending) _pending.Remove(message[2..].Trim().ToString());
+                return false;
+            }
+
+            var end = message.IndexOf("执行异常", StringComparison.Ordinal);
+            if (end <= 0) return false;
+            lock (_pending) _pending[message[..end].Trim().ToString()] = line.Trim();
+            return true;
+        }
+    }
+
     /// <summary>Only stop a lingering One-Dragon run when we know its profile leaves BetterGI open.
     /// Configured exit actions (and ambiguous profiles) keep their native cleanup and queue timeout.</summary>
     public static void PrepareQueueExit(ScriptManifest run, string installDirectory, string? profileName, LogHubService logs)

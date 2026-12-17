@@ -31,9 +31,15 @@ Many games and scripts run as administrator, and starting and controlling them n
 
 Set a run timeout in the drop-down at the bottom of the project card (1 hour by default). When it runs out, the project is stopped and marked failed, and the queue moves on. The run report shows screenshots of where it got stuck.
 
+### What if MaaEnd starts without a window in a Child Session?
+
+Before starting a MaaEnd task, OK-Manager waits up to 30 seconds for the child desktop's taskbar to respond. After three minutes without a main window, it stops the task and reports failure if new entries for that process in `debug/mxu-tauri.log` show an unfinished WebView startup. Otherwise the project timeout still applies. Try again after the desktop has loaded. If it recurs, keep both the manager export and the matching MaaEnd log. Check for private information before sharing.
+
 ### Why is the queue still waiting after BetterGI finishes One-Dragon?
 
 Set the active One-Dragon profile's completion action to **Close game and software**. If OK-Manager confirms the profile leaves BetterGI open, it waits 30 seconds after the end message before stopping the remaining process tree. This can also close the game. If the profile is unclear, the queue waits for normal exit or the project timeout. Reported subtask failures and unclaimed daily rewards still count as failures.
+
+When BetterGI explicitly retries the same task, the previous exception stays in the log but no longer determines the run result. An exception on the final attempt still counts as a failure.
 
 ### A project failed. Where do I find out why?
 

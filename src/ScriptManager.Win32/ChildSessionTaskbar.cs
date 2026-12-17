@@ -15,6 +15,36 @@ public static class ChildSessionTaskbar
 {
     private static readonly string[] TaskbarClasses = { "Shell_TrayWnd", "Shell_SecondaryTrayWnd" };
 
+    // Probe the agent's own desktop. The taskbar is intentionally hidden, so visibility
+    // cannot be used to distinguish Explorer startup from a ready shell.
+    private static bool IsShellResponsive()
+    {
+        var tray = FindWindowExW(IntPtr.Zero, IntPtr.Zero, TaskbarClasses[0], null);
+        const uint wmNull = 0, abortIfHung = 2;
+        return tray != IntPtr.Zero &&
+            SendMessageTimeoutW(tray, wmNull, 0, 0, abortIfHung, 250, out _) != IntPtr.Zero;
+    }
+
+    public static async Task<bool> WaitForShellAsync(TimeSpan timeout, CancellationToken token,
+        Func<bool>? responsive = null)
+    {
+        responsive ??= IsShellResponsive;
+        var wait = System.Diagnostics.Stopwatch.StartNew();
+        while (true)
+        {
+            token.ThrowIfCancellationRequested();
+            if (responsive()) return true;
+            var remaining = timeout - wait.Elapsed;
+            if (remaining <= TimeSpan.Zero) return false;
+            await Task.Delay(TimeSpan.FromMilliseconds(Math.Min(500, remaining.TotalMilliseconds)), token)
+                .ConfigureAwait(false);
+        }
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessageTimeoutW(IntPtr hwnd, uint msg, nuint wParam, nint lParam,
+        uint flags, uint timeout, out nuint result);
+
     /// <summary>Hides every visible taskbar of the current session. Returns how many were hidden.</summary>
     public static int HideVisible()
     {

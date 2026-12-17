@@ -92,6 +92,9 @@ public sealed class RunCapture
     public TimeSpan Interval { get; init; } = TimeSpan.FromSeconds(15);
     public GameWindowSpec? GameWindow { get; init; }
 
+    /// <summary>Called when the child agent confirms that the process started.</summary>
+    public Action? OnStarted { get; init; }
+
     /// <summary>Called for every saved frame (from a background thread).</summary>
     public Action<RunFrame>? OnFrame { get; init; }
 

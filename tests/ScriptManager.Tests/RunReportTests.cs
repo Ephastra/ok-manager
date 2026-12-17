@@ -93,6 +93,22 @@ public sealed class RunReportTests : IDisposable
     }
 
     [Fact]
+    public void MaaEnd_TracksSilenceOnlyAfterChildTaskStarts()
+    {
+        var manifest = new ScriptManifest { Id = "maaend", Arguments = "--autostart --quit-after-run -i daily" };
+        using var monitor = new RunMonitor(manifest, ExecutionSessionMode.ChildSession, "MaaEnd.exe",
+            _tempRoot, Options, _logs);
+        monitor.CheckSilence(DateTimeOffset.Now.AddMinutes(51));
+        Assert.Empty(monitor.Issues);
+        monitor.Capture.OnStarted!.Invoke();
+        monitor.CheckSilence(DateTimeOffset.Now.AddMinutes(51));
+        Assert.Equal(RunIssueKind.SilentLog, Assert.Single(monitor.Issues).Kind);
+        using var gui = new RunMonitor(new ScriptManifest { Id = "maaend" },
+            ExecutionSessionMode.ChildSession, "MaaEnd.exe", _tempRoot, Options, _logs);
+        Assert.Null(gui.Capture.OnStarted);
+    }
+
+    [Fact]
     public void SilentLog_IsFlaggedOnlyForProgramsThatPrintOutput()
     {
         using var quiet = NewMonitor();
