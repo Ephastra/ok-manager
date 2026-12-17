@@ -23,15 +23,17 @@
       "type": "MirrorChyan",
       "resourceId": "OK-AzurPromilia",
       "channel": "stable",
-      "packageExtension": ".exe",
-      "installerType": "Nsis"
+      "packageExtension": ".zip",
+      "installerType": "Archive",
+      "stripTopLevelDirectory": true
     },
     {
       "type": "GitHubRelease",
       "repo": "longer-sausage/ok-ap",
-      "assetPattern": "ok-ap-win32-China-setup*-http-update.exe|ok-ap-win32-China-setup-*.exe|ok-ap-win32-Global-setup*-http-update.exe|ok-ap-win32-Global-setup-*.exe",
+      "assetPattern": "ok-ap-win32-China-full-*.zip|ok-ap-win32-Global-full-*.zip",
       "includePrereleases": false,
-      "installerType": "Nsis"
+      "installerType": "Archive",
+      "stripTopLevelDirectory": true
     }
   ],
   "installDirectory": "installed/ok-ap",
