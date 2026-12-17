@@ -167,6 +167,14 @@ public sealed class GitHubReleaseService : IDisposable
             }
         }
 
+        if (matchedAsset is null && manifest.IsOkScript)
+        {
+            // The project changed how it names or packages its builds (e.g. "setup.exe" -> "full.zip", or
+            // "China" -> "Standard"); fall back to the ok-script packaging conventions. The installer goes
+            // by the downloaded file's content, so a switch between archive and installer still installs.
+            matchedAsset = SelectBestAsset(release.Assets, OkScriptFallbackAssetPattern);
+        }
+
         if (matchedAsset is null)
         {
             var available = string.Join(", ", release.Assets.Select(a => a.Name));
@@ -485,6 +493,17 @@ public sealed class GitHubReleaseService : IDisposable
             HtmlUrl = source.DirectUrl
         };
     }
+
+    /// <summary>
+    /// Release assets an ok-script (pyappify) project publishes, in order of preference: the full archive
+    /// (no installer run), then the offline installer. China builds come first, as in the catalog, then
+    /// single-edition "Standard" builds, then Global. Online installers ("-online-setup-"), update
+    /// manifests and partial "body" archives are never picked.
+    /// </summary>
+    public const string OkScriptFallbackAssetPattern =
+        "*-win32-China-full-*.zip|*-win32-Standard-full-*.zip|*-win32-Global-full-*.zip|*-win-x86_64-*-full.zip|" +
+        "*-win32-China-setup*-http-update.exe|*-win32-Standard-setup*-http-update.exe|*-win32-Global-setup*-http-update.exe|" +
+        "*-win32-China-setup*.exe|*-win32-Standard-setup*.exe|*-win32-Global-setup*.exe";
 
     public static GitHubAssetDto? SelectBestAsset(IReadOnlyList<GitHubAssetDto> assets, string patternList)
     {

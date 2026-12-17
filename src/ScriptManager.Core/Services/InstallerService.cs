@@ -115,7 +115,23 @@ public sealed class InstallerService : IDisposable
             }
             _logs.LogInfo(id, "安装包 SHA-256 校验通过。", "安装器");
         }
-        return packagePath;
+        return FixPackageExtension(packagePath);
+    }
+
+    /// <summary>
+    /// Renames a downloaded package whose extension does not match its content (MirrorChyan links carry no
+    /// file name, so the catalog's packageExtension is a guess that goes stale when a project changes what
+    /// it ships). Windows only runs an installer and msiexec only opens a package with the right extension.
+    /// </summary>
+    public static string FixPackageExtension(string packagePath)
+    {
+        var expected = PackageFormatDetector.ExtensionFor(PackageFormatDetector.Detect(packagePath));
+        if (expected is null || string.Equals(Path.GetExtension(packagePath), expected, StringComparison.OrdinalIgnoreCase))
+            return packagePath;
+
+        var renamed = Path.ChangeExtension(packagePath, expected);
+        File.Move(packagePath, renamed, overwrite: true);
+        return renamed;
     }
 
     public static async Task<string> ComputeSha256Async(string path, CancellationToken cancellationToken = default)
@@ -133,6 +149,13 @@ public sealed class InstallerService : IDisposable
         CancellationToken cancellationToken = default)
     {
         var installerType = ResolveInstallerType(manifest.Source.InstallerType, packagePath);
+        if (manifest.Source.InstallerType != InstallerType.Auto && installerType != manifest.Source.InstallerType)
+        {
+            _logs.LogWarning(
+                manifest.Id,
+                $"安装包「{Path.GetFileName(packagePath)}」的实际格式与配置（{manifest.Source.InstallerType}）不符，已按实际格式 {installerType} 安装。",
+                "安装器");
+        }
         _logs.LogInfo(manifest.Id, $"Installing '{Path.GetFileName(packagePath)}' using mode {installerType}...", "Installer");
 
         switch (installerType)
@@ -242,8 +265,28 @@ public sealed class InstallerService : IDisposable
         }
     }
 
+    /// <summary>
+    /// How to install <paramref name="packagePath"/>. The file's content wins over the catalog when they
+    /// disagree on the kind of package (an archive, an MSI, or an installer .exe), so a project that
+    /// changes what it ships, such as an ok-script project moving between "setup.exe" and "full.zip",
+    /// still installs and updates. Within the same kind the configured type is kept, since it may come
+    /// with custom silent arguments.
+    /// </summary>
     public static InstallerType ResolveInstallerType(InstallerType configured, string packagePath)
     {
+        var detected = File.Exists(packagePath) ? PackageFormatDetector.Detect(packagePath) : PackageFormat.Unknown;
+        return ResolveInstallerType(configured, packagePath, detected);
+    }
+
+    public static InstallerType ResolveInstallerType(InstallerType configured, string packagePath, PackageFormat detected)
+    {
+        if (PackageFormatDetector.InstallerTypeFor(detected) is { } fromContent)
+        {
+            if (configured == InstallerType.Auto || Family(configured) != Family(fromContent))
+                return fromContent;
+            return configured;
+        }
+
         if (configured != InstallerType.Auto)
             return configured;
 
@@ -256,6 +299,13 @@ public sealed class InstallerService : IDisposable
             _ => InstallerType.Archive
         };
     }
+
+    private static int Family(InstallerType type) => type switch
+    {
+        InstallerType.Archive => 0,
+        InstallerType.Msi => 1,
+        _ => 2 // NSIS, Inno Setup and other executables
+    };
 
     public static string BuildInstallerArgs(string? customTemplate, string defaultTemplate, string installDir, string packagePath)
     {
