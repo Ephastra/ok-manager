@@ -50,3 +50,18 @@ Your script is not listed? [Add it as a custom script](getting-started.md#add-a-
 Join the [community](https://ok-script.com/community/?project=ok-manager) or [open an issue](https://github.com/ok-oldking/ok-manager/issues) with a run report or log screenshot, after hiding personal information such as account names. Report problems with a script itself to its project under "Supported games".
 
 To build the app or add a project, see the [developer documentation (Chinese)](https://github.com/ok-oldking/ok-manager/blob/main/docs/DEVELOPMENT.md).
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+- Committers and reviewers: [Members](https://github.com/ok-oldking/ok-manager/graphs/contributors)
+- Approvers: [ok-oldking](https://github.com/ok-oldking)
+
+Only release files built from this repository's source by GitHub Actions are signed, and every release is approved manually.
+
+**Privacy policy:** This program does not collect or upload any personal data or usage statistics. It only connects to the network to check for and download updates of OK-Manager and the projects you choose (GitHub, MirrorChyan), and to send notifications you set up yourself, through the mail server or push service you choose (such as WeCom, DingTalk, Feishu, Discord, Bark, ServerChan or PushPlus).
+
+## License
+
+OK-Manager is open source under the [GNU AGPL v3.0](https://github.com/ok-oldking/ok-manager/blob/main/LICENSE).

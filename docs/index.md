@@ -50,3 +50,18 @@
 遇到问题或有建议，欢迎到[社区](https://ok-script.com/community/?project=ok-manager)交流，或[提交 Issue](https://github.com/ok-oldking/ok-manager/issues)，并附上运行报告或日志截图（请先遮住账号等个人信息）。某个脚本自身的功能问题，请到「支持的游戏」中对应的项目页面反馈。
 
 想自行编译、参与开发或添加新项目？请看[开发者文档](https://github.com/ok-oldking/ok-manager/blob/main/docs/DEVELOPMENT.md)。
+
+## 代码签名政策
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+- 提交者与审核者：[成员](https://github.com/ok-oldking/ok-manager/graphs/contributors)
+- 签名审批人：[ok-oldking](https://github.com/ok-oldking)
+
+只有本仓库源码经 GitHub Actions 构建出的发布文件才会被签名，每次发布都需人工审批。
+
+**隐私政策：**本程序不会收集或上传任何个人数据或使用统计。它只在以下情况访问网络：检查与下载 OK脚本管家及你所选项目的更新（GitHub、Mirror酱），以及你自行配置的通知（发往你选择的邮件服务器或推送服务，如企业微信、钉钉、飞书、Discord、Bark、Server酱、PushPlus）。
+
+## 许可证
+
+OK脚本管家以 [GNU AGPL v3.0](https://github.com/ok-oldking/ok-manager/blob/main/LICENSE) 开源。
