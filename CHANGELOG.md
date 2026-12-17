@@ -3,6 +3,12 @@
 Each release has a `## vX.Y.Z (YYYY-MM-DD)` section. The release workflow copies the section of the
 tagged version into the GitHub release notes, and OK-Manager shows it as the update notes.
 
+## v0.1.53 (2026-12-17)
+- When BetterGI retries a task, an earlier exception from that task no longer causes the whole run to fail. Final failures and unclaimed daily rewards still count (#95).
+- In a Child Session, OK-Manager waits up to 30 seconds for the desktop to respond before starting a MaaEnd task. If the main window is still missing after three minutes and the current process log shows WebView creation stalled, the queue stops the task and reports the failure. Without that evidence, a silent start triggers a warning and the project timeout still applies (#97).
+- The queue now recognizes two more MaaEnd pre-task errors with nonzero exit codes and moves on without waiting for the project timeout (#87).
+- OK-Manager checks the downloaded package format and recognizes more ok-script release filenames, so switching between an installer and an archive no longer requires a catalog update in these cases.
+
 ## v0.1.52 (2026-12-17)
 - OK-AP and OK-SP install and update from their full zip package (MirrorChyan and GitHub), like OK-WW. Before, OK-AP installs from MirrorChyan, and updates of OK-AP v0.10.x installed from MirrorChyan, failed because the zip was run as a setup program. Updating an older OK-AP install keeps its settings.
 
