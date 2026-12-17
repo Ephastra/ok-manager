@@ -3,6 +3,9 @@
 Each release has a `## vX.Y.Z (YYYY-MM-DD)` section. The release workflow copies the section of the
 tagged version into the GitHub release notes, and OK-Manager shows it as the update notes.
 
+## v0.1.54 (2026-12-18)
+- In a Child Session, OK-Manager can restore a borderless game window even after five successful adjustments. This helps when Endfield repeatedly shrinks from 1920×1080 to 1920×1032 during MaaEnd tasks. The manager checks the resulting size and stops after five consecutive failures (#96).
+
 ## v0.1.53 (2026-12-17)
 - When BetterGI retries a task, an earlier exception from that task no longer causes the whole run to fail. Final failures and unclaimed daily rewards still count (#95).
 - In a Child Session, OK-Manager waits up to 30 seconds for the desktop to respond before starting a MaaEnd task. If the main window is still missing after three minutes and the current process log shows WebView creation stalled, the queue stops the task and reports the failure. Without that evidence, a silent start triggers a warning and the project timeout still applies (#97).
