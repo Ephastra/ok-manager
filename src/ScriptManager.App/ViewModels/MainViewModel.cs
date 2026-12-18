@@ -688,7 +688,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private async Task<InstallResult> InstallOrUpdateAsync(ScriptItemViewModel item)
     {
         using var cts = new CancellationTokenSource();
-        var dialog = new InstallDialogViewModel(item.Name, cts);
+        var dialog = new InstallDialogViewModel(item.Manifest, cts, _mirrorChyanService.HasCdk);
         var dialogClosed = ShowInstallDialogHandler?.Invoke(dialog) ?? Task.CompletedTask;
         return await InstallOrUpdateCoreAsync(item, dialog, dialogClosed, cts.Token);
     }
@@ -746,6 +746,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             }
             else
             {
+                dialog?.SetDownloadSource(item.Manifest.Source);
                 var release = item.LatestRelease is { AssetDownloadUrl.Length: > 0 } known
                     ? known
                     : await _releaseService.CheckLatestReleaseAsync(item.Manifest, ct);
@@ -764,6 +765,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 }
 
                 var installManifest = _releaseService.CreateInstallManifest(item.Manifest, toInstall);
+                dialog?.SetDownloadSource(installManifest.Source);
                 dialog?.SetStage(Loc.Format("Main_PreparingDownload", toInstall.TagName));
                 try
                 {
@@ -774,6 +776,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                     // As MirrorChyan recommends, fall back to the full package when an incremental update fails.
                     _logHub.LogWarning(item.Id, $"增量更新失败（{ex.Message}），改为下载完整安装包。", "安装器");
                     installManifest = _releaseService.CreateInstallManifest(item.Manifest, release);
+                    dialog?.SetDownloadSource(installManifest.Source);
                     await _installerService.InstallAsync(installManifest, release, progress, ct);
                 }
                 installedVersion = release.TagName;

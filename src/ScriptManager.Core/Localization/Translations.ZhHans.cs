@@ -599,6 +599,12 @@ internal static partial class Translations
         ["Install_FetchingVersion"] = "正在获取版本信息...",
         ["Install_Failed"] = "安装失败",
         ["Install_Cancelling"] = "正在取消...",
+        ["Install_GitHubSlow"] = "按当前速度，从 GitHub 下载还需超过 1 小时。要换个下载方式吗？",
+        ["Install_GitHubFailed"] = "GitHub 下载失败。要尝试其他下载方式吗？",
+        ["Install_SwitchHint"] = "在浏览器中打开其他下载来源后，将停止当前下载。",
+        ["Install_BuyCdk"] = "购买 Mirror酱 CDK",
+        ["Install_OpenMirror"] = "打开 Mirror酱",
+        ["Install_KeepDownloading"] = "继续从 GitHub 下载",
         ["Main_StartedLog"] = "{0} {1} 已启动（{2}），已添加 {3} 个项目。",
         ["Main_DetectedAppOne"] = "自动检测到已安装项目「{0}」。",
         ["Main_DetectedAppMany"] = "自动检测到 {0} 个已安装项目。",

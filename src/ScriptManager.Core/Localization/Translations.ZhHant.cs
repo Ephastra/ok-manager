@@ -599,6 +599,12 @@ internal static partial class Translations
         ["Install_FetchingVersion"] = "正在取得版本資訊...",
         ["Install_Failed"] = "安裝失敗",
         ["Install_Cancelling"] = "正在取消...",
+        ["Install_GitHubSlow"] = "依目前速度，從 GitHub 下載還需超過 1 小時。要改用其他下載方式嗎？",
+        ["Install_GitHubFailed"] = "GitHub 下載失敗。要嘗試其他下載方式嗎？",
+        ["Install_SwitchHint"] = "在瀏覽器中開啟其他下載來源後，將停止目前的下載。",
+        ["Install_BuyCdk"] = "購買 Mirror醬 CDK",
+        ["Install_OpenMirror"] = "開啟 Mirror醬",
+        ["Install_KeepDownloading"] = "繼續從 GitHub 下載",
         ["Main_StartedLog"] = "{0} {1} 已啟動（{2}），已新增 {3} 個專案。",
         ["Main_DetectedAppOne"] = "自動偵測到已安裝專案「{0}」。",
         ["Main_DetectedAppMany"] = "自動偵測到 {0} 個已安裝專案。",

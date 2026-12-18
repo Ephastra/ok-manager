@@ -311,4 +311,5 @@ public sealed record InstallProgressReport(
     double Percentage,
     long BytesTransferred = 0,
     long TotalBytes = 0,
-    string? Detail = null);
+    string? Detail = null,
+    bool IsDownloading = false);

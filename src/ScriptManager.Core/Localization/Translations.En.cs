@@ -599,6 +599,12 @@ internal static partial class Translations
         ["Install_FetchingVersion"] = "Fetching version info...",
         ["Install_Failed"] = "Installation failed",
         ["Install_Cancelling"] = "Cancelling...",
+        ["Install_GitHubSlow"] = "This GitHub download has over an hour left. Switch sources?",
+        ["Install_GitHubFailed"] = "GitHub download failed. Try another source?",
+        ["Install_SwitchHint"] = "Opening another source in your browser stops this download.",
+        ["Install_BuyCdk"] = "Buy a MirrorChyan CDK",
+        ["Install_OpenMirror"] = "Open MirrorChyan",
+        ["Install_KeepDownloading"] = "Keep downloading from GitHub",
         ["Main_StartedLog"] = "{0} {1} started ({2}) with {3} project(s).",
         ["Main_DetectedAppOne"] = "Auto-detected installed project \"{0}\".",
         ["Main_DetectedAppMany"] = "Auto-detected {0} installed projects.",

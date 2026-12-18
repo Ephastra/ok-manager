@@ -322,11 +322,15 @@ public sealed class InstallerService : IDisposable
         IProgress<InstallProgressReport>? progress,
         CancellationToken cancellationToken)
     {
+        // Report before waiting for headers so even a stalled connection can be detected.
+        progress?.Report(new InstallProgressReport("下载中", 0, TotalBytes: expectedSize, IsDownloading: true));
         using var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
             .ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
 
         var totalBytes = response.Content.Headers.ContentLength ?? expectedSize;
+        if (totalBytes != expectedSize)
+            progress?.Report(new InstallProgressReport("下载中", 0, TotalBytes: totalBytes, IsDownloading: true));
         var tempPath = destinationPath + ".part";
 
         try
@@ -354,7 +358,8 @@ public sealed class InstallerService : IDisposable
                             pct,
                             totalRead,
                             totalBytes,
-                            FormatTransfer(totalRead, totalBytes)));
+                            FormatTransfer(totalRead, totalBytes),
+                            IsDownloading: true));
                     }
                 }
             }

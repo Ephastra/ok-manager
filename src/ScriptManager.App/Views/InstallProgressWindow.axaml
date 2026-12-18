@@ -15,7 +15,7 @@
         Icon="/Assets/ok-manager.ico">
 
     <StackPanel Margin="24,20" Spacing="14">
-        <TextBlock Text="{Binding Title}" Classes="section-title" />
+        <TextBlock Text="{Binding Title}" Classes="section-title" TextWrapping="Wrap" />
 
         <StackPanel Spacing="6">
             <TextBlock Text="{Binding Stage}" FontWeight="Medium" />
@@ -31,6 +31,33 @@
         <Border IsVisible="{Binding HasError}"
                 Background="#33DC2626" CornerRadius="6" Padding="10,8">
             <TextBlock Text="{Binding ErrorMessage}" FontSize="12" TextWrapping="Wrap" />
+        </Border>
+
+        <Border IsVisible="{Binding ShowAlternatives}" CornerRadius="8" Padding="14"
+                Background="#14808080">
+            <StackPanel Spacing="8">
+                <TextBlock Text="{Binding [Install_GitHubSlow], Source={x:Static loc:Loc.Instance}}"
+                           IsVisible="{Binding IsRunning}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding [Install_GitHubFailed], Source={x:Static loc:Loc.Instance}}"
+                           IsVisible="{Binding HasError}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding [Install_SwitchHint], Source={x:Static loc:Loc.Instance}}"
+                           IsVisible="{Binding IsRunning}" Classes="muted" TextWrapping="Wrap" />
+                <Button Content="{Binding MirrorLabel}" IsVisible="{Binding HasMirror}"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                        Command="{Binding OpenAlternativeCommand}"
+                        CommandParameter="https://mirrorchyan.com/?source=ok-manager_scripts" />
+                <Button Content="{Binding [Source_ShareBaidu], Source={x:Static loc:Loc.Instance}}"
+                        IsVisible="{Binding HasBaidu}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                        Command="{Binding OpenAlternativeCommand}" CommandParameter="{Binding BaiduLink}" />
+                <Button Content="{Binding [Source_ShareQuark], Source={x:Static loc:Loc.Instance}}"
+                        IsVisible="{Binding HasQuark}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                        Command="{Binding OpenAlternativeCommand}" CommandParameter="{Binding QuarkLink}" />
+                <SelectableTextBlock Text="{Binding LinkError}" TextWrapping="Wrap"
+                                     IsVisible="{Binding LinkError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <Button Content="{Binding [Install_KeepDownloading], Source={x:Static loc:Loc.Instance}}"
+                        IsVisible="{Binding IsRunning}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                        Classes="accent" Command="{Binding KeepDownloadingCommand}" />
+            </StackPanel>
         </Border>
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">

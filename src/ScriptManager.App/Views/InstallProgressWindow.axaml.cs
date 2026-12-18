@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Threading;
 using ScriptManager.App.ViewModels;
 
 namespace ScriptManager.App.Views;
@@ -16,6 +17,13 @@ public partial class InstallProgressWindow : Window
     public InstallProgressWindow(InstallDialogViewModel viewModel) : this()
     {
         DataContext = viewModel;
+        if (viewModel.HasAlternatives)
+        {
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            timer.Tick += (_, _) => viewModel.CheckDownloadSpeed();
+            Closed += (_, _) => timer.Stop();
+            timer.Start();
+        }
         viewModel.CloseRequested += () =>
         {
             _closeRequested = true;
