@@ -29,6 +29,48 @@ public sealed class MuMuChildSessionCheckTests
         Assert.Equal(expected, MuMuChildSessionCheck.IsMuMuLogonTask(taskPath));
     }
 
+    [Theory]
+    [InlineData("GameViewer", true, false)]
+    [InlineData("GameViewerService", false, true)]
+    [InlineData("MuMuRemoteService", false, false)]
+    public void DetectsUuClientSeparatelyFromResidentServices(string running, bool client, bool service)
+    {
+        Assert.Equal((client, service), MuMuChildSessionCheck.GetUuRemoteState(name => name == running ? 1 : 0));
+        Assert.Equal((true, false), MuMuChildSessionCheck.GetUuRemoteState(name =>
+            name == "GameViewer" ? 1 : throw new InvalidOperationException()));
+    }
+
+    [Theory]
+    [InlineData(true, true, true, false)]
+    [InlineData(true, false, false, false)]
+    [InlineData(true, false, true, true)]
+    [InlineData(false, true, false, true)]
+    [InlineData(false, false, false, true)]
+    public async Task FreshLogonWithMuMuRequiresConsentOnlyForActiveUuClient(
+        bool client, bool automatic, bool consent, bool expected)
+    {
+        var prompted = false;
+        int Count(string name) => name == "MuMuNxDevice" || name == "GameViewerService" || (client && name == "GameViewer") ? 1 : 0;
+        var allowed = await MuMuChildSessionCheck.AllowUuLogonAsync(false, automatic, () =>
+        {
+            prompted = true;
+            return Task.FromResult(consent);
+        }, (c, s) => Assert.Equal((client, true), (c, s)), Count);
+
+        Assert.Equal(expected, allowed);
+        Assert.Equal(client && !automatic, prompted);
+        Assert.Equal(!client, await MuMuChildSessionCheck.AllowUuLogonAsync(false, false, null, (_, _) => { }, Count));
+    }
+
+    [Fact]
+    public async Task UuDoesNotBlockReusedSessionOrLogonWithoutMuMu()
+    {
+        Assert.True(await MuMuChildSessionCheck.AllowUuLogonAsync(true, true, null,
+            (_, _) => Assert.Fail(), _ => throw new Exception("No scan needed")));
+        Assert.True(await MuMuChildSessionCheck.AllowUuLogonAsync(false, true, null,
+            (_, _) => Assert.Fail(), name => name == "GameViewer" ? 1 : 0));
+    }
+
     [Fact]
     public void ManagerAloneIsNotAnInstance()
     {

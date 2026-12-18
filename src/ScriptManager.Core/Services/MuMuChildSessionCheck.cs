@@ -58,6 +58,34 @@ public static class MuMuChildSessionCheck
     public static bool ShouldWarn(bool childSessionActive, Func<bool> isMuMuRunning, Func<bool> canPauseRemoteService)
         => !childSessionActive && isMuMuRunning() && !canPauseRemoteService();
 
+    // #65: a running UU Remote client can still close MuMu on logon even when
+    // MuMuRemoteService is installed and GameViewer autostart is disabled.
+    // The service may outlive the client. Record it separately for diagnosis.
+    public static (bool Client, bool Service) GetUuRemoteState(Func<string, int>? countProcesses = null)
+    {
+        countProcesses ??= CountProcesses;
+        bool Running(string name)
+        {
+            try { return countProcesses(name) > 0; }
+            catch { return false; }
+        }
+
+        return (Running("GameViewer"), Running("GameViewerService"));
+    }
+
+    public static async Task<bool> AllowUuLogonAsync(
+        bool childSessionActive, bool isAutomatic, Func<Task<bool>>? confirm,
+        Action<bool, bool> report, Func<string, int>? countProcesses = null)
+    {
+        countProcesses ??= CountProcesses;
+        if (childSessionActive || !IsMuMuInstanceRunning(countProcesses)) return true;
+
+        var uu = GetUuRemoteState(countProcesses);
+        report(uu.Client, uu.Service);
+        if (!uu.Client) return true;
+        return !isAutomatic && confirm is not null && await confirm().ConfigureAwait(false);
+    }
+
     private static int CountProcesses(string name)
     {
         var processes = Process.GetProcessesByName(name);

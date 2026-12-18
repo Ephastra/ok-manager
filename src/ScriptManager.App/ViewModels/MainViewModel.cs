@@ -528,6 +528,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         ChildSessionVm.DirectViewChanged += directView => _rdpHost.SetPreviewToggles(directView, AppState.ChildSessionShowFps);
         ChildSessionVm.ShowFrameRate(_childController.SessionFrameRate);
         _childController.BlankPasswordConsentHandler = RequestBlankPasswordLogonAsync;
+        _childController.UuLogonConsentHandler = RequestUuLogonAsync;
         ChildSessionVm.IsBlankPasswordRemoteLogonAllowed = _childController.IsBlankPasswordRemoteLogonAllowed;
         ChildSessionVm.SetPreviewVisibilityHandler = visible => _childController.SetPreviewVisible(visible);
 
@@ -1041,6 +1042,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         }
         if (AppState.Scheduling.KeepAwakeWhileRunning)
             _queueKeepAwake ??= new KeepAwakeHold("queue");
+        _childController.IsAutomaticQueue = isAutomatic;
         _queueCts = new CancellationTokenSource();
         var ct = _queueCts.Token;
         var failed = false;
@@ -1516,7 +1518,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
             if (ct.IsCancellationRequested)
                 QueueVm.QueueStatusText = Loc.Get("Main_QueueStopped");
-            else if (!failed)
+            else if (!failed && childSessionLoginCancelReason is null)
                 QueueVm.QueueStatusText = Loc.Get("Main_QueueAllDone");
             else
                 QueueVm.QueueStatusText = Loc.Get("Main_QueuePartialFailed");
@@ -1535,7 +1537,10 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 await DisconnectChildSessionAsync();
             }
 
-            var wasCancelled = ct.IsCancellationRequested;
+            // A cancelled login skips the remaining child targets, while unrelated
+            // projects can still finish. Do not power off or mark the whole day complete.
+            var wasCancelled = ct.IsCancellationRequested || childSessionLoginCancelReason is not null;
+            _childController.IsAutomaticQueue = false;
             _activeQueueVisitedIds = null;
             if (single)
             {
@@ -1917,7 +1922,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         var childSessionActive = _childController.IsAgentConnected
             || _childController.ConnectionState == ChildSessionConnectionState.Connected;
         if (!MuMuChildSessionCheck.ShouldWarn(childSessionActive, MuMuChildSessionCheck.IsMuMuInstanceRunning,
-                MuMuRemoteServicePause.IsServiceInstalled))
+                MuMuRemoteServicePause.IsServiceInstalled) ||
+            MuMuChildSessionCheck.GetUuRemoteState().Client) // One more specific prompt at actual sign-in.
             return true;
 
         if (isAutomatic)
@@ -1939,6 +1945,13 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         return confirmed;
     }
 
+    private async Task<bool> RequestUuLogonAsync()
+    {
+        if (ShowConfirmHandler is null) return false;
+        return await Dispatcher.UIThread.InvokeAsync(() => ShowConfirmHandler(
+            Loc.Get("Child_MuMuWarnTitle"), Loc.Get("Child_UuLogonMessage"), Loc.Get("Child_MuMuWarnContinueBtn")));
+    }
+
     private async Task ConnectChildSessionAsync(bool allowBlankPasswordPrompt)
     {
         ChildSessionVm.ConnectionState = ChildSessionConnectionState.Connecting;
@@ -1949,6 +1962,11 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             await RefreshChildEnvironmentAsync();
             ChildSessionVm.ConnectionState = ChildSessionConnectionState.Connected;
             ChildSessionVm.StatusMessage = Loc.Get("Main_ChildConnected");
+        }
+        catch (OperationCanceledException ex)
+        {
+            ChildSessionVm.ConnectionState = _childController.ConnectionState;
+            ChildSessionVm.StatusMessage = ex.Message;
         }
         catch (BlankPasswordBlockedException ex) when (allowBlankPasswordPrompt && ShowConfirmHandler is not null)
         {

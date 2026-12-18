@@ -36,6 +36,10 @@ public sealed class ChildSessionController : IChildSessionController, IDisposabl
     /// </summary>
     public Func<Task<bool>>? BlankPasswordConsentHandler { get; set; }
 
+    /// <summary>Checks whether to risk closing a running emulator at a fresh Windows logon.</summary>
+    public Func<Task<bool>>? UuLogonConsentHandler { get; set; }
+    public bool IsAutomaticQueue { get; set; }
+
     public event Action<ChildSessionConnectionState, string>? StateChanged;
     public event Action<bool>? PreviewVisibilityChanged;
     public event Action<bool>? AgentConnectionChanged;
@@ -407,6 +411,23 @@ public sealed class ChildSessionController : IChildSessionController, IDisposabl
                     $"Windows 刚启动，等待 {Math.Ceiling(startupWait.TotalSeconds):0} 秒让主桌面的开机启动项先运行，再登录子会话。", "子会话");
                 await Task.Delay(startupWait, cancellationToken).ConfigureAwait(false);
             }
+
+            // Check after the startup delay: UU may have started while we were waiting.
+            // Reconnecting a surviving session does not sign the user in again.
+            cancellationToken.ThrowIfCancellationRequested();
+            var allowLogon = await MuMuChildSessionCheck.AllowUuLogonAsync(
+                ChildSessionEnvironmentService.TryGetChildSessionId().HasValue, IsAutomaticQueue, UuLogonConsentHandler,
+                (client, service) => _logs.LogInfo("child-session",
+                    $"MuMu 正在运行，登录前 GameViewer={client}, GameViewerService={service}", "子会话")).ConfigureAwait(false);
+            if (!allowLogon)
+            {
+                var reason = Loc.Get("Child_UuLogonSkipped");
+                _logs.LogWarning("child-session", reason, "子会话");
+                if (IsAutomaticQueue)
+                    _ = SystemToastService.ShowAsync(Loc.Get("Child_MuMuWarnTitle"), reason);
+                throw new OperationCanceledException(reason);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
 
             // Suppress startup apps (Run keys and Startup folders) while the child session's explorer.exe
             // initializes. The guard restores the settings itself after HoldDuration or on disconnect/exit.

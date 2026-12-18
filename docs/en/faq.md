@@ -65,6 +65,10 @@ For setup and signing in, see [Child Session](child-session.md).
 4. Home editions cannot host Remote Desktop. If connecting fails there, upgrading to Pro is recommended.
 5. Open Windows' own "Remote Desktop Connection" (mstsc), connect to `127.0.0.2`, and sign in with the same account. If that also goes black or disconnects, the problem is in Windows Remote Desktop itself, and it has to be fixed before the child session can work.
 
+### How do I keep MuMu running with UU Remote?
+
+Sign in to the Child Session before starting MuMu. If both MuMu and the UU Remote client are running, a new Windows sign-in may close MuMu even when UU Remote startup is disabled. OK-Manager asks before a manual sign-in. Automatic queues skip that sign-in and continue other targets. An existing session can still be reused. OK-Manager leaves UU Remote running.
+
 ### I don't want to use the child session, or it conflicts with other software
 
 Set the project's run target to "Main Desktop" on its card. It then runs on your current desktop, just as if you started it yourself. The virtual display of some remote-control apps can conflict with the child session; Main Desktop avoids that too.

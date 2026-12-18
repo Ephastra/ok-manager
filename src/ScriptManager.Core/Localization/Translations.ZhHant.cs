@@ -409,6 +409,8 @@ internal static partial class Translations
         ["Child_LogoffOtherConfirmTitle"] = "確認關閉其他子工作階段",
         ["Child_LogoffOtherConfirmMsg"] = "偵測到以下 {0} 個屬於目前使用者的其他工作階段（不含主桌面與系統服務）：\n\n{1}\n\n確認登出這些工作階段嗎？其中執行中的腳本或程式將會關閉。",
         ["Child_LogoffOtherConfirmBtn"] = "確認登出",
+        ["Child_UuLogonMessage"] = "UU 遠端和 MuMu 模擬器正在執行。即使已停用 UU 自動啟動，登入新子工作階段也可能關閉 MuMu。如需保留模擬器，請取消本次登入，下次先登入子工作階段再啟動模擬器。管家不會關閉 UU 遠端。\n\n仍要登入嗎？",
+        ["Child_UuLogonSkipped"] = "偵測到 UU 遠端正在執行，為避免關閉 MuMu 模擬器，已略過本次子工作階段登入。",
         ["Child_MuMuWarnTitle"] = "MuMu 模擬器正在執行",
         ["Child_MuMuWarnMessage"] = "偵測到 MuMu 模擬器正在執行。Windows 子工作階段啟動幾秒後，MuMu 會自行關閉正在執行的模擬器，其中執行的腳本（如 MAA、ALAS）也會中斷。\n\n如需保留，可先啟動子工作階段再開啟 MuMu，或將這些項目改為「主桌面」模式。\n\n仍要啟動子工作階段嗎？",
         ["Child_MuMuWarnContinueBtn"] = "仍然啟動",

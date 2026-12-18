@@ -409,6 +409,8 @@ internal static partial class Translations
         ["Child_LogoffOtherConfirmTitle"] = "确认关闭其他子会话",
         ["Child_LogoffOtherConfirmMsg"] = "检测到以下 {0} 个属于当前用户的其他会话（不含主桌面与系统服务）：\n\n{1}\n\n确认注销这些会话吗？正在其中运行的脚本或程序将被关闭。",
         ["Child_LogoffOtherConfirmBtn"] = "确认注销",
+        ["Child_UuLogonMessage"] = "UU 远程和 MuMu 模拟器正在运行。即使已禁用 UU 自启动，登录新子会话也可能关闭 MuMu。如需保留模拟器，请取消本次登录，下次先登录子会话再启动模拟器。管家不会关闭 UU 远程。\n\n仍要登录吗？",
+        ["Child_UuLogonSkipped"] = "检测到 UU 远程正在运行，为避免关闭 MuMu 模拟器，已跳过本次子会话登录。",
         ["Child_MuMuWarnTitle"] = "MuMu 模拟器正在运行",
         ["Child_MuMuWarnMessage"] = "检测到 MuMu 模拟器正在运行。Windows 子会话启动几秒后，MuMu 会自行关闭正在运行的模拟器，其中运行的脚本（如 MAA、ALAS）也会中断。\n\n如需保留，可先启动子会话再打开 MuMu，或把这些项目改为「主桌面」模式。\n\n仍要启动子会话吗？",
         ["Child_MuMuWarnContinueBtn"] = "仍然启动",

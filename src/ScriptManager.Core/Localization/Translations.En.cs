@@ -409,6 +409,8 @@ internal static partial class Translations
         ["Child_LogoffOtherConfirmTitle"] = "Confirm Log Off Other Sessions",
         ["Child_LogoffOtherConfirmMsg"] = "Found {0} other session(s) belonging to the current user (excluding main desktop and services):\n\n{1}\n\nLog off these sessions? Any scripts or apps running in them will be closed.",
         ["Child_LogoffOtherConfirmBtn"] = "Log Off",
+        ["Child_UuLogonMessage"] = "UU Remote and MuMu are running. Signing in to a new Child Session may close MuMu even with UU Remote startup disabled. To keep MuMu running, cancel and sign in before starting the emulator. OK-Manager will leave UU Remote running.\n\nSign in anyway?",
+        ["Child_UuLogonSkipped"] = "Skipped Child Session sign-in to keep MuMu running while UU Remote is active.",
         ["Child_MuMuWarnTitle"] = "MuMu emulator is running",
         ["Child_MuMuWarnMessage"] = "A MuMu emulator is running. MuMu closes its running emulators a few seconds after a Windows Child Session starts, so anything running in them (such as MAA or ALAS) will stop.\n\nTo keep it running, start the Child Session first and open MuMu afterwards, or switch these projects to Main Desktop.\n\nStart the Child Session anyway?",
         ["Child_MuMuWarnContinueBtn"] = "Start anyway",
