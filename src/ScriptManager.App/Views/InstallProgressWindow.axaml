@@ -42,21 +42,41 @@
                            IsVisible="{Binding HasError}" FontWeight="SemiBold" TextWrapping="Wrap" />
                 <TextBlock Text="{Binding [Install_SwitchHint], Source={x:Static loc:Loc.Instance}}"
                            IsVisible="{Binding IsRunning}" Classes="muted" TextWrapping="Wrap" />
-                <Button Content="{Binding MirrorLabel}" IsVisible="{Binding HasMirror}"
+                <Button AutomationProperties.Name="{Binding MirrorLabel}" IsVisible="{Binding HasMirror}"
                         HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                         Command="{Binding OpenAlternativeCommand}"
-                        CommandParameter="https://mirrorchyan.com/?source=ok-manager_scripts" />
-                <Button Content="{Binding [Source_ShareBaidu], Source={x:Static loc:Loc.Instance}}"
+                        CommandParameter="https://mirrorchyan.com/?source=ok-manager_scripts">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Image Source="{StaticResource MirrorChyanLogo}" Width="18" Height="18" />
+                        <TextBlock Text="{Binding MirrorLabel}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button AutomationProperties.Name="{Binding [Source_ShareBaidu], Source={x:Static loc:Loc.Instance}}"
                         IsVisible="{Binding HasBaidu}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                        Command="{Binding OpenAlternativeCommand}" CommandParameter="{Binding BaiduLink}" />
-                <Button Content="{Binding [Source_ShareQuark], Source={x:Static loc:Loc.Instance}}"
+                        Command="{Binding OpenAlternativeCommand}" CommandParameter="{Binding BaiduLink}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Image Source="{StaticResource BaiduNetdiskLogo}" Width="18" Height="18" />
+                        <TextBlock Text="{Binding [Source_ShareBaidu], Source={x:Static loc:Loc.Instance}}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button AutomationProperties.Name="{Binding [Source_ShareQuark], Source={x:Static loc:Loc.Instance}}"
                         IsVisible="{Binding HasQuark}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                        Command="{Binding OpenAlternativeCommand}" CommandParameter="{Binding QuarkLink}" />
+                        Command="{Binding OpenAlternativeCommand}" CommandParameter="{Binding QuarkLink}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Image Source="{StaticResource QuarkNetdiskLogo}" Width="18" Height="18" />
+                        <TextBlock Text="{Binding [Source_ShareQuark], Source={x:Static loc:Loc.Instance}}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
                 <SelectableTextBlock Text="{Binding LinkError}" TextWrapping="Wrap"
                                      IsVisible="{Binding LinkError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                <Button Content="{Binding [Install_KeepDownloading], Source={x:Static loc:Loc.Instance}}"
+                <Button AutomationProperties.Name="{Binding [Install_KeepDownloading], Source={x:Static loc:Loc.Instance}}"
                         IsVisible="{Binding IsRunning}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                        Classes="accent" Command="{Binding KeepDownloadingCommand}" />
+                        Classes="accent" Command="{Binding KeepDownloadingCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <PathIcon Data="{StaticResource GitHubMark}" Width="16" Height="16" />
+                        <TextBlock Text="{Binding [Install_KeepDownloading], Source={x:Static loc:Loc.Instance}}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
             </StackPanel>
         </Border>
 

@@ -32,6 +32,11 @@ public sealed partial class SourceOptionViewModel
 
     public bool IsNetdisk => ShareLinks is not null;
     public bool IsStandardOption => !IsNetdisk;
+    public bool IsMirrorChyan => Type == DownloadSourceType.MirrorChyan;
+    public bool IsGitHub => Type == DownloadSourceType.GitHubRelease;
+    public bool IsDirectUrl => Type == DownloadSourceType.DirectUrl;
+    public bool IsLocal => !IsNetdisk && Type == DownloadSourceType.Local;
+    public bool IsGitCheckout => Type == DownloadSourceType.GitCheckout;
     public bool HasBaiduLink => !string.IsNullOrWhiteSpace(ShareLinks?.Baidu);
     public bool HasQuarkLink => !string.IsNullOrWhiteSpace(ShareLinks?.Quark);
 

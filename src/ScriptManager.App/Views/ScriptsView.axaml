@@ -727,19 +727,30 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:SourceOptionViewModel">
                                     <Border Classes="card" Margin="0,0,0,8">
-                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                            <StackPanel Spacing="3">
+                                        <Grid ColumnDefinitions="40,*,Auto" ColumnSpacing="12">
+                                            <Panel Width="40" Height="40" VerticalAlignment="Center">
+                                                <Image Source="{StaticResource MirrorChyanLogo}" Width="34" Height="34" IsVisible="{Binding IsMirrorChyan}" />
+                                                <PathIcon Data="{StaticResource GitHubMark}" Width="28" Height="28" IsVisible="{Binding IsGitHub}" />
+                                                <PathIcon Data="{StaticResource DirectDownloadIcon}" Width="26" Height="26" IsVisible="{Binding IsDirectUrl}" />
+                                                <PathIcon Data="{StaticResource LocalFolderIcon}" Width="28" Height="21" IsVisible="{Binding IsLocal}" />
+                                                <PathIcon Data="{StaticResource GitBranchIcon}" Width="22" Height="27" IsVisible="{Binding IsGitCheckout}" />
+                                                <Image Source="{StaticResource BaiduNetdiskLogo}" Width="24" Height="24" IsVisible="{Binding HasBaiduLink}"
+                                                       HorizontalAlignment="Left" VerticalAlignment="Top" />
+                                                <Image Source="{StaticResource QuarkNetdiskLogo}" Width="24" Height="24" IsVisible="{Binding HasQuarkLink}"
+                                                       HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+                                            </Panel>
+                                            <StackPanel Grid.Column="1" Spacing="3">
                                                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
                                                 <TextBlock Text="{Binding Description}" Classes="muted" TextWrapping="Wrap" />
                                             </StackPanel>
-                                            <Button Grid.Column="1"
+                                            <Button Grid.Column="2"
                                                     Content="{Binding ActionText}"
                                                     Classes="accent"
                                                     VerticalAlignment="Center"
                                                     IsVisible="{Binding IsStandardOption}"
                                                     Command="{Binding $parent[UserControl].((vm:ScriptsViewModel)DataContext).ChooseSourceCommand}"
                                                     CommandParameter="{Binding}" />
-                                            <Button Grid.Column="1"
+                                            <Button Grid.Column="2"
                                                     Content="{Binding ActionText}"
                                                     Classes="accent"
                                                     VerticalAlignment="Center"
@@ -749,11 +760,19 @@
                                                         <MenuItem Header="{Binding [Source_ShareBaidu], Source={x:Static loc:Loc.Instance}}"
                                                                   Command="{Binding OpenShareLinkCommand}"
                                                                   CommandParameter="{Binding ShareLinks.Baidu}"
-                                                                  IsVisible="{Binding HasBaiduLink}" />
+                                                                  IsVisible="{Binding HasBaiduLink}">
+                                                            <MenuItem.Icon>
+                                                                <Image Source="{StaticResource BaiduNetdiskLogo}" Width="16" Height="16" />
+                                                            </MenuItem.Icon>
+                                                        </MenuItem>
                                                         <MenuItem Header="{Binding [Source_ShareQuark], Source={x:Static loc:Loc.Instance}}"
                                                                   Command="{Binding OpenShareLinkCommand}"
                                                                   CommandParameter="{Binding ShareLinks.Quark}"
-                                                                  IsVisible="{Binding HasQuarkLink}" />
+                                                                  IsVisible="{Binding HasQuarkLink}">
+                                                            <MenuItem.Icon>
+                                                                <Image Source="{StaticResource QuarkNetdiskLogo}" Width="16" Height="16" />
+                                                            </MenuItem.Icon>
+                                                        </MenuItem>
                                                     </MenuFlyout>
                                                 </Button.Flyout>
                                             </Button>
@@ -916,13 +935,18 @@
                         </Border>
 
                         <Grid ColumnDefinitions="*,Auto">
-                            <Button Content="{Binding [Scripts_GetCdkLink], Source={x:Static loc:Loc.Instance}}"
+                            <Button AutomationProperties.Name="{Binding [Scripts_GetCdkLink], Source={x:Static loc:Loc.Instance}}"
                                     Classes="subtle"
                                     Padding="0"
                                     Background="Transparent"
                                     BorderThickness="0"
                                     Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
-                                    Command="{Binding OpenMirrorChyanSiteCommand}" />
+                                    Command="{Binding OpenMirrorChyanSiteCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Image Source="{StaticResource MirrorChyanLogo}" Width="18" Height="18" />
+                                    <TextBlock Text="{Binding [Scripts_GetCdkLink], Source={x:Static loc:Loc.Instance}}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                                 <Button Content="{Binding [Common_Cancel], Source={x:Static loc:Loc.Instance}}" Command="{Binding CancelCdkCommand}" />
                                 <Button Content="{Binding [Common_Save], Source={x:Static loc:Loc.Instance}}" Classes="accent" Command="{Binding ConfirmCdkCommand}" />

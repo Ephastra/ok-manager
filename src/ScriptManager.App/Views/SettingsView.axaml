@@ -130,12 +130,17 @@
                         </StackPanel>
                     </Grid>
 
-                    <Button Content="{Binding [Scripts_GetCdkLink], Source={x:Static loc:Loc.Instance}}"
+                    <Button AutomationProperties.Name="{Binding [Scripts_GetCdkLink], Source={x:Static loc:Loc.Instance}}"
                             Padding="0"
                             Background="Transparent"
                             BorderThickness="0"
                             Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
-                            Command="{Binding OpenMirrorChyanSiteCommand}" />
+                            Command="{Binding OpenMirrorChyanSiteCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Image Source="{StaticResource MirrorChyanLogo}" Width="18" Height="18" />
+                            <TextBlock Text="{Binding [Scripts_GetCdkLink], Source={x:Static loc:Loc.Instance}}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </Border>
         </StackPanel>
