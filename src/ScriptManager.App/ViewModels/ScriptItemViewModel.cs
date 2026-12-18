@@ -144,6 +144,11 @@ public partial class ScriptItemViewModel : ViewModelBase
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList() ?? new List<string>();
 
+        // M9A's desktop mode already uses the device saved by M9A. Never run it again
+        // alongside an explicit emulator target, including after an upgrade or rescan.
+        if (manifest.AppAdapter == ScriptAppAdapter.M9a && _savedEmulatorInstanceKeys.Count > 0)
+            _desktopTargetEnabled = false;
+
         // Older versions read a non-null QueueTask as enrollment, including the empty string.
         _isQueueEnabled = state?.QueueTask is not null;
         _savedRunTask = state?.QueueTask ?? state?.RunTask;
@@ -445,6 +450,12 @@ public partial class ScriptItemViewModel : ViewModelBase
         _isUpdatingTargets = true;
         try
         {
+            if (enabled && Manifest.AppAdapter == ScriptAppAdapter.M9a)
+            {
+                _savedEmulatorInstanceKeys.Clear();
+                foreach (var option in EmulatorTargetOptions)
+                    option.IsSelected = false;
+            }
             _desktopTargetEnabled = enabled;
             SelectedSessionModeOption = mode == ExecutionSessionMode.ChildSession && SupportsChildSession
                 ? _childSessionOption
@@ -586,6 +597,8 @@ public partial class ScriptItemViewModel : ViewModelBase
     {
         if (option.IsSelected)
         {
+            if (Manifest.AppAdapter == ScriptAppAdapter.M9a)
+                _desktopTargetEnabled = false;
             if (!_savedEmulatorInstanceKeys.Contains(option.InstanceKey, StringComparer.OrdinalIgnoreCase))
                 _savedEmulatorInstanceKeys.Add(option.InstanceKey);
         }

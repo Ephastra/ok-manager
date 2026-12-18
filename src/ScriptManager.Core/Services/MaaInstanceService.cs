@@ -29,7 +29,7 @@ public static class MaaInstanceService
         try
         {
             AddDistinct(names, ReadMxuInstances(configDir));
-            AddDistinct(names, ReadMfaInstances(configDir));
+            AddDistinct(names, ReadMfaInstances(configDir).Select(i => i.Name));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -127,16 +127,18 @@ public static class MaaInstanceService
         }
     }
 
+    internal sealed record MfaInstance(string Id, string Name, string? AdbSerial);
+
     /// <summary>
     /// MFAAvalonia: one <c>config/instances/&lt;id&gt;.json</c> per instance with its <c>InstanceName</c>, ordered by
     /// <c>Instances.Order</c> in <c>config/config.json</c> when present.
     /// </summary>
-    private static IEnumerable<string> ReadMfaInstances(string configDir)
+    internal static IEnumerable<MfaInstance> ReadMfaInstances(string configDir)
     {
         var instancesDir = Path.Combine(configDir, "instances");
-        if (!Directory.Exists(instancesDir)) return Array.Empty<string>();
+        if (!Directory.Exists(instancesDir)) return [];
 
-        var byId = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var byId = new Dictionary<string, MfaInstance>(StringComparer.OrdinalIgnoreCase);
         foreach (var file in Directory.EnumerateFiles(instancesDir, "*.json", SearchOption.TopDirectoryOnly).OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
         {
             var id = Path.GetFileNameWithoutExtension(file);
@@ -146,10 +148,15 @@ public static class MaaInstanceService
                        !string.IsNullOrWhiteSpace(n.GetString())
                 ? n.GetString()!.Trim()
                 : id;
-            byId[id] = name;
+            var serial = doc?.RootElement.ValueKind == JsonValueKind.Object &&
+                         doc.RootElement.TryGetProperty("AdbDevice", out var device) && device.ValueKind == JsonValueKind.Object &&
+                         device.TryGetProperty("AdbSerial", out var value) && value.ValueKind == JsonValueKind.String
+                ? value.GetString()?.Trim()
+                : null;
+            byId[id] = new MfaInstance(id, name, serial);
         }
 
-        var ordered = new List<string>();
+        var ordered = new List<MfaInstance>();
         using (var global = TryParse(Path.Combine(configDir, "config.json")))
         {
             if (global?.RootElement.ValueKind == JsonValueKind.Object &&
@@ -163,7 +170,7 @@ public static class MaaInstanceService
                 };
                 foreach (var id in ids)
                 {
-                    if (byId.Remove(id, out var name)) ordered.Add(name);
+                    if (byId.Remove(id, out var instance)) ordered.Add(instance);
                 }
             }
         }
