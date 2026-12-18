@@ -3,6 +3,11 @@
 Each release has a `## vX.Y.Z (YYYY-MM-DD)` section. The release workflow copies the section of the
 tagged version into the GitHub release notes, and OK-Manager shows it as the update notes.
 
+## v0.1.56 (2026-12-18)
+- You can now select emulators on the M9A project card. The queue matches each emulator to a saved M9A profile by ADB address. If it cannot find a unique match, it stops that target and explains why. Select **Main Desktop** to keep using M9A’s own device settings (#102).
+- After M9A exits, the queue no longer waits for its MuMuManager helper and console host to close (#102).
+- When MuMu and the UU Remote client are both running, OK-Manager asks before signing in to a new Child Session because sign-in may close MuMu. Automatic queues skip that sign-in and continue other projects. You can still reuse an existing session. OK-Manager leaves UU Remote running (#65).
+
 ## v0.1.55 (2026-12-18)
 - The March 7th Assistant card now lets you choose the current login, a specific account or all accounts marked for rotation. For `main --account all`, select **Full run** and **Rotate all accounts**. Manual and queued runs share this choice. **Automatic** keeps your existing rotation settings.
 - OK-Manager checks account availability before launch and tracks queue completion separately for each account selection.
