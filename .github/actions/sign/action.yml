@@ -30,13 +30,15 @@ runs:
         $stage = New-Item -Type Directory "$env:RUNNER_TEMP/$env:CONFIG"
         foreach ($file in $config.'artifact-configuration'.'zip-file'.'pe-file') {
           $name = $file.path.Replace('${version}', $env:VERSION)
-          $item = Get-Item -LiteralPath (Join-Path $env:SOURCE $name)
-          # Inno Setup pads the version resource's string fields with spaces.
-          if ($item.VersionInfo.ProductName.TrimEnd(' ') -cne 'OK-Manager' -or
-              $item.VersionInfo.ProductVersion.TrimEnd(' ') -cne $env:VERSION) {
+          Copy-Item -LiteralPath (Join-Path $env:SOURCE $name) -Destination $stage
+          $path = Join-Path $stage $name
+          if ($env:CONFIG -eq 'manager-setup') {
+            ./.github/scripts/normalize-setup-version.ps1 -Path $path
+          }
+          $item = Get-Item -LiteralPath $path
+          if ($item.VersionInfo.ProductName -cne 'OK-Manager' -or $item.VersionInfo.ProductVersion -cne $env:VERSION) {
             throw "Unexpected product metadata for $name - $($item.VersionInfo.ProductName) $($item.VersionInfo.ProductVersion)"
           }
-          Copy-Item -LiteralPath $item.FullName -Destination $stage
         }
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       id: unsigned
@@ -77,6 +79,6 @@ runs:
           } elseif ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch '^CN=SignPath Foundation,') {
             throw "Invalid release signature on $path - $($sig.StatusMessage)"
           }
-          Write-Host "$($file.Name) signed by $($sig.SignerCertificate.Subject) ($($sig.Status))"
+          Write-Host "$($file.Name) signed by $($sig.SignerCertificate.Subject) ($($sig.Status) - $($sig.StatusMessage))"
           Copy-Item -LiteralPath $path -Destination $env:DESTINATION -Force
         }
