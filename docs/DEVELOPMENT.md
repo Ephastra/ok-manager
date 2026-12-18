@@ -75,7 +75,9 @@ dotnet run --project src/ScriptManager.App/ScriptManager.App.csproj
 ### SignPath 代码签名
 
 - 测试签名使用 `vX.Y.Z-signpath.1` 形式的标签，重测时递增末尾数字。工作流使用 `test-signing` 自签名证书，产物仅保留在 GitHub Actions，跳过发布日志检查、GitHub Release 和 Mirror酱上传。
-- CI 用户令牌保存在仓库机密 `SIGNPATH_API_TOKEN` 中。正式证书生效后，将仓库变量 `SIGNPATH_RELEASE_ENABLED` 设为 `true`，普通发布标签才会使用 `release-signing`。启用前普通发布沿用原有的无签名流程。启用后须在 SignPath 人工审批两次，任一步失败均停止发布。
+- 用 `vX.Y.Z-signpath.approval.1` 标签和 `test-approval` 策略测试完整审批流程。此类构建使用测试证书，也只保留在 Actions 中。
+- 正式证书生效后，将仓库变量 `SIGNPATH_RELEASE_ENABLED` 设为 `true`，普通发布标签才会使用 `release-signing`。启用前普通发布沿用原有的无签名流程。
+- 对于正式签名和审批测试，审批人先在 GitHub Actions 的 `signpath-release` 环境核对标签和提交，一次批准该版本的程序文件与安装包。工作流用仓库机密 `SIGNPATH_API_TOKEN` 分别提交两个请求，待每个请求进入 `WaitingForApproval` 后，再用环境机密 `SIGNPATH_APPROVER_TOKEN` 调用 SignPath 的 `POST /Approve`。任一步失败均停止发布。审批令牌仅保存在受保护的环境中。
 - `.github/signpath/` 中的 XML 与 SignPath 项目的同名配置同步维护。先签名主程序、代理和自有 DLL，再生成文件清单、更新包和安装包。安装包单独签名后才计算 `SHA256SUMS.txt`。更换测试证书时须同步更新 `.github/actions/sign/action.yml` 中的指纹。
 
 ### 本地打包

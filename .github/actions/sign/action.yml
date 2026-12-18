@@ -4,9 +4,12 @@ inputs:
   token:
     required: true
     description: SignPath CI builds token
+  approver-token:
+    required: false
+    description: Separate approval token from the reviewed signpath-release environment
   policy:
     required: true
-    description: test-signing or release-signing
+    description: test-signing, test-approval or release-signing
   configuration:
     required: true
     description: SignPath artifact configuration slug
@@ -48,6 +51,7 @@ runs:
         if-no-files-found: error
         retention-days: 1
     - uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+      id: submit
       with:
         api-token: ${{ inputs.token }}
         organization-id: 3c642f04-b870-4be8-8261-467eb96885a8
@@ -57,9 +61,16 @@ runs:
         parameters: |
           version: ${{ toJSON(inputs.version) }}
         github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
-        wait-for-completion: true
-        wait-for-completion-timeout-in-seconds: 7200
-        output-artifact-directory: ${{ runner.temp }}/signed-${{ inputs.configuration }}
+        wait-for-completion: false
+    - name: Approve reviewed signing request and download signed artifact
+      shell: pwsh
+      env:
+        REQUEST_ID: ${{ steps.submit.outputs.signing-request-id }}
+        CONFIG: ${{ inputs.configuration }}
+        POLICY: ${{ inputs.policy }}
+        SIGNPATH_API_TOKEN: ${{ inputs.token }}
+        SIGNPATH_APPROVER_TOKEN: ${{ inputs.approver-token }}
+      run: ./.github/scripts/receive-signpath-artifact.ps1 -RequestId $env:REQUEST_ID -Policy $env:POLICY -Configuration $env:CONFIG
     - name: Verify Authenticode signatures and replace originals
       shell: pwsh
       env:
@@ -71,9 +82,11 @@ runs:
           $path = Join-Path "$env:RUNNER_TEMP/signed-$env:CONFIG" $file.Name
           $sig = Get-AuthenticodeSignature -LiteralPath $path
           # The self-signed OSS test certificate is not in the Windows trust store.
-          if ($env:POLICY -eq 'test-signing') {
+          if ($env:POLICY -in 'test-signing', 'test-approval') {
+            $untrustedRoot = $sig.Status -eq 'UnknownError' -and
+              $sig.StatusMessage -like '*terminated in a root certificate which is not trusted*'
             if ($sig.SignerCertificate.Thumbprint -ne '27A899F6BC565A8CEED1AB08ADB64F052E4A4EEA' -or
-                $sig.Status -notin 'Valid', 'NotTrusted', 'UnknownError') {
+                ($sig.Status -ne 'Valid' -and -not $untrustedRoot)) {
               throw "Invalid test signature on $path - $($sig.StatusMessage)"
             }
           } elseif ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch '^CN=SignPath Foundation,') {

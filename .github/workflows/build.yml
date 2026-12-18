@@ -1,7 +1,8 @@
 name: Build
 
 # Push v1.2.3 to publish, or v1.2.3-signpath.1 for a test-signed artifact only.
-# a manual run (workflow_dispatch) builds the packages and keeps them as workflow artifacts.
+# v1.2.3-signpath.approval.1 exercises the release approval process with the test certificate.
+# A manual run on a branch builds packages and keeps them as workflow artifacts.
 on:
   push:
     branches: [ main ]
@@ -25,6 +26,15 @@ jobs:
   build:
     name: Build and test
     runs-on: windows-latest
+    # One review covers both artifacts from this exact tag. Only the protected
+    # environment can supply SIGNPATH_APPROVER_TOKEN. No deployments for CI.
+    environment:
+      name: >-
+        ${{ github.ref_type == 'tag' &&
+            (contains(github.ref_name, '-signpath.approval.') ||
+             (!contains(github.ref_name, '-signpath.') && vars.SIGNPATH_RELEASE_ENABLED == 'true')) &&
+            'signpath-release' || 'build' }}
+      deployment: false
     outputs:
       version: ${{ steps.version.outputs.version }}
 
@@ -49,7 +59,9 @@ jobs:
           if ($env:GITHUB_REF_TYPE -eq 'tag') {
             $version = $env:GITHUB_REF_NAME.TrimStart('v', 'V')
             if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw 'Invalid version tag' }
-            if ($version -like '*-signpath.*') {
+            if ($version -like '*-signpath.approval.*') {
+              'policy=test-approval' >> $env:GITHUB_OUTPUT
+            } elseif ($version -like '*-signpath.*') {
               'policy=test-signing' >> $env:GITHUB_OUTPUT
             } elseif ($env:RELEASE_SIGNING -eq 'true') {
               'policy=release-signing' >> $env:GITHUB_OUTPUT
@@ -63,7 +75,7 @@ jobs:
           Write-Host "Version: $version"
 
       - name: Check changelog entry
-        if: github.ref_type == 'tag' && steps.version.outputs.policy != 'test-signing'
+        if: github.ref_type == 'tag' && !contains(github.ref_name, '-signpath.')
         shell: pwsh
         run: python .github/scripts/generate_release_notes.py --tag "$env:GITHUB_REF_NAME" --output release_notes.md --require-changelog
 
@@ -120,6 +132,7 @@ jobs:
         uses: ./.github/actions/sign
         with:
           token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          approver-token: ${{ secrets.SIGNPATH_APPROVER_TOKEN }}
           policy: ${{ steps.version.outputs.policy }}
           configuration: manager-binaries
           directory: dist/publish
@@ -134,6 +147,7 @@ jobs:
         uses: ./.github/actions/sign
         with:
           token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          approver-token: ${{ secrets.SIGNPATH_APPROVER_TOKEN }}
           policy: ${{ steps.version.outputs.policy }}
           configuration: manager-setup
           directory: dist

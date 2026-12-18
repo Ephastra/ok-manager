@@ -152,9 +152,9 @@ Free code signing provided by [SignPath.io](https://signpath.io/), certificate b
 - 提交者与审核者 (Committers and reviewers)：[成员 / Members](https://github.com/ok-oldking/ok-manager/graphs/contributors)
 - 签名审批人 (Approvers)：[ok-oldking](https://github.com/ok-oldking)
 
-仅对 GitHub Actions 从本仓库源码构建的 OK-Manager 主程序、子会话代理、自有程序库及安装包进行签名。正式签名须经人工审批。使用自签名测试证书的构建仅保留在 Actions 中。
+仅对 GitHub Actions 从本仓库源码构建的 OK-Manager 主程序、子会话代理、自有程序库及安装包进行签名。正式签名前，审批人在 GitHub 一次批准该版本的程序文件与安装包，工作流再分别将审批结果提交给 SignPath。使用自签名测试证书的构建仅保留在 Actions 中。
 
-Only the OK-Manager app, child session agent, first-party libraries and installer built from this repository by GitHub Actions are eligible for signing. Release signing requires manual approval. Builds signed with the self-signed test certificate stay in Actions.
+Only the OK-Manager app, child session agent, first-party libraries and installer built from this repository by GitHub Actions are eligible for signing. A reviewer approves the tagged release in GitHub for both the application files and the installer. The workflow forwards that decision to SignPath for each request. Builds signed with the self-signed test certificate stay in Actions.
 
 ### 隐私政策 (Privacy policy)
 
