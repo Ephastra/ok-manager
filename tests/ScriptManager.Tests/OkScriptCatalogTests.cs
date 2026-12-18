@@ -42,6 +42,8 @@ public sealed class OkScriptCatalogTests : IDisposable
             "ok-bd2",
             "ok-kes",
             "ok-sp",
+            "ok-sp-xicheng-z",
+            "ok-spa",
             "ok-star-resonance",
             "ok-onmyoji",
             "ok-duet-night-abyss"
@@ -73,6 +75,8 @@ public sealed class OkScriptCatalogTests : IDisposable
     [InlineData("ok-bd2", new[] { "ok-bd2-shell-0.3.8-win-x64.zip", "ok-bd2-win32-China-setup-2.2.6.exe", "ok-bd2-win32.zip" }, "ok-bd2-win32-China-setup-2.2.6.exe")]
     [InlineData("ok-kes", new[] { "ok-kes-win32-China-setup.exe", "ok-kes-win32-online-setup.exe" }, "ok-kes-win32-China-setup.exe")]
     [InlineData("ok-sp", new[] { "ok-sp-win32-Standard-setup-0.2.0-http-update.exe", "ok-sp-win32-Standard-setup-0.2.0.exe", "ok-sp-win32-Standard-full-v0.2.0.zip", "ok-sp-win32-Standard-update.json" }, "ok-sp-win32-Standard-full-v0.2.0.zip")]
+    [InlineData("ok-sp-xicheng-z", new[] { "ok-sp-win32-Windows-setup-0.0.30-http-update.exe", "ok-sp-win32-Windows-full-v0.0.30.zip" }, "ok-sp-win32-Windows-full-v0.0.30.zip")]
+    [InlineData("ok-spa", new[] { "ok-spa-win32-Global-setup-0.15.3.exe", "ok-spa-win32-Global-patch-v0.15.2-v0.15.3.zip", "ok-spa-win32-Global-full-v0.15.3.zip" }, "ok-spa-win32-Global-full-v0.15.3.zip")]
     [InlineData("ok-star-resonance", new[] { "ok-star-resonance-win32-China-setup.exe", "ok-star-resonance-win32-Global-setup.exe", "ok-star-resonance-win32.zip" }, "ok-star-resonance-win32-China-setup.exe")]
     [InlineData("ok-onmyoji", new[] { "ok-Onmyoji-win32-China-setup.exe", "ok-Onmyoji-win32-Global-setup.exe", "ok-Onmyoji-win32-online-setup.exe" }, "ok-Onmyoji-win32-China-setup.exe")]
     [InlineData("ok-duet-night-abyss", new[] { "ok-dna-win32-China-setup.exe", "ok-dna-win32-Global-setup.exe", "ok-dna-win32.zip" }, "ok-dna-win32-China-setup.exe")]
@@ -95,19 +99,23 @@ public sealed class OkScriptCatalogTests : IDisposable
         {
             var github = manifest.GetDownloadSources().Single(s => s.Type == DownloadSourceType.GitHubRelease);
             var name = Path.GetFileNameWithoutExtension(manifest.Executable);
-            // Projects with a single pyappify profile (e.g. ok-sp's "Standard") have no China/Global pair.
-            var primaryProfile = github.AssetPattern.Contains("-win32-Standard", StringComparison.OrdinalIgnoreCase)
-                ? "Standard" : "China";
-            var china = $"{name}-win32-{primaryProfile}";
-            var global = $"{name}-win32-Global";
+            var primaryProfile = manifest.Id switch
+            {
+                "ok-sp" => "Standard",
+                "ok-sp-xicheng-z" => "Windows",
+                "ok-spa" => "Global",
+                _ => "China"
+            };
+            var primary = $"{name}-win32-{primaryProfile}";
+            var other = $"{name}-win32-{(primaryProfile == "Global" ? "China" : "Global")}";
             string[] names =
             [
-                $"{global}-setup-1.2.3.exe", $"{china}-setup-1.2.3.exe", $"{china}-update.json",
-                $"{global}-setup-1.2.3-http-update.exe", $"{global}-full-v1.2.3.zip",
-                $"{china}-full-v1.2.3.zip", $"{china}-setup-1.2.3-http-update.exe"
+                $"{other}-setup-1.2.3.exe", $"{primary}-setup-1.2.3.exe", $"{primary}-update.json",
+                $"{other}-setup-1.2.3-http-update.exe", $"{other}-full-v1.2.3.zip",
+                $"{primary}-full-v1.2.3.zip", $"{primary}-setup-1.2.3-http-update.exe"
             ];
             var expected = github.InstallerType == InstallerType.Archive
-                ? $"{china}-full-v1.2.3.zip" : $"{china}-setup-1.2.3-http-update.exe";
+                ? $"{primary}-full-v1.2.3.zip" : $"{primary}-setup-1.2.3-http-update.exe";
             foreach (var order in new[] { names, names.Reverse().ToArray() })
             {
                 var assets = order.Select(n => new GitHubReleaseService.GitHubAssetDto { Name = n }).ToList();
@@ -123,6 +131,8 @@ public sealed class OkScriptCatalogTests : IDisposable
     [InlineData("ok-ap", "OK-AzurPromilia", ".zip", InstallerType.Archive)]
     [InlineData("ok-kes", "ok-kes", ".exe", InstallerType.Nsis)]
     [InlineData("ok-sp", "ok-sp", ".zip", InstallerType.Archive)]
+    [InlineData("ok-sp-xicheng-z", "Xicheng-Z_ok-sp", ".zip", InstallerType.Archive)]
+    [InlineData("ok-spa", "yiboTvT_ok-spa", ".zip", InstallerType.Archive)]
     [InlineData("ok-onmyoji", "ok-Onmyoji", ".exe", InstallerType.Nsis)]
     public void MirrorChyanEnabledOkScriptProjects_OfferMirrorChyanThenGitHub(
         string id,
@@ -137,6 +147,56 @@ public sealed class OkScriptCatalogTests : IDisposable
         Assert.Equal(expectedRid, sources[0].ResourceId);
         Assert.Equal(expectedExt, sources[0].PackageExtension);
         Assert.Equal(expectedInstaller, sources[0].InstallerType);
+    }
+
+    [Theory]
+    [InlineData("ok-sp", "Els00Qan", "ok-sp.exe")]
+    [InlineData("ok-sp-xicheng-z", "Xicheng-Z", "ok-sp.exe")]
+    [InlineData("ok-spa", "yiboTvT", "ok-spa.cmd")]
+    public void SilverPalace_IdentifiesEachAuthorAndPackage(string id, string owner, string launcher)
+    {
+        var manifest = LoadCatalog().Single(m => m.Id == id);
+        Assert.Contains(owner, manifest.Name);
+        Assert.All(manifest.NameI18n!.Values, name => Assert.Contains(owner, name));
+        Assert.Equal($"installed/{id}", manifest.InstallDirectory);
+        Assert.Equal(launcher, manifest.Executable);
+        var sources = manifest.GetDownloadSources();
+        Assert.Equal($"{owner}/{Path.GetFileNameWithoutExtension(launcher)}", sources[1].Repo);
+        if (id != "ok-sp") Assert.Equal("win", sources[0].Os);
+        Assert.Null(sources[0].Arch);
+        Assert.StartsWith("https://pan.baidu.com/s/", manifest.ShareLinks!.Baidu);
+        Assert.StartsWith("https://pan.quark.cn/s/", manifest.ShareLinks.Quark);
+    }
+
+    [Theory]
+    [InlineData("Els00Qan/ok-sp", "ok-sp")]
+    [InlineData("Xicheng-Z/ok-sp", "ok-sp-xicheng-z")]
+    [InlineData("another/ok-sp", null)]
+    public void OkSp_DiscoveryUsesRepositoryEvenWhenLauncherAndAppNamesMatch(string repo, string? expected)
+    {
+        var catalog = LoadCatalog().Where(m => m.Executable == "ok-sp.exe").ToArray();
+        var root = Path.Combine(_tempRoot, "local");
+        var app = Path.Combine(root, "data", "apps", "ok-sp");
+        Directory.CreateDirectory(Path.Combine(app, "working"));
+        var exe = Path.Combine(root, "ok-sp.exe");
+        File.WriteAllText(exe, "");
+        File.WriteAllText(Path.Combine(app, "app.json"), """{"name":"ok-sp"}""");
+        var shortcut = new ShortcutInfo("ok-sp.lnk", exe, root, null);
+        Assert.Empty(InstalledAppDiscoveryService.MatchShortcutsToCatalog(catalog, [shortcut]));
+
+        File.WriteAllText(Path.Combine(app, "pyappify-package.json"), $$"""{"repository":"{{repo}}"}""");
+        string[] ids = expected is null ? [] : [expected];
+        Assert.Equal(ids, InstalledAppDiscoveryService.MatchShortcutsToCatalog(catalog, [shortcut]).Select(a => a.ScriptId));
+        Assert.Equal(ids, InstalledAppDiscoveryService.MatchInstallDirectoriesToCatalog(catalog, [root]).Select(a => a.ScriptId));
+
+        var clone = Directory.CreateDirectory(Path.Combine(_tempRoot, "clone")).FullName;
+        Directory.CreateDirectory(Path.Combine(clone, ".git"));
+        File.WriteAllText(Path.Combine(clone, ".git", "config"),
+            $"[remote \"origin\"]\nurl = git@github.com:{repo}.git\n[remote \"upstream\"]\nurl = https://github.com/Els00Qan/ok-sp.git\n");
+        File.WriteAllText(Path.Combine(clone, "main.py"), "");
+        File.WriteAllText(Path.Combine(clone, "pyappify.yml"), "name: ok-sp\n");
+        var gitShortcut = new ShortcutInfo("git.lnk", "python.exe", clone, "main.py");
+        Assert.Equal(ids, InstalledAppDiscoveryService.MatchShortcutsToCatalog(catalog, [gitShortcut]).Select(a => a.ScriptId));
     }
 
     [Fact]

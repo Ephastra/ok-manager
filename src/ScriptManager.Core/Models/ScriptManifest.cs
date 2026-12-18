@@ -319,6 +319,9 @@ public sealed class ScriptManifest
     /// </summary>
     public bool IsOkScript { get; set; }
 
+    /// <summary>Require the repository owner and name during discovery when projects share a launcher.</summary>
+    public bool RequireRepositoryMatch { get; set; }
+
     /// <summary>
     /// Adapter that prepares and restores app-specific configuration (such as MAA's gui.json or
     /// MaaFramework's maa_pi_config.json) when running unattended against desktop or emulator targets.

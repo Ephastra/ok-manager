@@ -273,7 +273,7 @@ public sealed partial class InstalledAppDiscoveryService
 
             foreach (var shortcut in shortcuts)
             {
-                if (exeNames.Count > 0)
+                if (exeNames.Count > 0 && !manifest.RequireRepositoryMatch)
                 {
                     var installDir = TryMatchShortcut(manifest, exeNames, shortcut);
                     if (installDir is not null)
@@ -353,7 +353,7 @@ public sealed partial class InstalledAppDiscoveryService
 
             foreach (var dir in validDirs)
             {
-                if (ContainsAnyExecutable(dir, candidates))
+                if (!manifest.RequireRepositoryMatch && ContainsAnyExecutable(dir, candidates))
                 {
                     matchedIds.Add(manifest.Id);
                     detected.Add(new DetectedInstalledApp(manifest.Id, dir, string.Empty, DownloadSourceType.Local));
@@ -416,6 +416,24 @@ public sealed partial class InstalledAppDiscoveryService
 
     private static bool DoesPyAppifyAppMatchManifest(PyAppifyApp app, ScriptManifest manifest)
     {
+        if (manifest.RequireRepositoryMatch)
+        {
+            var repositories = GetManifestRepoIdentifiers(manifest).FullSlugs;
+            bool Matches(string url) => TryExtractRepoSlug(url, out var slug, out _) && repositories.Contains(slug);
+
+            try
+            {
+                if (app.IsPackage && app.ReadPackage().Repository is { Length: > 0 } repository)
+                    return Matches(repository);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException)
+            {
+                return false;
+            }
+
+            return ReadPyAppifyGitUrls(app).Any(Matches);
+        }
+
         var expectedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { manifest.Id };
         foreach (var candidate in manifest.GetExecutableCandidates())
         {
@@ -730,15 +748,17 @@ public sealed partial class InstalledAppDiscoveryService
 
         if (expectedSlugs.Count > 0 || expectedRepoNames.Count > 0)
         {
-            foreach (var remoteUrl in ReadGitRemoteUrls(checkoutDir))
+            foreach (var remoteUrl in ReadGitRemoteUrls(checkoutDir, originOnly: manifest.RequireRepositoryMatch))
             {
                 if (!TryExtractRepoSlug(remoteUrl, out var fullSlug, out var repoName))
                     continue;
 
-                if (expectedSlugs.Contains(fullSlug) || expectedRepoNames.Contains(repoName))
+                if (expectedSlugs.Contains(fullSlug) || (!manifest.RequireRepositoryMatch && expectedRepoNames.Contains(repoName)))
                     return true;
             }
         }
+
+        if (manifest.RequireRepositoryMatch) return false;
 
         // Fallback for local-only git clones with no matching remote: match pyappify.yml top-level name.
         var pyAppifyName = ReadPyAppifyName(checkoutDir);
@@ -786,7 +806,7 @@ public sealed partial class InstalledAppDiscoveryService
         return (slugs, repoNames);
     }
 
-    private static IReadOnlyList<string> ReadGitRemoteUrls(string checkoutDir)
+    private static IReadOnlyList<string> ReadGitRemoteUrls(string checkoutDir, bool originOnly)
     {
         var configPath = ResolveGitConfigPath(checkoutDir);
         if (configPath is null || !File.Exists(configPath))
@@ -804,7 +824,9 @@ public sealed partial class InstalledAppDiscoveryService
 
                 if (line[0] == '[')
                 {
-                    inRemoteSection = line.StartsWith("[remote ", StringComparison.OrdinalIgnoreCase);
+                    inRemoteSection = originOnly
+                        ? line.Equals("[remote \"origin\"]", StringComparison.OrdinalIgnoreCase)
+                        : line.StartsWith("[remote ", StringComparison.OrdinalIgnoreCase);
                     continue;
                 }
 

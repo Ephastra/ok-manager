@@ -1,0 +1,52 @@
+{
+  "id": "ok-sp-xicheng-z",
+  "name": "白银之城 ok-sp（Xicheng-Z）",
+  "description": "基于 ok-script 的《白银之城》非官方纯视觉辅助工具，支持一键日常、小游戏和自动战斗。",
+  "nameI18n": {
+    "en": "Silver Palace ok-sp (Xicheng-Z)",
+    "zh-Hant": "白銀之城 ok-sp（Xicheng-Z）"
+  },
+  "descriptionI18n": {
+    "en": "Unofficial vision-based assistant for Silver Palace built with ok-script. Automates daily tasks, minigames and combat.",
+    "zh-Hant": "基於 ok-script 的《白銀之城》非官方純視覺輔助工具，支援一鍵日常、小遊戲和自動戰鬥。"
+  },
+  "category": "游戏自动化",
+  "icon": "icons/ok-sp-xicheng-z.png",
+  "homepageUrl": "https://github.com/Xicheng-Z/ok-sp",
+  "shareLinks": {
+    "baidu": "https://pan.baidu.com/s/1PoZbrtJxrvmrJUKtinpHmw?pwd=dk8h",
+    "quark": "https://pan.quark.cn/s/6ea07c169d89"
+  },
+  "sources": [
+    {
+      "type": "MirrorChyan",
+      "resourceId": "Xicheng-Z_ok-sp",
+      "os": "win",
+      "channel": "stable",
+      "packageExtension": ".zip",
+      "installerType": "Archive",
+      "stripTopLevelDirectory": true
+    },
+    {
+      "type": "GitHubRelease",
+      "repo": "Xicheng-Z/ok-sp",
+      "assetPattern": "ok-sp-win32-Windows-full-*.zip",
+      "includePrereleases": false,
+      "installerType": "Archive",
+      "stripTopLevelDirectory": true
+    }
+  ],
+  "installDirectory": "installed/ok-sp-xicheng-z",
+  "executable": "ok-sp.exe",
+  "arguments": "",
+  "workingDirectory": "",
+  "outputEncoding": "utf-8",
+  "isOkScript": true,
+  "requireRepositoryMatch": true,
+  "gameWindow": {
+    "process": "SilverPalaceClient-Win64-Shipping.exe"
+  },
+  "requiresAdmin": true,
+  "supportsChildSession": true,
+  "defaultSessionMode": "ChildSession"
+}

@@ -29,7 +29,8 @@
 | 无限暖暖 | [奇想盒](https://nikkigallery.vip/whimbox/) | 战双帕弥什 | [MAA_Punish](https://github.com/overflow65537/MAA_Punish) |
 | 星布谷地 | [MaaPetit](https://github.com/architect9331/MaaPetit) | 命运-冠位指定 | [MaaFgo](https://github.com/xlxyvergil/MaaFgo) |
 | 崩坏3 | [Maa_bbb](https://github.com/miaojiuqing/Maa_bbb) | 战舰少女R | [MRA](https://github.com/Saratoga-Official/MRA) |
-| 火影忍者手游 | [MaaAutoNaruto](https://github.com/duorua/narutomobile) | 白银之城 | [OK-SP](https://github.com/Els00Qan/ok-sp) |
+| 火影忍者手游 | [MaaAutoNaruto](https://github.com/duorua/narutomobile) | 白银之城 | [ok-sp（Els00Qan）](https://github.com/Els00Qan/ok-sp) |
+| 白银之城 | [ok-sp（Xicheng-Z）](https://github.com/Xicheng-Z/ok-sp) | 白银之城 | [ok-spa（yiboTvT）](https://github.com/yiboTvT/ok-spa) |
 | 任意游戏 | [自定义脚本](getting-started.md#添加自定义脚本) | | |
 
 除 M9A、MaaFgo、MRA、MaaAutoNaruto、NKAS、ALAS 与 BAAH 外，其余项目都支持在[子会话](child-session.md)中运行；MAA、MAA_Punish 与 Maa_bbb 在子会话中运行的是对应的 PC 端。

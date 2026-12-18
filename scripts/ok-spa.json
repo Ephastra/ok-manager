@@ -1,0 +1,52 @@
+{
+  "id": "ok-spa",
+  "name": "白银之城 ok-spa（yiboTvT）",
+  "description": "《白银之城》Windows 桌面自动化助手，支持日常任务、辅助战斗、咖啡工坊和红藤卡牌。",
+  "nameI18n": {
+    "en": "Silver Palace ok-spa (yiboTvT)",
+    "zh-Hant": "白銀之城 ok-spa（yiboTvT）"
+  },
+  "descriptionI18n": {
+    "en": "Windows assistant for Silver Palace with daily tasks, combat assistance, café orders and the vine card game.",
+    "zh-Hant": "《白銀之城》Windows 桌面自動化助手，支援日常任務、輔助戰鬥、咖啡工坊和紅藤卡牌。"
+  },
+  "category": "游戏自动化",
+  "icon": "icons/ok-spa.png",
+  "homepageUrl": "https://github.com/yiboTvT/ok-spa",
+  "officialWebsiteUrl": "https://yibotvt.github.io/",
+  "shareLinks": {
+    "baidu": "https://pan.baidu.com/s/1g2c3SUH3ZIwpjUQUBIS7mw?pwd=s62f",
+    "quark": "https://pan.quark.cn/s/fb6b766a214b"
+  },
+  "sources": [
+    {
+      "type": "MirrorChyan",
+      "resourceId": "yiboTvT_ok-spa",
+      "os": "win",
+      "channel": "stable",
+      "packageExtension": ".zip",
+      "installerType": "Archive",
+      "stripTopLevelDirectory": true
+    },
+    {
+      "type": "GitHubRelease",
+      "repo": "yiboTvT/ok-spa",
+      "assetPattern": "ok-spa-win32-Global-full-*.zip",
+      "includePrereleases": false,
+      "installerType": "Archive",
+      "stripTopLevelDirectory": true
+    }
+  ],
+  "installDirectory": "installed/ok-spa",
+  "executable": "ok-spa.cmd",
+  "arguments": "",
+  "workingDirectory": "",
+  "outputEncoding": "utf-8",
+  "isOkScript": true,
+  "gameWindow": {
+    "process": "SilverPalaceClient-Win64-Shipping.exe"
+  },
+  "requiresAdmin": true,
+  "supportsChildSession": true,
+  "defaultSessionMode": "ChildSession"
+}
