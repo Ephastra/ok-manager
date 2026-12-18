@@ -31,7 +31,9 @@ runs:
         foreach ($file in $config.'artifact-configuration'.'zip-file'.'pe-file') {
           $name = $file.path.Replace('${version}', $env:VERSION)
           $item = Get-Item -LiteralPath (Join-Path $env:SOURCE $name)
-          if ($item.VersionInfo.ProductName -cne 'OK-Manager' -or $item.VersionInfo.ProductVersion -cne $env:VERSION) {
+          # Inno Setup pads the version resource's string fields with spaces.
+          if ($item.VersionInfo.ProductName.TrimEnd(' ') -cne 'OK-Manager' -or
+              $item.VersionInfo.ProductVersion.TrimEnd(' ') -cne $env:VERSION) {
             throw "Unexpected product metadata for $name - $($item.VersionInfo.ProductName) $($item.VersionInfo.ProductVersion)"
           }
           Copy-Item -LiteralPath $item.FullName -Destination $stage
