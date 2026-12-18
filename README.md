@@ -14,6 +14,8 @@
 
 [加入社区](https://ok-script.com/community/?project=ok-manager)
 
+代码签名由 [SignPath.io](https://signpath.io/) 免费赞助，证书由 [SignPath Foundation](https://signpath.org/) 提供。查看[代码签名政策 / Code signing policy](#code-signing-policy)。
+
 </div>
 
 ## 它能帮你做什么
@@ -143,15 +145,16 @@ GitHub 下载慢时，可以从 [Mirror酱](https://mirrorchyan.com/zh/projects?
 
 想自行编译、参与开发或添加新项目？请看[开发者文档](docs/DEVELOPMENT.md)。
 
-## 代码签名政策 (Code signing policy)
+## Code signing policy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 
 - 提交者与审核者 (Committers and reviewers)：[成员 / Members](https://github.com/ok-oldking/ok-manager/graphs/contributors)
 - 签名审批人 (Approvers)：[ok-oldking](https://github.com/ok-oldking)
 
-只有本仓库源码经 GitHub Actions 构建出的发布文件才会被签名，每次发布都需人工审批。
-Only release files built from this repository by GitHub Actions are signed, and every release is approved manually.
+仅对 GitHub Actions 从本仓库源码构建的 OK-Manager 主程序、子会话代理、自有程序库及安装包进行签名。正式签名须经人工审批。使用自签名测试证书的构建仅保留在 Actions 中。
+
+Only the OK-Manager app, child session agent, first-party libraries and installer built from this repository by GitHub Actions are eligible for signing. Release signing requires manual approval. Builds signed with the self-signed test certificate stay in Actions.
 
 ### 隐私政策 (Privacy policy)
 

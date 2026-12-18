@@ -11,6 +11,8 @@
 
 ## 安装
 
+请参阅[代码签名政策 / Code signing policy](index.md#代码签名政策-code-signing-policy)，了解签名范围与审批流程。
+
 1. 打开[下载页面](https://github.com/ok-oldking/ok-manager/releases/latest)，在 Assets 中下载文件名以 **`-setup.exe`** 结尾的安装包。
 2. 运行安装包，按提示完成安装。
 3. 启动软件。每次启动时 Windows 会询问是否允许以管理员身份运行，请选择「是」。

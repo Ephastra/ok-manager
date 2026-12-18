@@ -14,6 +14,7 @@ DEFAULT_REPO = "ok-oldking/ok-manager"
 
 DOWNLOAD_SECTION = (
     "### 下载 / Downloads\n\n"
+    "[代码签名政策 / Code signing policy](https://github.com/{repo}/blob/{tag}/README.md#code-signing-policy)\n\n"
     "* [`OK-Manager-{tag}-setup.exe`](https://github.com/{repo}/releases/download/{tag}/OK-Manager-{tag}-setup.exe)：完整安装包，首次安装请下载此文件 / Full installer for a new install\n"
     "* `OK-Manager-{tag}-update.7z`：更新包，供 OK-Manager 应用内更新使用 / Update-only package used by the in-app updater\n\n"
     "国内下载：[Mirror酱](https://mirrorchyan.com/zh/projects?rid=ok-manager&source=ok-manager_release)（需 CDK） · "

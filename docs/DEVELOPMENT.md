@@ -72,7 +72,15 @@ dotnet run --project src/ScriptManager.App/ScriptManager.App.csproj
 
 .NET SDK 版本固定在 `global.json`，因此运行时只会在主动升级 SDK 的那个版本进入更新包。
 
-本地打包（需要 7-Zip 与 [Inno Setup 6](https://jrsoftware.org/isinfo.php)，或加 `-SkipSetup` 跳过安装包；`-BaseManifest` 指向上一版本的 `-files.json` 才会生成更新包）：
+### SignPath 代码签名
+
+- 测试签名使用 `vX.Y.Z-signpath.1` 形式的标签，重测时递增末尾数字。工作流使用 `test-signing` 自签名证书，产物仅保留在 GitHub Actions，跳过发布日志检查、GitHub Release 和 Mirror酱上传。
+- CI 用户令牌保存在仓库机密 `SIGNPATH_API_TOKEN` 中。正式证书生效后，将仓库变量 `SIGNPATH_RELEASE_ENABLED` 设为 `true`，普通发布标签才会使用 `release-signing`。启用前普通发布沿用原有的无签名流程。启用后须在 SignPath 人工审批两次，任一步失败均停止发布。
+- `.github/signpath/` 中的 XML 与 SignPath 项目的同名配置同步维护。先签名主程序、代理和自有 DLL，再生成文件清单、更新包和安装包。安装包单独签名后才计算 `SHA256SUMS.txt`。更换测试证书时须同步更新 `.github/actions/sign/action.yml` 中的指纹。
+
+### 本地打包
+
+本地打包需要 7-Zip 与 [Inno Setup 6](https://jrsoftware.org/isinfo.php)。可加 `-SkipSetup` 跳过安装包。仅当 `-BaseManifest` 指向上一版本的 `-files.json` 时才会生成更新包。
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\build-release.ps1 -Version 1.2.3 -BaseManifest .\OK-Manager-v1.2.2-files.json

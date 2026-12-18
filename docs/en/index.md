@@ -58,7 +58,7 @@ Free code signing provided by [SignPath.io](https://about.signpath.io/), certifi
 - Committers and reviewers: [Members](https://github.com/ok-oldking/ok-manager/graphs/contributors)
 - Approvers: [ok-oldking](https://github.com/ok-oldking)
 
-Only release files built from this repository's source by GitHub Actions are signed, and every release is approved manually.
+Only the OK-Manager app, child session agent, first-party libraries and installer built from this repository by GitHub Actions are eligible for signing. Release signing requires manual approval. Builds signed with the self-signed test certificate stay in Actions.
 
 **Privacy policy:** This program does not collect or upload any personal data or usage statistics. It only connects to the network to check for and download updates of OK-Manager and the projects you choose (GitHub, MirrorChyan), and to send notifications you set up yourself, through the mail server or push service you choose (such as WeCom, DingTalk, Feishu, Discord, Bark, ServerChan or PushPlus).
 

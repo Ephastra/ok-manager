@@ -51,14 +51,14 @@
 
 想自行编译、参与开发或添加新项目？请看[开发者文档](https://github.com/ok-oldking/ok-manager/blob/main/docs/DEVELOPMENT.md)。
 
-## 代码签名政策
+## 代码签名政策 (Code signing policy)
 
 Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 
 - 提交者与审核者：[成员](https://github.com/ok-oldking/ok-manager/graphs/contributors)
 - 签名审批人：[ok-oldking](https://github.com/ok-oldking)
 
-只有本仓库源码经 GitHub Actions 构建出的发布文件才会被签名，每次发布都需人工审批。
+仅对 GitHub Actions 从本仓库源码构建的 OK-Manager 主程序、子会话代理、自有程序库及安装包进行签名。正式签名须经人工审批。使用自签名测试证书的构建仅保留在 Actions 中。
 
 **隐私政策：**本程序不会收集或上传任何个人数据或使用统计。它只在以下情况访问网络：检查与下载 OK脚本管家及你所选项目的更新（GitHub、Mirror酱），以及你自行配置的通知（发往你选择的邮件服务器或推送服务，如企业微信、钉钉、飞书、Discord、Bark、Server酱、PushPlus）。
 
