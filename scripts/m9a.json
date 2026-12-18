@@ -1,14 +1,14 @@
 {
   "id": "m9a",
   "name": "M9A（重返未来：1999 小助手）",
-  "description": "重返未来：1999 自动化工具（MaaFramework）。点击启动打开图形界面配置模拟器与任务，队列中自动执行当前实例的任务并在完成后退出。",
+  "description": "先打开界面配置任务和设备。选择模拟器后，队列按 ADB 地址匹配 M9A 实例。也可只选主桌面，沿用 M9A 的设备设置。",
   "nameI18n": {
     "en": "M9A (Reverse: 1999)",
     "zh-Hant": "M9A（重返未來：1999 小助手）"
   },
   "descriptionI18n": {
-    "en": "Reverse: 1999 automation tool (MaaFramework). Start opens the GUI to configure the emulator and tasks; queue runs the current instance's tasks automatically and exits on completion.",
-    "zh-Hant": "重返未來：1999 自動化工具（MaaFramework）。點擊啟動開啟圖形介面設定模擬器與任務，佇列中自動執行目前實例的任務並在完成後退出。"
+    "en": "Open the GUI to configure tasks and devices. The queue matches each emulator to an M9A profile by ADB address. Select Main Desktop alone to use M9A’s own device settings.",
+    "zh-Hant": "先開啟介面設定任務和裝置。選擇模擬器後，佇列依 ADB 位址比對 M9A 實例。也可只選主桌面，沿用 M9A 的裝置設定。"
   },
   "category": "游戏自动化",
   "icon": "icons/m9a.png",
@@ -46,5 +46,8 @@
   "workingDirectory": "",
   "requiresAdmin": false,
   "supportsChildSession": false,
+  "appAdapter": "M9a",
+  "supportsEmulator": true,
+  "desktopTargetEnabledByDefault": false,
   "defaultSessionMode": "MainDesktop"
 }

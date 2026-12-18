@@ -114,6 +114,9 @@ internal static partial class Translations
         ["Scripts_QueueDefaultInstance"] = "默认实例",
         ["Scripts_NoResize"] = "不调整分辨率",
         ["Scripts_TargetSelect"] = "选择运行目标",
+        ["M9a_NoDevice"] = "无法获取 {0} 的 ADB 地址，请刷新模拟器列表。",
+        ["M9a_NoProfile"] = "没有匹配 {0}（{1}）的 M9A 实例。请在 M9A 中保存此 ADB 地址，并检查队列所选实例。",
+        ["M9a_MultipleProfiles"] = "多个 M9A 实例匹配 {0}（{1}）。请在队列中选择名称唯一的实例。",
         ["Scripts_TargetNone"] = "尚未选择运行目标",
         ["Scripts_TargetEmulatorsCount"] = "{0} 个模拟器",
         ["Scripts_TargetDesktopAndEmulators"] = "{0} + {1} 个模拟器",

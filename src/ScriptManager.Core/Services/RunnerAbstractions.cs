@@ -43,12 +43,14 @@ public static class ProcessJobExtensions
     /// <param name="reportWaiting">
     /// Called with the script processes still running when the wait starts, then once a minute.
     /// </param>
+    /// <param name="m9aProcessId">Exited M9A root whose MuMu enumeration helpers may linger.</param>
     /// <returns>The game and background service processes still running once the script processes have exited.</returns>
     public static async Task<IReadOnlyList<JobProcessInfo>> WaitForScriptProcessesExitAsync(
         this IProcessJob job,
         GameProcessTracker tracker,
         Action<IReadOnlyList<JobProcessInfo>>? reportWaiting,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int? m9aProcessId = null)
     {
         DateTimeOffset? nextReport = DateTimeOffset.UtcNow;
         while (true)
@@ -60,6 +62,7 @@ public static class ProcessJobExtensions
             var game = tracker.Observe(processes);
             var waitingFor = processes
                 .Where(p => !game.Contains(p.Id) && !BackgroundServiceProcesses.IsBackgroundService(p.ExecutablePath))
+                .Where(p => m9aProcessId is not int root || !IsM9aHelper(p, root, processes))
                 .ToList();
             if (waitingFor.Count == 0)
                 return processes;
@@ -72,6 +75,16 @@ public static class ProcessJobExtensions
 
             await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    private static bool IsM9aHelper(JobProcessInfo process, int root, IReadOnlyList<JobProcessInfo> processes)
+    {
+        bool IsManager(JobProcessInfo p) => p.ParentId == root &&
+            string.Equals(Path.GetFileName(p.ExecutablePath), "MuMuManager.exe", StringComparison.OrdinalIgnoreCase);
+
+        return IsManager(process) ||
+               (string.Equals(Path.GetFileName(process.ExecutablePath), "conhost.exe", StringComparison.OrdinalIgnoreCase) &&
+                processes.Any(parent => parent.Id == process.ParentId && IsManager(parent)));
     }
 
     public static Task<IReadOnlyList<JobProcessInfo>> WaitForScriptProcessesExitAsync(

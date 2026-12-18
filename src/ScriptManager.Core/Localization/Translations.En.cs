@@ -114,6 +114,9 @@ internal static partial class Translations
         ["Scripts_QueueDefaultInstance"] = "Default instance",
         ["Scripts_NoResize"] = "Don't resize",
         ["Scripts_TargetSelect"] = "Select targets",
+        ["M9a_NoDevice"] = "Refresh the emulator list to get the ADB address for {0}.",
+        ["M9a_NoProfile"] = "No matching M9A profile for {0} ({1}). Save this ADB address in M9A and check your queue profile.",
+        ["M9a_MultipleProfiles"] = "Several M9A profiles match {0} ({1}). Select a specific profile with a unique name.",
         ["Scripts_TargetNone"] = "No targets selected",
         ["Scripts_TargetEmulatorsCount"] = "{0} emulator(s)",
         ["Scripts_TargetDesktopAndEmulators"] = "{0} + {1} emulator(s)",

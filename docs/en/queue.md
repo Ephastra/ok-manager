@@ -63,6 +63,8 @@ A project with multiple targets reserves all its environments and runs its targe
 
 The "Emulators" page detects MuMu Player and LDPlayer instances. Click "Scan & Refresh" after adding one. MAA can run on several instances in turn.
 
+**M9A (MFAAvalonia)** — Open the GUI and save one profile per emulator with its ADB serial and tasks. When OK-Manager starts the emulator, set M9A’s pre-launch action to **None**. For multiple emulators, leave the queue profile at its default. Each target needs one matching profile. If several profiles share one address, select a specific profile by name. A missing or ambiguous match stops that target. Select **Main Desktop** instead to let M9A choose its own device.
+
 ## Run reports
 
 Each run can produce a report with screenshots that marks frozen screens, stalled logs, and errors. The "Reports" page keeps the last 7 days. You can turn reports off in "Settings".

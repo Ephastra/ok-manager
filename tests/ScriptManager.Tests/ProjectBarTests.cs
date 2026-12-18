@@ -145,6 +145,32 @@ public sealed class ProjectBarTests : IDisposable
     }
 
     [Fact]
+    public void M9a_SwitchesBetweenSavedDesktopAndEmulatorWithoutDuplicateRuns()
+    {
+        _manifest.AppAdapter = ScriptAppAdapter.M9a;
+        _manifest.SupportsEmulator = true;
+        _manifest.DesktopTargetEnabledByDefault = false;
+        var saved = new InstalledScriptState { DesktopTargetEnabled = true, QueueTask = "" };
+        var item = new ScriptItemViewModel(_manifest, saved, _paths);
+        var first = new EmulatorInstanceInfo("mumu", EmulatorType.MuMu, "MuMu", "", "0", "A",
+            EmulatorInstanceStatus.Offline, "127.0.0.1:16384");
+        item.SyncEmulatorInstances([first, first with { Index = "1" }]);
+        Assert.True(item.IsMainDesktopSelected);
+        item.EmulatorTargetOptions[0].IsSelected = true;
+        Assert.False(item.IsMainDesktopSelected);
+        item.EmulatorTargetOptions[1].IsSelected = true;
+        Assert.Equal(2, item.ResolveExecutionTargets().Count);
+        saved.SelectedEmulatorInstanceKeys = item.SelectedEmulatorInstanceKeys.ToList();
+        var reloaded = new ScriptItemViewModel(_manifest, saved, _paths);
+        reloaded.SyncEmulatorInstances([first]);
+        Assert.Equal(first, Assert.Single(reloaded.ResolveExecutionTargets()).EmulatorInstance);
+        reloaded.IsMainDesktopSelected = true;
+        Assert.Empty(reloaded.SelectedEmulatorInstanceKeys);
+        Assert.False(reloaded.EmulatorTargetOptions[0].IsSelected);
+        Assert.Single(reloaded.ResolveExecutionTargets());
+    }
+
+    [Fact]
     public void Alas_LegacyDesktopSettingDoesNotAddAnExtraRunOrFallbackWhenMissing()
     {
         _manifest.AppAdapter = ScriptAppAdapter.Alas;

@@ -169,7 +169,8 @@ public sealed class MainDesktopScriptRunner : IScriptSessionRunner, IDisposable
                     var leftRunning = await job.WaitForScriptProcessesExitAsync(
                         gameTracker,
                         waiting => _logs.LogInfo(manifest.Id, $"仍在等待脚本进程退出：{ProcessJobExtensions.DescribeProcesses(waiting)}", "运行器"),
-                        active.Cts.Token).ConfigureAwait(false);
+                        active.Cts.Token,
+                        m9aProcessId: manifest.AppAdapter == ScriptAppAdapter.M9a ? process.Id : null).ConfigureAwait(false);
                     if (leftRunning.Count > 0)
                     {
                         // The script left the game or a background service (adb) running; closing the job must not kill it.

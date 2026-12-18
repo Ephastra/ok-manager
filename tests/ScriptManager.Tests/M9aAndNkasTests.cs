@@ -61,6 +61,47 @@ public sealed class M9aAndNkasTests : IDisposable
         Assert.Equal("m9a.exe", queued.Executable);
         Assert.Equal("--autostart --quit-after-run", queued.Arguments);
         Assert.Null(queued.CompletionLogPattern);
+
+        // M9A runs against the emulator instance selected on the project card (e.g. MuMu #0); without
+        // supportsEmulator the card had no emulator instances to check.
+        Assert.Equal(ScriptAppAdapter.M9a, queued.AppAdapter);
+        Assert.True(m9a.SupportsDesktop);
+        Assert.True(m9a.SupportsEmulator);
+        Assert.False(m9a.DesktopTargetEnabledByDefault);
+    }
+
+    [Fact]
+    public async Task M9a_MatchesEachEmulatorBySerialAndPinsProfileIdWithoutEditingSettings()
+    {
+        var manifest = ManifestService.CreateQueueRunManifest(LoadCatalog().Single(m => m.Id == "m9a"));
+        var dir = Directory.CreateDirectory(Path.Combine(_tempRoot, "config", "instances"));
+        var first = Path.Combine(dir.FullName, "first.json");
+        const string saved = """{"InstanceName":"Daily","AdbDevice":{"AdbSerial":"127.0.0.1:16384"}}""";
+        File.WriteAllText(first, saved);
+        File.WriteAllText(Path.Combine(dir.FullName, "second.json"),
+            """{"InstanceName":"Daily 2","AdbDevice":{"AdbSerial":"127.0.0.1:16416"}}""");
+        var registry = new ScriptRunAdapterRegistry();
+        var emulator = new EmulatorInstanceInfo("mumu", EmulatorType.MuMu, "MuMu", "", "0", "A",
+            EmulatorInstanceStatus.Online, "127.0.0.1:16384");
+        var a = ExecutionTarget.Emulator(emulator);
+        var b = ExecutionTarget.Emulator(emulator with { Index = "1", AdbAddress = "127.0.0.1:16416" });
+        var selected = MaaInstanceService.AppendInstanceArgument(manifest.Arguments, "Daily");
+
+        var unknown = ExecutionTarget.Emulator(emulator with { AdbAddress = "未知" });
+        await Assert.ThrowsAsync<InvalidOperationException>(() => registry.PrepareAsync(manifest, _tempRoot, unknown, null, true));
+        using var runA = await registry.PrepareAsync(manifest, _tempRoot, a, null, true);
+        using var runB = await registry.PrepareAsync(manifest, _tempRoot, b, null, true);
+        Assert.Equal("--autostart --quit-after-run -i \"first\"", runA.ArgumentsOverride);
+        Assert.Equal("--autostart --quit-after-run -i \"second\"", runB.ArgumentsOverride);
+        Assert.Equal(saved, File.ReadAllText(first));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => registry.PrepareAsync(manifest, _tempRoot, b, selected, true));
+
+        File.WriteAllText(Path.Combine(dir.FullName, "extra.json"), saved.Replace("Daily", "Other"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => registry.PrepareAsync(manifest, _tempRoot, a, null, true));
+        using var explicitRun = await registry.PrepareAsync(manifest, _tempRoot, a, selected, true);
+        Assert.Equal(runA.ArgumentsOverride, explicitRun.ArgumentsOverride);
+        using var desktop = await registry.PrepareAsync(manifest, _tempRoot, ExecutionTarget.Desktop(ExecutionSessionMode.MainDesktop), selected, true);
+        Assert.Equal(selected, desktop.ArgumentsOverride);
     }
 
     [Fact]
