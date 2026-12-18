@@ -3,6 +3,10 @@
 Each release has a `## vX.Y.Z (YYYY-MM-DD)` section. The release workflow copies the section of the
 tagged version into the GitHub release notes, and OK-Manager shows it as the update notes.
 
+## v0.1.55 (2026-12-18)
+- The March 7th Assistant card now lets you choose the current login, a specific account or all accounts marked for rotation. For `main --account all`, select **Full run** and **Rotate all accounts**. Manual and queued runs share this choice. **Automatic** keeps your existing rotation settings.
+- OK-Manager checks account availability before launch and tracks queue completion separately for each account selection.
+
 ## v0.1.54 (2026-12-18)
 - In a Child Session, OK-Manager can restore a borderless game window even after five successful adjustments. This helps when Endfield repeatedly shrinks from 1920×1080 to 1920×1032 during MaaEnd tasks. The manager checks the resulting size and stops after five consecutive failures (#96).
 
