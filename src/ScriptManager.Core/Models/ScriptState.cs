@@ -63,6 +63,9 @@ public sealed class InstalledScriptState
     /// <summary>Display name for the selected task before opening the March 7th task list.</summary>
     public string? March7thTaskLabel { get; set; }
 
+    /// <summary>Null for automatic selection, "current", "all", or an M7A UID.</summary>
+    public string? March7thAccount { get; set; }
+
     /// <summary>Game resolution (WIDTHxHEIGHT) to resize to before an ok-script task; null = do not resize.</summary>
     public string? QueueResize { get; set; }
 

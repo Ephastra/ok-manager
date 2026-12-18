@@ -1132,9 +1132,15 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             async Task RunProjectAsync(ScriptItemViewModel script)
             {
                 visited.Add(script.Id);
-                if (script.CanStart && script.March7thTaskId is not (null or March7thTaskService.DefaultId))
+                if (script.CanStart && script.March7thTaskId is not null)
                 {
-                    try { await script.RefreshMarch7thTasksAsync().WaitAsync(ct); }
+                    try
+                    {
+                        if (script.March7thTaskId != March7thTaskService.DefaultId)
+                            await script.RefreshMarch7thTasksAsync().WaitAsync(ct);
+                        if (script.NeedsMarch7thAccounts)
+                            await script.RefreshMarch7thAccountsAsync().WaitAsync(ct);
+                    }
                     catch (OperationCanceledException) when (ct.IsCancellationRequested)
                     {
                         // Leave it pending for the queue's cancellation/history pass.
@@ -1154,6 +1160,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                         ScriptName = script.Name,
                         TargetName = script.TargetSummaryText,
                         TaskName = script.QueueTaskName,
+                        March7thAccountKey = script.March7thAccountKey,
                         StartedAt = now,
                         EndedAt = now,
                         Status = RunHistoryItemStatus.Failed,
@@ -1178,6 +1185,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                         ScriptName = script.Name,
                         TargetName = targets.Count == 0 ? Loc.Get("Main_TargetUnselected") : script.TargetSummaryText,
                         TaskName = script.QueueTaskName,
+                        March7thAccountKey = script.March7thAccountKey,
                         StartedAt = now,
                         EndedAt = now,
                         Status = RunHistoryItemStatus.Failed,
@@ -1202,7 +1210,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                     ? resize is null ? Loc.Format("Main_QueueTaskPart", task.ClassName) : Loc.Format("Main_QueueTaskResizePart", task.ClassName, resize)
                     : (instance ?? script.March7thTaskLabel) is { } label ? Loc.Format("Main_QueueTaskPart", label) : string.Empty;
                 var runManifest = ManifestService.CreateQueueRunManifest(
-                    script.Manifest, script.March7thTaskId, selectedOkScriptTask: task is not null);
+                    script.Manifest, script.March7thTaskId, selectedOkScriptTask: task is not null,
+                    march7thAccount: script.March7thAccount);
                 BetterGiOneDragonService.PrepareQueueExit(runManifest, script.InstallDirectory, instance, _logHub);
                 // ok-script: run the chosen task in console mode and exit when it is done.
                 // MaaFramework (MXU / MFAAvalonia): run the chosen instance instead of the auto-run one.
@@ -1365,6 +1374,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                         ScriptName = script.Name,
                         TargetName = target.ShortDisplayName,
                         TaskName = script.QueueTaskName,
+                        March7thAccountKey = script.March7thAccountKey,
                         StartedAt = targetStartedAt,
                         EndedAt = targetEndedAt,
                         Status = itemStatus,
@@ -1465,6 +1475,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                             ScriptName = pending.Name,
                             TargetName = pending.TargetSummaryText,
                             TaskName = pending.QueueTaskName,
+                            March7thAccountKey = pending.March7thAccountKey,
                             StartedAt = now,
                             EndedAt = now,
                             Status = RunHistoryItemStatus.Cancelled,

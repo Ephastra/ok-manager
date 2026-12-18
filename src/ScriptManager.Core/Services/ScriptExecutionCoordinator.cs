@@ -213,7 +213,7 @@ public sealed class ScriptExecutionCoordinator
         try
         {
             var launch = _paths.ResolveLaunch(manifest, argumentsOverride);
-            var command = $"\"{launch.ExecutablePath}\" {launch.Arguments}".TrimEnd();
+            var command = $"\"{launch.ExecutablePath}\" {launch.DisplayArguments}".TrimEnd();
             var dir = RunMonitor.NewReportDirectory(_paths, manifest.Id, DateTimeOffset.Now);
             return new RunMonitor(manifest, mode, command, dir, options, _logs, _paths.ResolveInstallDirectory(manifest));
         }

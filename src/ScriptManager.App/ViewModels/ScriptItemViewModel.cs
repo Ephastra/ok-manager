@@ -148,6 +148,7 @@ public partial class ScriptItemViewModel : ViewModelBase
         _isQueueEnabled = state?.QueueTask is not null;
         _savedRunTask = state?.QueueTask ?? state?.RunTask;
         _savedMarch7thLabel = state?.March7thTaskLabel;
+        _savedAccount = state?.March7thAccount;
         var initialTimeout = QueueTimeout.Resolve(state?.QueueTimeoutMinutes);
         _queueTimeoutOptions = BuildQueueTimeoutOptions();
         _selectedQueueTimeoutOption = _queueTimeoutOptions.First(o => o.Minutes == initialTimeout);
@@ -724,9 +725,10 @@ public partial class ScriptItemViewModel : ViewModelBase
     public string TaskPickerName => $"{Name} · {Loc.Get("Scripts_TaskLabel")}";
     public string TaskTargetName => $"{Name} · {Loc.Get("Scripts_TaskTarget")}";
     public bool HasRunTarget => ResolveExecutionTargets().Count > 0;
-    public bool HasValidTask => _selectedQueueTaskOption.MissingValue is null;
+    public bool HasValidTask => _selectedQueueTaskOption.MissingValue is null && March7thAccountError is null;
     public string RunTaskName => Loc.Format("Scripts_RunTasksTip", Name, _selectedQueueTaskOption.Label, TargetSequenceText);
-    public string RunTasksTooltip => !HasValidTask ? _selectedQueueTaskOption.Label
+    public string RunTasksTooltip => _selectedQueueTaskOption.MissingValue is not null ? _selectedQueueTaskOption.Label
+        : March7thAccountError is { } error ? error
         : !HasRunTarget ? Loc.Get("Scripts_TargetNone")
         : RunTaskName;
 
@@ -833,6 +835,7 @@ public partial class ScriptItemViewModel : ViewModelBase
                     QueueStatus = null;
             }
             SetProperty(ref _selectedQueueTaskOption, value);
+            OnPropertyChanged(nameof(March7thAccountTip));
             OnPropertyChanged(nameof(ShowResolution));
             OnPropertyChanged(nameof(HasValidTask));
             OnPropertyChanged(nameof(RunTaskName));
@@ -993,6 +996,8 @@ public partial class ScriptItemViewModel : ViewModelBase
         _savedRunTask = selected.StateValue;
         QueueTaskOptions = options;
         SelectedQueueTaskOption = selected;
+        if (IsMarch7th) RebuildMarch7thAccounts();
+        OnPropertyChanged(nameof(ShowMarch7thAccounts));
         OnPropertyChanged(nameof(ShowTaskPicker));
     }
 

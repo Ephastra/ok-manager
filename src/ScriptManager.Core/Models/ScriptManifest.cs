@@ -248,6 +248,10 @@ public sealed class ScriptManifest
     /// <summary>Arguments for the queue run; when null the queue uses <see cref="Arguments"/>.</summary>
     public string? QueueArguments { get; set; }
 
+    /// <summary>Per-run M7A selection. Null retains automatic rotation detection.</summary>
+    [JsonIgnore]
+    public string? March7thAccount { get; set; }
+
     /// <summary>
     /// Optional updater the queue runs before the project, for projects whose own launcher updates them but whose
     /// queue run starts the script directly and so skips that update (NKAS, #50).

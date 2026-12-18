@@ -28,6 +28,7 @@ public sealed class RunHistoryItem
     public string ScriptName { get; set; } = string.Empty;
     public string TargetName { get; set; } = string.Empty;
     public string? TaskName { get; set; }
+    public string? March7thAccountKey { get; set; }
     public DateTimeOffset StartedAt { get; set; }
     public DateTimeOffset EndedAt { get; set; }
     public RunHistoryItemStatus Status { get; set; }

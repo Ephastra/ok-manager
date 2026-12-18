@@ -93,6 +93,12 @@ public partial class ScriptsView : UserControl
             await item.RefreshMarch7thTasksAsync();
     }
 
+    private async void OnAccountPickerOpened(object? sender, EventArgs e)
+    {
+        if (sender is ComboBox { DataContext: ScriptItemViewModel item })
+            await item.RefreshMarch7thAccountsAsync();
+    }
+
     private void OnMembershipClick(object? sender, RoutedEventArgs e)
     {
         if (sender is not ToggleSwitch { DataContext: ScriptItemViewModel item }) return;

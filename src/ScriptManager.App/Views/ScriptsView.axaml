@@ -316,7 +316,7 @@
                                                        TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding StatusMessage}" />
                                         </Grid>
                                         <!-- The same task and destination are used both inside and outside the queue. -->
-                                        <Grid Classes="run-options" ColumnDefinitions="*,1.1*" ColumnSpacing="7" VerticalAlignment="Center">
+                                        <Grid Classes="run-options" ColumnDefinitions="*,1.1*" RowDefinitions="Auto,Auto" ColumnSpacing="7" VerticalAlignment="Center">
                                             <Grid IsVisible="{Binding !ShowTaskPicker}" ColumnDefinitions="Auto,*" ColumnSpacing="7" Margin="8,0,0,0"
                                                         VerticalAlignment="Center" ToolTip.Tip="{Binding SelectedQueueTaskOption.Label}">
                                                 <PathIcon Width="13" Height="15" Foreground="{DynamicResource ProjectMuted}"
@@ -423,6 +423,15 @@
                                                     </Flyout>
                                                 </Button.Flyout>
                                             </Button>
+                                            <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*" ColumnSpacing="10"
+                                                  Margin="0,6,0,0" IsVisible="{Binding ShowMarch7thAccounts}">
+                                                <TextBlock Text="{Binding [Scripts_Account], Source={x:Static loc:Loc.Instance}}"
+                                                           Classes="muted" FontSize="13" VerticalAlignment="Center" />
+                                                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunSettings}"
+                                                          ItemsSource="{Binding March7thAccountOptions}" SelectedItem="{Binding SelectedMarch7thAccount}"
+                                                          DropDownOpened="OnAccountPickerOpened" ToolTip.Tip="{Binding March7thAccountTip}"
+                                                          AutomationProperties.Name="{Binding [Scripts_Account], Source={x:Static loc:Loc.Instance}}" />
+                                            </Grid>
                                         </Grid>
                                         <Panel Grid.Column="2" VerticalAlignment="Center">
                                             <Button Classes="ghost project-action"

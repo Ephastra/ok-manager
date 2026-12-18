@@ -13,6 +13,14 @@ By default, Start Queue runs the queued projects in card order. Projects complet
 
 Use **Open UI** to complete first-run setup. Open the task dropdown on the project card to load the tasks supported by your installed version and connection mode through the [March 7th Assistant CLI](https://github.com/moesnow/March7thAssistant/blob/main/assets/docs/Agent.md). Choose the default full run or an individual task such as Daily Training. Manual and queued runs share your selection.
 
+Choose **Full run** and set **Account** to **Rotate all accounts** for the equivalent of `main --account all`. Manual and queued runs share the account selection.
+
+- **Automatic (M7A settings)** keeps the existing behavior. OK-Manager adds `--account all` when it detects rotation in the configuration for a supported task.
+- **Current login** uses the account logged into the game and omits `--account`, even when rotation is configured.
+- **Rotate all accounts** runs only accounts marked for rotation in March 7th Assistant. You can also choose a specific account, including one outside the rotation.
+
+To rotate or select accounts, choose the local client, add accounts and enable rotation in March 7th Assistant. Opening the account list refreshes it using `m7a.exe --status`. OK-Manager checks explicit account selections again before launch. If the account is missing, the task is incompatible or account status is unavailable, it reports the problem and skips that project.
+
 If a selected task becomes unavailable, OK-Manager keeps your selection and asks you to choose again. If the list fails to load, check for `m7a.exe` in the installation folder, update March 7th Assistant if needed and reopen the dropdown.
 
 ### Run targets

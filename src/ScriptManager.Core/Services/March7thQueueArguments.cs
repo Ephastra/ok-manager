@@ -16,6 +16,18 @@ namespace ScriptManager.Core.Services;
 public static partial class March7thQueueArguments
 {
     public const string ScriptId = "m7a";
+    public const string Current = "current";
+    public const string All = "all";
+
+    public static bool IsUid(string? id) => id is { Length: > 0 and <= 20 } && id.All(char.IsAsciiDigit);
+
+    public static bool SupportsAccount(string task, string account) => account switch
+    {
+        Current => true,
+        All => CanRotate(task),
+        _ => IsUid(account) && task is not ("app_update" or "notify" or "adb_check" or "game_update" or
+            "game_pre_download" or "universe_update" or "fight_update" or "mobileui_update" or "universe_gui" or "fight_gui")
+    };
 
     [GeneratedRegex(@"^\s*rotate\s*:\s*true\b", RegexOptions.IgnoreCase | RegexOptions.Multiline)]
     private static partial Regex RotateTrueRegex();
@@ -50,15 +62,23 @@ public static partial class March7thQueueArguments
         "universe" or "forgottenhall" or "purefiction" or "apocalyptic" or "redemption" or
         "character_export" or "screen_test";
 
-    public static string Resolve(string installDir, string baseArguments)
+    public static string Resolve(string installDir, string baseArguments, string? account = null)
     {
         if (string.IsNullOrWhiteSpace(installDir) || string.IsNullOrWhiteSpace(baseArguments))
             return baseArguments;
 
         var args = baseArguments.Trim();
 
-        if (CanRotate(args.Split([' ', '\t'], 2)[0]) && !AccountFlagRegex().IsMatch(args) && HasMultiAccountRotation(installDir))
-            args = $"{args} --account all";
+        var task = args.Split([' ', '\t'], 2)[0];
+        if (account is not null && !SupportsAccount(task, account))
+            throw new ArgumentException("Invalid account or unsupported March 7th task.", nameof(account));
+        if (!AccountFlagRegex().IsMatch(args))
+        {
+            if (account is null && CanRotate(task) && HasMultiAccountRotation(installDir))
+                account = All;
+            if (account is not (null or Current))
+                args = $"{args} --account {account}";
+        }
 
         if (UsesRunScriptAfterFinish(installDir))
             args = AfterFinishFlagRegex().Replace(args, string.Empty).Trim();

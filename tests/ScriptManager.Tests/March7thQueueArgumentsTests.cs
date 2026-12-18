@@ -80,6 +80,21 @@ public sealed class March7thQueueArgumentsTests : IDisposable
     }
 
     [Fact]
+    public void ExplicitAccountOverridesAutomaticRotationWithoutChangingOtherFlags()
+    {
+        WriteFile(Path.Combine("userdata", "accounts", "accounts.yaml"), "enabled: true\naccounts:\n  - uid: '123456'\n    rotate: true\n");
+        const string args = "main --non-interactive --after-finish Exit";
+        Assert.Equal(args + " --account all", March7thQueueArguments.Resolve(_tempRoot, args));
+        Assert.Equal(args, March7thQueueArguments.Resolve(_tempRoot, args, "current"));
+        Assert.Equal(args + " --account 123456", March7thQueueArguments.Resolve(_tempRoot, args, "123456"));
+        WriteFile(Path.Combine("userdata", "config.yaml"), "after_finish: RunScript\n");
+        Assert.Equal("main --non-interactive --account all", March7thQueueArguments.Resolve(_tempRoot, args, "all"));
+        Assert.Throws<ArgumentException>(() => March7thQueueArguments.Resolve(_tempRoot, args, "123 --task other"));
+        Assert.Throws<ArgumentException>(() => March7thQueueArguments.Resolve(_tempRoot, "game", "all"));
+        Assert.Throws<ArgumentException>(() => March7thQueueArguments.Resolve(_tempRoot, "notify", "123456"));
+    }
+
+    [Fact]
     public void RunScriptAfterFinish_DoesNotOverrideWithExit()
     {
         WriteFile("config.yaml", "after_finish: RunScript\n");

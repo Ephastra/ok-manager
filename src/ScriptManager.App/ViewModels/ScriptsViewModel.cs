@@ -373,6 +373,7 @@ public partial class ScriptsViewModel : ViewModelBase
                     await SaveScriptStateAsync(item);
                     break;
                 case nameof(ScriptItemViewModel.SelectedQueueTaskOption):
+                case nameof(ScriptItemViewModel.SelectedMarch7thAccount):
                 case nameof(ScriptItemViewModel.SelectedSessionModeOption):
                 case nameof(ScriptItemViewModel.SelectedResolutionOption):
                 case nameof(ScriptItemViewModel.SelectedQueueTimeoutOption):
@@ -972,6 +973,7 @@ public partial class ScriptsViewModel : ViewModelBase
 
             // The status line includes manual launches. Only a queue run can complete a queue entry.
             script.QueueStatus = script.IsInQueue && latestQueued.TryGetValue(script.Id, out var queued)
+                && queued.March7thAccountKey == script.March7thAccountKey
                 && (queued.TaskName == script.QueueTaskName ||
                     (queued.TaskName is null && script.March7thTaskId is null or March7thTaskService.DefaultId))
                 ? queued.Status switch
@@ -1040,6 +1042,7 @@ public partial class ScriptsViewModel : ViewModelBase
         state.SelectedEmulatorInstanceKeys = item.SelectedEmulatorInstanceKeys.ToList();
         state.RunTask = item.RunTaskStateValue;
         state.March7thTaskLabel = item.March7thTaskLabel;
+        state.March7thAccount = item.March7thAccount;
         state.QueueTask = item.QueueTaskStateValue;
         state.QueueResize = item.QueueResizeStateValue;
         state.QueueTimeoutMinutes = item.QueueTimeoutStateValue;

@@ -7,7 +7,10 @@ public sealed record ResolvedScriptLaunch(
     string Arguments,
     string WorkingDirectory,
     IReadOnlyDictionary<string, string>? EnvironmentVariables = null,
-    string? Error = null);
+    string? Error = null)
+{
+    public string DisplayArguments { get; init; } = Arguments;
+}
 
 public sealed class AppPaths
 {
@@ -109,7 +112,7 @@ public sealed class AppPaths
         if (string.Equals(manifest.Id, March7thQueueArguments.ScriptId, StringComparison.OrdinalIgnoreCase) &&
             !string.IsNullOrWhiteSpace(effectiveArgs))
         {
-            effectiveArgs = March7thQueueArguments.Resolve(ResolveInstallDirectory(manifest), effectiveArgs);
+            effectiveArgs = March7thQueueArguments.Resolve(ResolveInstallDirectory(manifest), effectiveArgs, manifest.March7thAccount);
         }
         var launcherPath = ResolveExecutablePath(manifest);
 
@@ -138,11 +141,14 @@ public sealed class AppPaths
                 return direct with { EnvironmentVariables = MergeEnvironment(direct.EnvironmentVariables, manifest.EnvironmentVariables) };
         }
 
-        return new ResolvedScriptLaunch(
+        var launch = new ResolvedScriptLaunch(
             launcherPath,
             effectiveArgs,
             ResolveWorkingDirectory(manifest),
             MergeEnvironment(null, manifest.EnvironmentVariables));
+        if (March7thQueueArguments.IsUid(manifest.March7thAccount))
+            return launch with { DisplayArguments = effectiveArgs.Replace($"--account {manifest.March7thAccount}", "--account ***") };
+        return launch;
     }
 
     /// <summary>The launch's own variables with the manifest's added; the manifest's win on a clash.</summary>

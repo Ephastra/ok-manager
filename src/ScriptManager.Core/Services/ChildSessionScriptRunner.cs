@@ -78,7 +78,7 @@ public sealed class ChildSessionScriptRunner : IScriptSessionRunner
 
         var workingDir = launch.WorkingDirectory;
         var args = launch.Arguments;
-        _logs.LogInfo(manifest.Id, $"已派发至子会话代理执行: \"{exePath}\" {args}", "子会话运行器");
+        _logs.LogInfo(manifest.Id, $"已派发至子会话代理执行: \"{exePath}\" {launch.DisplayArguments}", "子会话运行器");
 
         return await _pipeHost.RunScriptAsync(manifest, exePath, args, workingDir, cancellationToken, capture, launch.EnvironmentVariables)
             .ConfigureAwait(false);

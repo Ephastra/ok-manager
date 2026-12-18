@@ -114,7 +114,7 @@ public sealed class MainDesktopScriptRunner : IScriptSessionRunner, IDisposable
                 };
             }
 
-            _logs.LogInfo(manifest.Id, $"在主桌面启动: \"{exePath}\" {args}", "运行器");
+            _logs.LogInfo(manifest.Id, $"在主桌面启动: \"{exePath}\" {launch.DisplayArguments}", "运行器");
 
             if (!process.Start())
             {

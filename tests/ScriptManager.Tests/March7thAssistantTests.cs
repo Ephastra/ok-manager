@@ -142,6 +142,110 @@ public sealed class March7thAssistantTests : IDisposable
     }
 
     [Fact]
+    public void AccountStatus_ReadsOnlyDistinctNumericSelectors()
+    {
+        var status = March7thTaskService.ParseAccounts("""
+            {"accounts":{"enabled":true,"effective":true,"list":[
+              {"uid":"123456789","name":"Main","rotate":true},
+              {"uid":123456789,"name":"Duplicate"},
+              {"uid":123456780,"name":"Main","rotate":false},
+              {"uid":"all"},{"uid":"123 --other"},{"uid":null},null]}}
+            """);
+        Assert.NotNull(status);
+        Assert.True(status.Enabled && status.Effective);
+        Assert.Equal(new[] { "123456789", "123456780" }, status.Accounts.Select(a => a.Uid));
+        Assert.True(status.Accounts[0].Rotate);
+        Assert.False(status.Accounts[1].Rotate);
+        Assert.Null(March7thTaskService.ParseAccounts("invalid"));
+        Assert.Null(March7thTaskService.ParseAccounts("{}"));
+        Assert.Null(March7thTaskService.ParseAccounts("""{"accounts":{"unavailable":true,"list":[]}}"""));
+    }
+
+    [Fact]
+    public async Task AccountPicker_PersistsUidRevalidatesAndSeparatesQueueCompletion()
+    {
+        var manifest = LoadCatalog().Single(m => m.Id == "m7a");
+        var paths = new AppPaths(_tempRoot);
+        Directory.CreateDirectory(paths.ResolveInstallDirectory(manifest));
+        File.WriteAllText(paths.ResolveExecutablePath(manifest), "");
+        var item = new ScriptItemViewModel(manifest, new InstalledScriptState { QueueTask = "" }, paths);
+        Assert.True(item.ShowMarch7thAccounts);
+        Assert.Null(item.March7thAccount);
+        Assert.Equal(new string?[] { null, "current", "all" }, item.March7thAccountOptions.Select(a => a.Value));
+        var accounts = new March7thAccountStatus(true, true,
+            [new("123456789", "Main", true), new("123456780", "Main", false)]);
+        item.SetMarch7thAccounts(accounts);
+        item.SelectedMarch7thAccount = item.March7thAccountOptions.Single(a => a.Value == "123456780");
+        Assert.Contains("Main", item.SelectedMarch7thAccount!.Label);
+        Assert.DoesNotContain("123456780", item.SelectedMarch7thAccount.Label);
+        item.RefreshLocalization();
+        Assert.Equal("123456780", item.March7thAccount);
+        Assert.True(item.HasValidTask);
+        var store = new StateStoreService(paths);
+        var list = new ScriptsViewModel(paths, new ManifestService(paths), store, new AppState(),
+            new QueueViewModel(new PowerCountdownViewModel()));
+        await list.SaveScriptStateAsync(item);
+        var restored = new ScriptItemViewModel(manifest, store.Load().Scripts[item.Id], paths);
+        Assert.Equal(item.March7thAccount, restored.March7thAccount);
+        Assert.Equal("123456780", restored.SelectedMarch7thAccount!.Value);
+        await restored.RefreshMarch7thAccountsAsync(); // No CLI in this temporary install.
+        Assert.False(restored.HasValidTask);
+        restored.SetMarch7thAccounts(accounts with { Accounts = [accounts.Accounts[0]] });
+        Assert.False(restored.HasValidTask);
+        Assert.Equal("123456780", restored.March7thAccount);
+        restored.SetMarch7thAccounts(accounts);
+        Assert.True(restored.HasValidTask);
+        var run = ManifestService.CreateQueueRunManifest(manifest, restored.March7thTaskId,
+            march7thAccount: restored.March7thAccount);
+        var launch = paths.ResolveLaunch(run);
+        Assert.Equal("main --non-interactive --after-finish Exit --account 123456780", launch.Arguments);
+        Assert.DoesNotContain("123456780", launch.DisplayArguments);
+        Assert.Empty(paths.ResolveLaunch(manifest).Arguments);
+        Assert.NotEqual(restored.March7thAccount, restored.March7thAccountKey);
+
+        list.Scripts.Add(restored);
+        var queued = new RunHistoryItem
+        {
+            ScriptId = item.Id, TaskName = restored.QueueTaskName,
+            March7thAccountKey = restored.March7thAccountKey, Status = RunHistoryItemStatus.Succeeded
+        };
+        void Apply() => list.ApplyDailyRunStatus(new Dictionary<string, RunHistoryItem>(),
+            new Dictionary<string, RunHistoryItem> { [item.Id] = queued });
+        Apply();
+        Assert.True(restored.IsQueueCompleted);
+        restored.SelectedMarch7thAccount = restored.March7thAccountOptions.Single(a => a.Value == "all");
+        Assert.False(restored.IsQueueCompleted);
+        Apply();
+        Assert.False(restored.IsQueueCompleted);
+        Assert.True(restored.HasValidTask);
+    }
+
+    [Fact]
+    public void RotateAll_RequiresSupportedTaskEffectiveStatusAndParticipatingAccounts()
+    {
+        var manifest = LoadCatalog().Single(m => m.Id == "m7a");
+        var item = new ScriptItemViewModel(manifest, new InstalledScriptState { March7thAccount = "all" }, new AppPaths(_tempRoot));
+        var accounts = new March7thAccountStatus(true, true, [new("123456789", "Main", true)]);
+        item.SetMarch7thAccounts(accounts with { Enabled = false });
+        Assert.False(item.HasValidTask);
+        item.SetMarch7thAccounts(accounts with { Effective = false });
+        Assert.False(item.HasValidTask);
+        item.SetMarch7thAccounts(accounts with { Accounts = [new("123456789", "Main", false)] });
+        Assert.False(item.HasValidTask);
+        item.SetMarch7thAccounts(accounts);
+        item.SetMarch7thTasks([new("main", "Full run"), new("game", "Game"), new("daily", "Daily")]);
+        item.SelectedQueueTaskOption = item.QueueTaskOptions.Single(t => t.March7thTaskId == "game");
+        Assert.False(item.HasValidTask);
+        item.SelectedQueueTaskOption = item.QueueTaskOptions.Single(t => t.March7thTaskId == "daily");
+        Assert.True(item.HasValidTask);
+        var run = ManifestService.CreateQueueRunManifest(manifest, item.March7thTaskId, march7thAccount: item.March7thAccount);
+        Assert.Equal("daily --non-interactive --after-finish Exit --account all", new AppPaths(_tempRoot).ResolveLaunch(run).Arguments);
+        item.SetMarch7thAccounts(null);
+        item.SelectedMarch7thAccount = item.March7thAccountOptions.Single(a => a.Value == "current");
+        Assert.True(item.HasValidTask);
+    }
+
+    [Fact]
     public void QueueRunManifest_IsTheManifestItself_WhenNoQueueOverridesAreSet()
     {
         var manifest = new ScriptManifest { Id = "plain", Executable = "app.exe" };
