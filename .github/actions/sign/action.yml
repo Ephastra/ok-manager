@@ -1,0 +1,80 @@
+name: Sign OK-Manager
+description: Submit the files listed in the SignPath configuration and verify each result
+inputs:
+  token:
+    required: true
+    description: SignPath CI builds token
+  policy:
+    required: true
+    description: test-signing or release-signing
+  configuration:
+    required: true
+    description: SignPath artifact configuration slug
+  version:
+    required: true
+    description: Product version without the v prefix
+  directory:
+    required: true
+    description: Directory containing the files to sign
+runs:
+  using: composite
+  steps:
+    - name: Stage first-party files
+      shell: pwsh
+      env:
+        CONFIG: ${{ inputs.configuration }}
+        VERSION: ${{ inputs.version }}
+        SOURCE: ${{ inputs.directory }}
+      run: |
+        [xml]$config = Get-Content -Raw ".github/signpath/$env:CONFIG.xml"
+        $stage = New-Item -Type Directory "$env:RUNNER_TEMP/$env:CONFIG"
+        foreach ($file in $config.'artifact-configuration'.'zip-file'.'pe-file') {
+          $name = $file.path.Replace('${version}', $env:VERSION)
+          $item = Get-Item -LiteralPath (Join-Path $env:SOURCE $name)
+          if ($item.VersionInfo.ProductName -cne 'OK-Manager' -or $item.VersionInfo.ProductVersion -cne $env:VERSION) {
+            throw "Unexpected product metadata for $name - $($item.VersionInfo.ProductName) $($item.VersionInfo.ProductVersion)"
+          }
+          Copy-Item -LiteralPath $item.FullName -Destination $stage
+        }
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      id: unsigned
+      with:
+        name: unsigned-${{ inputs.configuration }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/${{ inputs.configuration }}
+        if-no-files-found: error
+        retention-days: 1
+    - uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+      with:
+        api-token: ${{ inputs.token }}
+        organization-id: 3c642f04-b870-4be8-8261-467eb96885a8
+        project-slug: ok-manager
+        signing-policy-slug: ${{ inputs.policy }}
+        artifact-configuration-slug: ${{ inputs.configuration }}
+        parameters: |
+          version: ${{ toJSON(inputs.version) }}
+        github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+        wait-for-completion: true
+        wait-for-completion-timeout-in-seconds: 7200
+        output-artifact-directory: ${{ runner.temp }}/signed-${{ inputs.configuration }}
+    - name: Verify Authenticode signatures and replace originals
+      shell: pwsh
+      env:
+        CONFIG: ${{ inputs.configuration }}
+        POLICY: ${{ inputs.policy }}
+        DESTINATION: ${{ inputs.directory }}
+      run: |
+        foreach ($file in Get-ChildItem "$env:RUNNER_TEMP/$env:CONFIG" -File) {
+          $path = Join-Path "$env:RUNNER_TEMP/signed-$env:CONFIG" $file.Name
+          $sig = Get-AuthenticodeSignature -LiteralPath $path
+          # The self-signed OSS test certificate is not in the Windows trust store.
+          if ($env:POLICY -eq 'test-signing') {
+            if ($sig.SignerCertificate.Thumbprint -ne '27A899F6BC565A8CEED1AB08ADB64F052E4A4EEA' -or
+                $sig.Status -notin 'Valid', 'NotTrusted', 'UnknownError') {
+              throw "Invalid test signature on $path - $($sig.StatusMessage)"
+            }
+          } elseif ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch '^CN=SignPath Foundation,') {
+            throw "Invalid release signature on $path - $($sig.StatusMessage)"
+          }
+          Write-Host "$($file.Name) signed by $($sig.SignerCertificate.Subject) ($($sig.Status))"
+          Copy-Item -LiteralPath $path -Destination $env:DESTINATION -Force
+        }

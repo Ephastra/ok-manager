@@ -1,0 +1,25 @@
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" />
+  </parameters>
+  <zip-file>
+    <pe-file path="ScriptManager.App.exe" product-name="OK-Manager" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+    <pe-file path="ScriptManager.Agent.exe" product-name="OK-Manager" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+    <pe-file path="ScriptManager.App.dll" product-name="OK-Manager" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+    <pe-file path="ScriptManager.Agent.dll" product-name="OK-Manager" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+    <pe-file path="ScriptManager.Core.dll" product-name="OK-Manager" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+    <pe-file path="ScriptManager.Win32.dll" product-name="OK-Manager" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

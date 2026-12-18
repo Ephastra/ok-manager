@@ -1,6 +1,6 @@
 name: Build
 
-# Push a tag such as v1.2.3 to publish a release. Every other push and pull request only builds and tests;
+# Push v1.2.3 to publish, or v1.2.3-signpath.1 for a test-signed artifact only.
 # a manual run (workflow_dispatch) builds the packages and keeps them as workflow artifacts.
 on:
   push:
@@ -15,6 +15,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 env:
   DOTNET_NOLOGO: 'true'
@@ -42,9 +43,17 @@ jobs:
       - name: Resolve version
         id: version
         shell: pwsh
+        env:
+          RELEASE_SIGNING: ${{ vars.SIGNPATH_RELEASE_ENABLED }}
         run: |
           if ($env:GITHUB_REF_TYPE -eq 'tag') {
             $version = $env:GITHUB_REF_NAME.TrimStart('v', 'V')
+            if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw 'Invalid version tag' }
+            if ($version -like '*-signpath.*') {
+              'policy=test-signing' >> $env:GITHUB_OUTPUT
+            } elseif ($env:RELEASE_SIGNING -eq 'true') {
+              'policy=release-signing' >> $env:GITHUB_OUTPUT
+            }
           } else {
             [xml]$props = Get-Content -Raw Directory.Build.props
             $base = @($props.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ })[0]
@@ -54,7 +63,7 @@ jobs:
           Write-Host "Version: $version"
 
       - name: Check changelog entry
-        if: github.ref_type == 'tag'
+        if: github.ref_type == 'tag' && steps.version.outputs.policy != 'test-signing'
         shell: pwsh
         run: python .github/scripts/generate_release_notes.py --tag "$env:GITHUB_REF_NAME" --output release_notes.md --require-changelog
 
@@ -102,9 +111,37 @@ jobs:
           "manifest=$($manifest.FullName)" >> $env:GITHUB_OUTPUT
           exit 0  # a failed "gh release download" above must not fail the step
 
+      - name: Build, test and publish application
+        shell: pwsh
+        run: ./tools/build-release.ps1 -Stage Publish -Version '${{ steps.version.outputs.version }}'
+
+      - name: Sign app and agent before computing update hashes
+        if: steps.version.outputs.policy != ''
+        uses: ./.github/actions/sign
+        with:
+          token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          policy: ${{ steps.version.outputs.policy }}
+          configuration: manager-binaries
+          directory: dist/publish
+          version: ${{ steps.version.outputs.version }}
+
       - name: Build packages
         shell: pwsh
-        run: ./tools/build-release.ps1 -Version '${{ steps.version.outputs.version }}' -BaseManifest '${{ steps.base.outputs.manifest }}'
+        run: ./tools/build-release.ps1 -Stage Package -Version '${{ steps.version.outputs.version }}' -BaseManifest '${{ steps.base.outputs.manifest }}'
+
+      - name: Sign installer
+        if: steps.version.outputs.policy != ''
+        uses: ./.github/actions/sign
+        with:
+          token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          policy: ${{ steps.version.outputs.policy }}
+          configuration: manager-setup
+          directory: dist
+          version: ${{ steps.version.outputs.version }}
+
+      - name: Hash final packages
+        shell: pwsh
+        run: ./tools/build-release.ps1 -Stage Checksums -Version '${{ steps.version.outputs.version }}'
 
       - name: Upload packages
         uses: actions/upload-artifact@v4
@@ -119,7 +156,7 @@ jobs:
   release:
     name: Publish release
     needs: build
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && !contains(github.ref_name, '-signpath.')
     runs-on: ubuntu-latest
     permissions:
       actions: write
