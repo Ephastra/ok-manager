@@ -3,6 +3,10 @@
 Each release has a `## vX.Y.Z (YYYY-MM-DD)` section. The release workflow copies the section of the
 tagged version into the GitHub release notes, and OK-Manager shows it as the update notes.
 
+## v0.1.58 (2026-12-19)
+- Once v0.1.58 is installed, OK-Manager uses a single download request for each MirrorChyan self-update package to save CDK quota. Older versions may still use multiple requests when updating to v0.1.58.
+- Choose one way to start the queue under **Scheduling**. Daily runs wait for the scheduled time even if Windows wakes the computer or opens OK-Manager early. If you previously enabled several start options, your daily schedule takes priority.
+
 ## v0.1.57 (2026-12-18)
 - Added Xicheng-Z’s ok-sp and yiboTvT’s ok-spa for Silver Palace. All three projects show their authors. Automatic discovery checks the repository owner to distinguish the two ok-sp installations.
 - If a GitHub download fails or has more than an hour left after 20 seconds, OK-Manager offers the project’s available MirrorChyan, Baidu and Quark options. You can keep downloading from GitHub or open an alternative in your browser.
