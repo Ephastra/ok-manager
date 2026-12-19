@@ -346,7 +346,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         {
             if (_disposed) return;
             StartAutoRunMonitor();
-            _ = EvaluateStartupTriggersAsync();
+            _ = EvaluateQueueTriggerAsync();
         });
     }
 
@@ -2266,10 +2266,14 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         _dayRolloverTimer.Start();
     }
 
-    private async Task EvaluateStartupTriggersAsync()
+    private Task EvaluateQueueTriggerAsync()
     {
-        await EvaluateScheduleAsync();
-        await EvaluateAutoRunAsync();
+        var mode = AppState.QueueStartMode;
+        if (mode == QueueAutoRunMode.Scheduled)
+            return EvaluateScheduleAsync();
+
+        ReleasePreRunKeepAwake();
+        return mode == QueueAutoRunMode.Never ? Task.CompletedTask : EvaluateAutoRunAsync(mode);
     }
 
     private void StartAutoRunMonitor()
@@ -2279,21 +2283,17 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         _autoRunTimer.Tick += async (_, _) =>
         {
             SchedulingVm.RefreshOverview();
-            await EvaluateScheduleAsync();
-            await EvaluateAutoRunAsync();
+            await EvaluateQueueTriggerAsync();
         };
         _autoRunTimer.Start();
     }
 
-    private async Task EvaluateAutoRunAsync()
+    private async Task EvaluateAutoRunAsync(QueueAutoRunMode mode)
     {
         if (_disposed || _isAutoRunCheckActive) return;
         _isAutoRunCheckActive = true;
         try
         {
-            var mode = SchedulingVm.AutoRunMode;
-            if (mode == QueueAutoRunMode.Never) return;
-
             var now = DateTimeOffset.Now;
             var idle = mode == QueueAutoRunMode.After15MinutesIdle
                 ? SystemIdleService.GetIdleTime()
@@ -2352,10 +2352,10 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             else
                 ReleasePreRunKeepAwake();
 
-            if (ScheduledRunPlanner.FindDueSlot(s.Times, now, s.LastFiredSlot, ScheduledRunPlanner.CatchUpWindow) is not { } due)
+            if (ScheduledRunPlanner.FindDueSlot(s.Times, now, s.LastFiredSlot) is not { } due)
                 return;
 
-            var dueText = due.Date == now.Date ? due.ToString("HH:mm") : due.ToString("MM-dd HH:mm");
+            var dueText = due.ToString("HH:mm");
 
             // The queue is already running: that is this run.
             if (QueueVm.IsQueueRunning)
@@ -2385,7 +2385,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 return;
             }
 
-            // Counts as today's automatic run, so a start-up or idle trigger does not run the queue again.
+            // Switching to a start-up or idle mode later today must not repeat this run.
             AppState.LastAutoQueueRunLogicalDate = QueueAutoRunScheduler.FormatLogicalDate(
                 DailyResetSchedule.GetLogicalDate(DateTimeOffset.Now, AppState.DailyResetHour));
             await StateStore.SaveAsync(AppState);

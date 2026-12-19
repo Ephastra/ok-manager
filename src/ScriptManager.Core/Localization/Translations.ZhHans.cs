@@ -302,10 +302,10 @@ internal static partial class Translations
         ["Queue_AllCompleted"] = "{0} 个项目 · 今日已全部完成",
         ["Queue_PendingAndSkipped"] = "{0} 个项目 · {1} 个待执行 · {2} 个今日已完成",
         ["Queue_QueuedOrder"] = "{0} 个项目 · 按列表顺序执行",
-        ["Queue_AutoRun_Never"] = "从不",
-        ["Queue_AutoRun_Immediate"] = "启动后立即运行",
-        ["Queue_AutoRun_After15Min"] = "启动 15 分钟后",
-        ["Queue_AutoRun_After1Hour"] = "启动 1 小时后",
+        ["Queue_AutoRun_Never"] = "仅手动运行",
+        ["Queue_AutoRun_Immediate"] = "启动{0}后运行",
+        ["Queue_AutoRun_After15Min"] = "启动{0} 15 分钟后运行",
+        ["Queue_AutoRun_After1Hour"] = "启动{0} 1 小时后运行",
         ["Queue_AutoRun_After15MinIdle"] = "电脑空闲 15 分钟后",
         ["Queue_AutoRunTriggeredLog"] = "已触发自动执行队列（{0}）。",
 
@@ -540,8 +540,8 @@ internal static partial class Translations
         ["Settings_LogonTasksDesc"] = "连接子会话会再次触发登录计划任务，可能使 Clash Verge 等程序的窗口弹到前台。勾选的任务会在连接时临时禁用（最多 3 分钟），随后自动恢复。",
         ["Settings_LogonTasksEmpty"] = "未找到当前账户的登录计划任务。",
         ["Settings_LogonTasksFailed"] = "读取登录计划任务失败: {0}",
-        ["Settings_AutoStartTitle"] = "开机自启动",
-        ["Settings_AutoStartDesc"] = "开机登录系统时自动启动 OK脚本管家（不会在 Windows 子会话中自动启动）。",
+        ["Settings_AutoStartTitle"] = "登录 Windows 时启动管家",
+        ["Settings_AutoStartDesc"] = "仅在主会话中自动打开管家。队列按上方选择的方式运行。",
         ["Settings_AutoStartSyncFailed"] = "更新开机自启动设置失败: {0}",
         ["Settings_AutoCheckUpdate"] = "启动时自动检查更新",
         ["Settings_RunReportTitle"] = "运行报告",
@@ -749,11 +749,9 @@ internal static partial class Translations
         ["Nav_Scheduling"] = "定时计划",
         ["Queue_EditSchedule"] = "定时设置…",
         ["Sched_Title"] = "定时计划",
-        ["Sched_Subtitle"] = "在设定时间自动运行队列，到点前唤醒电脑，并选择队列完成后电脑要做什么。",
-        ["Sched_NextRunLabel"] = "下次定时运行",
-        ["Sched_NoTimes"] = "未开启每天定时运行",
-        ["Sched_NoTimesHint"] = "在下方开启「每天定时运行」，或设置启动 OK脚本管家 时自动运行队列。",
-        ["Sched_StartupOnlyHint"] = "队列仍会自动运行：{0}。",
+        ["Sched_Subtitle"] = "设置队列的启动方式和完成后的操作。",
+        ["Sched_NextRunLabel"] = "队列启动计划",
+        ["Sched_NoTimesHint"] = "点击运行按钮启动队列。打开管家时不会自动运行。",
         ["Sched_Today"] = "今天",
         ["Sched_Tomorrow"] = "明天",
         ["Sched_DayLong_Monday"] = "周一",
@@ -772,17 +770,15 @@ internal static partial class Translations
         ["Sched_DetailThenNothing"] = "完成后电脑保持开启",
         ["Sched_QueueSummaryNext"] = "下次运行：{0}",
         ["Sched_QueueSummaryManual"] = "未设置自动运行",
-        ["Sched_QueueSummaryThen"] = "队列完成后：{0}",
         ["Sched_QueueSummaryAuto"] = "自动运行：{0}",
         ["Sched_WarnQueueEmpty"] = "队列为空。请在项目卡片上选择要运行的任务，否则自动运行时无事可做。",
         ["Sched_WarnWakeTimersOff"] = "Windows 唤醒定时器已关闭，电脑不会为定时运行而唤醒。请在下方「唤醒电脑」中开启。",
         ["Sched_WarnShutdownWake"] = "关机后的电脑无法被定时唤醒。如需为下次定时运行唤醒，请选择「睡眠」或「休眠」。",
         ["Sched_DailyTimeLabel"] = "运行时间",
         ["Sched_TimesTitle"] = "每天定时运行",
-        ["Sched_TimesDesc"] = "每天在下方时间启动队列，OK脚本管家 已关闭时也会运行。因电脑关机或睡眠而错过的定时，会在回到 Windows 后立即补跑。",
-        ["Sched_StartupTitle"] = "启动 OK脚本管家 时",
-        ["Sched_AutoRunTitle"] = "自动运行队列",
-        ["Sched_AutoRunDesc"] = "每天最多一次，一天的开始以设置中的「每日刷新时间」为准。可与上方定时同时使用。",
+        ["Sched_TimesDesc"] = "Windows 可在 {0} 打开管家，队列会等到 {1} 再运行。错过的任务只在当天补跑。",
+        ["Sched_AutoRunTitle"] = "队列启动方式",
+        ["Sched_AutoRunDesc"] = "每天最多自动运行一次，以设置中的「每日刷新时间」为准。",
         ["Sched_WakeTitle"] = "唤醒电脑",
         ["Sched_WakeDesc"] = "在每次定时运行前，把电脑从睡眠或休眠中唤醒。",
         ["Sched_WakeLeadLabel"] = "唤醒时间",

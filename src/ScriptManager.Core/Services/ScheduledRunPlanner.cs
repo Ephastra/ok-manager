@@ -12,14 +12,24 @@ public sealed record WakeTrigger(TimeSpan TimeOfDay, IReadOnlyList<DayOfWeek> Da
 /// </summary>
 public static class ScheduledRunPlanner
 {
-    /// <summary>
-    /// How far back a missed scheduled run is still caught up. A run missed while the PC was off or asleep,
-    /// or while OK-Manager was closed, starts as soon as OK-Manager is running again; only the latest missed
-    /// run starts, once. A week covers every weekday of a weekly schedule.
-    /// </summary>
-    public static readonly TimeSpan CatchUpWindow = TimeSpan.FromDays(7);
-
     public static readonly int[] WakeLeadMinuteOptions = { 1, 2, 5, 10 };
+
+    /// <summary>Store one trigger, keeping the chosen time available when switching back to daily runs.</summary>
+    public static void SetStartRule(AppState state, QueueAutoRunMode mode, TimeSpan dailyTime, DateTime now)
+    {
+        var scheduled = mode == QueueAutoRunMode.Scheduled;
+        state.QueueAutoRunMode = scheduled ? QueueAutoRunMode.Never : mode;
+        var settings = state.Scheduling;
+        settings.Times = [new ScheduledRunTime
+        {
+            Enabled = scheduled,
+            Time = ScheduledRunTime.FormatTime(dailyTime)
+        }];
+
+        // Selecting a time already past today must not immediately run the queue.
+        if (FindDueSlot(settings.Times, now, settings.LastFiredSlot) is { } due)
+            settings.LastFiredSlot = FormatSlot(due);
+    }
 
     public static string FormatSlot(DateTime slot)
         => slot.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture);
@@ -32,7 +42,7 @@ public static class ScheduledRunPlanner
     /// <summary>Slots of one entry in (<paramref name="fromExclusive"/>, <paramref name="toInclusive"/>].</summary>
     public static IEnumerable<DateTime> Occurrences(ScheduledRunTime entry, DateTime fromExclusive, DateTime toInclusive)
     {
-        if (!entry.Enabled || entry.Days is not { Count: > 0 } || entry.TryGetTimeOfDay() is not { } time)
+        if (entry.ActiveTimeOfDay is not { } time)
             yield break;
 
         for (var day = fromExclusive.Date; day <= toInclusive.Date; day = day.AddDays(1))
@@ -60,16 +70,16 @@ public static class ScheduledRunPlanner
     }
 
     /// <summary>
-    /// The scheduled slot that should start now: the latest one at or before <paramref name="now"/>,
-    /// no older than <paramref name="grace"/>, and later than the slot that fired last.
+    /// Catch up today's latest missed time only. Starting the app before today's run
+    /// must never start the queue for an earlier date.
     /// </summary>
-    public static DateTime? FindDueSlot(IEnumerable<ScheduledRunTime> times, DateTime now, string? lastFiredSlot, TimeSpan grace)
+    public static DateTime? FindDueSlot(IEnumerable<ScheduledRunTime> times, DateTime now, string? lastFiredSlot)
     {
         var lastFired = TryParseSlot(lastFiredSlot);
         DateTime? due = null;
         foreach (var entry in times)
         {
-            foreach (var slot in Occurrences(entry, now - grace - TimeSpan.FromTicks(1), now))
+            foreach (var slot in Occurrences(entry, now.Date.AddTicks(-1), now))
             {
                 if (lastFired is { } last && slot <= last) continue;
                 if (due is null || slot > due) due = slot;
@@ -89,7 +99,7 @@ public static class ScheduledRunPlanner
 
         foreach (var entry in times)
         {
-            if (!entry.Enabled || entry.Days is not { Count: > 0 } || entry.TryGetTimeOfDay() is not { } time)
+            if (entry.ActiveTimeOfDay is not { } time)
                 continue;
 
             var wake = time - lead;

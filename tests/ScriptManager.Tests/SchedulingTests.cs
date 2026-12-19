@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Xml.Linq;
+using ScriptManager.App.ViewModels;
 using ScriptManager.Core.Models;
 using ScriptManager.Core.Services;
 using ScriptManager.Win32;
@@ -45,24 +46,100 @@ public sealed class SchedulingTests
     public void FindDueSlot_FiresOnceAndCatchesUpMissedRuns()
     {
         var times = new[] { At("04:30") };
-        var window = ScheduledRunPlanner.CatchUpWindow;
         var sunday = ScheduledRunPlanner.FormatSlot(Monday.AddDays(-1).AddHours(4.5));
 
-        Assert.Null(ScheduledRunPlanner.FindDueSlot(times, Monday.AddHours(4).AddMinutes(29), sunday, window));
+        Assert.Null(ScheduledRunPlanner.FindDueSlot(times, Monday.AddHours(4).AddMinutes(29), sunday));
 
-        var due = ScheduledRunPlanner.FindDueSlot(times, Monday.AddHours(4).AddMinutes(30), sunday, window);
+        var due = ScheduledRunPlanner.FindDueSlot(times, Monday.AddHours(4).AddMinutes(30), sunday);
         Assert.Equal(Monday.AddHours(4.5), due);
 
         // Already fired: not again that day.
         var fired = ScheduledRunPlanner.FormatSlot(due!.Value);
-        Assert.Null(ScheduledRunPlanner.FindDueSlot(times, Monday.AddHours(23), fired, window));
+        Assert.Null(ScheduledRunPlanner.FindDueSlot(times, Monday.AddHours(23), fired));
 
         // PC off or app closed at 04:30: runs when OK-Manager is running again, the same day...
-        Assert.Equal(Monday.AddHours(4.5), ScheduledRunPlanner.FindDueSlot(times, Monday.AddHours(15), sunday, window));
+        Assert.Equal(Monday.AddHours(4.5), ScheduledRunPlanner.FindDueSlot(times, Monday.AddHours(15), sunday));
 
-        // ...or days later, once, for the latest missed slot only.
-        Assert.Equal(Monday.AddDays(2).AddHours(4.5), ScheduledRunPlanner.FindDueSlot(times, Monday.AddDays(2).AddHours(9), sunday, window));
-        Assert.Equal(Monday.AddDays(1).AddHours(4.5), ScheduledRunPlanner.FindDueSlot(times, Monday.AddDays(2).AddHours(4), sunday, window));
+        // Earlier dates expire even if Windows was off for several days.
+        Assert.Equal(Monday.AddDays(2).AddHours(4.5), ScheduledRunPlanner.FindDueSlot(times, Monday.AddDays(2).AddHours(9), sunday));
+        Assert.Null(ScheduledRunPlanner.FindDueSlot(times, Monday.AddDays(2).AddHours(4), sunday));
+    }
+
+    [Theory]
+    [InlineData(QueueAutoRunMode.ImmediateOnStart)]
+    [InlineData(QueueAutoRunMode.After15MinutesOnStart)]
+    [InlineData(QueueAutoRunMode.After1HourOnStart)]
+    [InlineData(QueueAutoRunMode.After15MinutesIdle)]
+    public void LegacyCombinedSettings_OnlyRunAtScheduledTime(QueueAutoRunMode legacyMode)
+    {
+        var state = new AppState { QueueAutoRunMode = legacyMode, AutoStartWithWindows = true };
+        state.Scheduling.Times = [At("09:30")];
+        var morning = new DateTime(2026, 12, 19, 9, 21, 55);
+        Assert.Equal(QueueAutoRunMode.Scheduled, state.QueueStartMode);
+        Assert.False(QueueAutoRunScheduler.ShouldTrigger(state.QueueStartMode, morning.AddHours(-2),
+            morning, TimeSpan.FromHours(1), 5, null, true, false, false));
+        Assert.Null(ScheduledRunPlanner.FindDueSlot(state.Scheduling.Times, morning, "2026-12-18T09:30"));
+        Assert.Null(ScheduledRunPlanner.FindDueSlot(state.Scheduling.Times, morning.AddMinutes(7), null));
+        var due = morning.Date.AddHours(9.5);
+        Assert.Equal(due, ScheduledRunPlanner.FindDueSlot(state.Scheduling.Times, due, null));
+        Assert.Equal(due, ScheduledRunPlanner.FindDueSlot(state.Scheduling.Times, due.AddMinutes(20), null));
+        Assert.Null(ScheduledRunPlanner.FindDueSlot(state.Scheduling.Times, due.AddMinutes(20), "2026-12-19T09:30"));
+    }
+
+    [Fact]
+    public async Task StartSelector_StoresOneRuleAndRetainsDailyTimeAndWindowsStartup()
+    {
+        var root = Directory.CreateTempSubdirectory("QueueStart-");
+        try
+        {
+            var store = new StateStoreService(new AppPaths(root.FullName));
+            var state = JsonSerializer.Deserialize<AppState>("""
+                { "QueueAutoRunMode": "immediateOnStart", "AutoStartWithWindows": true,
+                  "Scheduling": { "Times": [ { "Time": "09:30", "Enabled": true } ], "WakeToRun": true } }
+                """, ManifestService.JsonOptions)!;
+            var vm = new SchedulingViewModel(store, state, new PowerCountdownViewModel());
+            Assert.Equal(QueueAutoRunMode.Scheduled, vm.AutoRunMode);
+            Assert.Contains("09:30", vm.SummaryText);
+            Assert.Contains("09:28", vm.StartRuleHint);
+            Assert.Contains("09:30", vm.StartRuleHint);
+            Assert.Equal(QueueAutoRunMode.Never, state.QueueAutoRunMode);
+            foreach (var mode in new[] { QueueAutoRunMode.After15MinutesIdle, QueueAutoRunMode.Never,
+                         QueueAutoRunMode.ImmediateOnStart, QueueAutoRunMode.Scheduled })
+            {
+                vm.SelectedAutoRunOption = vm.AutoRunOptions.Single(o => o.Mode == mode);
+                Assert.Equal(mode, state.QueueStartMode);
+                var scheduled = mode == QueueAutoRunMode.Scheduled;
+                Assert.Equal(scheduled, vm.DailyRunEnabled);
+                Assert.Equal(scheduled, vm.HasNextRun);
+                Assert.Equal(scheduled, ScheduledRunPlanner.BuildWakeTriggers(state.Scheduling.Times, 2).Any());
+                await store.SaveAsync(state);
+                var saved = store.Load();
+                Assert.Equal(mode, saved.QueueStartMode);
+                Assert.Equal(scheduled ? QueueAutoRunMode.Never : mode, saved.QueueAutoRunMode);
+                Assert.Equal("09:30", Assert.Single(saved.Scheduling.Times).Time);
+                Assert.True(saved.AutoStartWithWindows);
+            }
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ChangingToAnEarlierTime_DoesNotCatchUpAnUnscheduledRun()
+    {
+        var state = new AppState { QueueAutoRunMode = QueueAutoRunMode.ImmediateOnStart };
+        var now = Monday.AddHours(10);
+        ScheduledRunPlanner.SetStartRule(state, QueueAutoRunMode.Scheduled, TimeSpan.FromHours(9.5), now);
+        var settings = state.Scheduling;
+        Assert.Null(ScheduledRunPlanner.FindDueSlot(settings.Times, now, settings.LastFiredSlot));
+        var tomorrow = Monday.AddDays(1).AddHours(9.5);
+        Assert.Equal(tomorrow, ScheduledRunPlanner.FindDueSlot(settings.Times, tomorrow, settings.LastFiredSlot));
+
+        ScheduledRunPlanner.SetStartRule(state, QueueAutoRunMode.Scheduled, TimeSpan.FromHours(11), now);
+        var later = Monday.AddHours(11);
+        Assert.Equal(later, ScheduledRunPlanner.FindDueSlot(settings.Times, later, settings.LastFiredSlot));
     }
 
     [Fact]
@@ -70,7 +147,8 @@ public sealed class SchedulingTests
     {
         var times = new[] { At("00:05", DayOfWeek.Tuesday) };
         var tuesday = Monday.AddDays(1);
-        Assert.Equal(tuesday.AddMinutes(5), ScheduledRunPlanner.FindDueSlot(times, tuesday.AddMinutes(6), "2026-12-06T00:05", ScheduledRunPlanner.CatchUpWindow));
+        Assert.Equal(tuesday, ScheduledRunPlanner.FindDueSlot([At("00:00")], tuesday, null));
+        Assert.Equal(tuesday.AddMinutes(5), ScheduledRunPlanner.FindDueSlot(times, tuesday.AddMinutes(6), "2026-12-06T00:05"));
     }
 
     [Fact]

@@ -302,10 +302,10 @@ internal static partial class Translations
         ["Queue_AllCompleted"] = "{0} 個專案 · 今日已全部完成",
         ["Queue_PendingAndSkipped"] = "{0} 個專案 · {1} 個待執行 · {2} 個今日已完成",
         ["Queue_QueuedOrder"] = "{0} 個專案 · 依清單順序執行",
-        ["Queue_AutoRun_Never"] = "從不",
-        ["Queue_AutoRun_Immediate"] = "啟動後立即執行",
-        ["Queue_AutoRun_After15Min"] = "啟動 15 分鐘後",
-        ["Queue_AutoRun_After1Hour"] = "啟動 1 小時後",
+        ["Queue_AutoRun_Never"] = "僅手動執行",
+        ["Queue_AutoRun_Immediate"] = "啟動{0}後執行",
+        ["Queue_AutoRun_After15Min"] = "啟動{0} 15 分鐘後執行",
+        ["Queue_AutoRun_After1Hour"] = "啟動{0} 1 小時後執行",
         ["Queue_AutoRun_After15MinIdle"] = "電腦閒置 15 分鐘後",
         ["Queue_AutoRunTriggeredLog"] = "已觸發自動執行佇列（{0}）。",
 
@@ -540,8 +540,8 @@ internal static partial class Translations
         ["Settings_LogonTasksDesc"] = "連接子會話會再次觸發登入排程工作，可能使 Clash Verge 等程式的視窗彈到前景。勾選的工作會在連接時暫時停用（最多 3 分鐘），隨後自動恢復。",
         ["Settings_LogonTasksEmpty"] = "找不到目前帳戶的登入排程工作。",
         ["Settings_LogonTasksFailed"] = "讀取登入排程工作失敗: {0}",
-        ["Settings_AutoStartTitle"] = "開機自動啟動",
-        ["Settings_AutoStartDesc"] = "開機登入系統時自動啟動 OK腳本管家（不會在 Windows 子會話中自動啟動）。",
+        ["Settings_AutoStartTitle"] = "登入 Windows 時啟動管家",
+        ["Settings_AutoStartDesc"] = "僅在主工作階段自動開啟管家。佇列依上方選擇的方式執行。",
         ["Settings_AutoStartSyncFailed"] = "更新開機自動啟動設定失敗: {0}",
         ["Settings_AutoCheckUpdate"] = "啟動時自動檢查更新",
         ["Settings_RunReportTitle"] = "執行報告",
@@ -749,11 +749,9 @@ internal static partial class Translations
         ["Nav_Scheduling"] = "定時排程",
         ["Queue_EditSchedule"] = "定時設定…",
         ["Sched_Title"] = "定時排程",
-        ["Sched_Subtitle"] = "在設定時間自動執行佇列，到點前喚醒電腦，並選擇佇列完成後電腦要做什麼。",
-        ["Sched_NextRunLabel"] = "下次定時執行",
-        ["Sched_NoTimes"] = "未開啟每天定時執行",
-        ["Sched_NoTimesHint"] = "在下方開啟「每天定時執行」，或設定啟動 OK腳本管家 時自動執行佇列。",
-        ["Sched_StartupOnlyHint"] = "佇列仍會自動執行：{0}。",
+        ["Sched_Subtitle"] = "設定佇列的啟動方式和完成後的操作。",
+        ["Sched_NextRunLabel"] = "佇列啟動計畫",
+        ["Sched_NoTimesHint"] = "按下執行按鈕啟動佇列。開啟管家時不會自動執行。",
         ["Sched_Today"] = "今天",
         ["Sched_Tomorrow"] = "明天",
         ["Sched_DayLong_Monday"] = "週一",
@@ -772,17 +770,15 @@ internal static partial class Translations
         ["Sched_DetailThenNothing"] = "完成後電腦保持開啟",
         ["Sched_QueueSummaryNext"] = "下次執行：{0}",
         ["Sched_QueueSummaryManual"] = "未設定自動執行",
-        ["Sched_QueueSummaryThen"] = "佇列完成後：{0}",
         ["Sched_QueueSummaryAuto"] = "自動執行：{0}",
         ["Sched_WarnQueueEmpty"] = "佇列為空。請在專案卡片上選擇要執行的任務，否則自動執行時無事可做。",
         ["Sched_WarnWakeTimersOff"] = "Windows 喚醒計時器已關閉，電腦不會為定時執行而喚醒。請在下方「喚醒電腦」中開啟。",
         ["Sched_WarnShutdownWake"] = "關機後的電腦無法被定時喚醒。如需為下次定時執行喚醒，請選擇「睡眠」或「休眠」。",
         ["Sched_DailyTimeLabel"] = "執行時間",
         ["Sched_TimesTitle"] = "每天定時執行",
-        ["Sched_TimesDesc"] = "每天在下方時間啟動佇列，OK腳本管家 已關閉時也會執行。因電腦關機或睡眠而錯過的定時，會在回到 Windows 後立即補跑。",
-        ["Sched_StartupTitle"] = "啟動 OK腳本管家 時",
-        ["Sched_AutoRunTitle"] = "自動執行佇列",
-        ["Sched_AutoRunDesc"] = "每天最多一次，一天的開始以設定中的「每日重新整理時間」為準。可與上方定時同時使用。",
+        ["Sched_TimesDesc"] = "Windows 可在 {0} 開啟管家，佇列會等到 {1} 再執行。錯過的任務只在當天補跑。",
+        ["Sched_AutoRunTitle"] = "佇列啟動方式",
+        ["Sched_AutoRunDesc"] = "每天最多自動執行一次，以設定中的「每日重新整理時間」為準。",
         ["Sched_WakeTitle"] = "喚醒電腦",
         ["Sched_WakeDesc"] = "在每次定時執行前，把電腦從睡眠或休眠中喚醒。",
         ["Sched_WakeLeadLabel"] = "喚醒時間",

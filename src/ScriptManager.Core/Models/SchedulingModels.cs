@@ -37,6 +37,9 @@ public sealed class ScheduledRunTime
 
     public static List<DayOfWeek> AllDays() => Enum.GetValues<DayOfWeek>().ToList();
 
+    [JsonIgnore]
+    public TimeSpan? ActiveTimeOfDay => Enabled && Days is { Count: > 0 } ? TryGetTimeOfDay() : null;
+
     public TimeSpan? TryGetTimeOfDay()
         => TimeSpan.TryParseExact(Time, @"hh\:mm", CultureInfo.InvariantCulture, out var t) && t < TimeSpan.FromDays(1)
             ? t

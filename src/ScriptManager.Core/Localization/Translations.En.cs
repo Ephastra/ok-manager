@@ -302,11 +302,11 @@ internal static partial class Translations
         ["Queue_AllCompleted"] = "{0} project(s) · all done today",
         ["Queue_PendingAndSkipped"] = "{0} project(s) · {1} pending · {2} done today",
         ["Queue_QueuedOrder"] = "{0} project(s) · run in list order",
-        ["Queue_AutoRun_Never"] = "Never",
-        ["Queue_AutoRun_Immediate"] = "Immediately after app starts",
-        ["Queue_AutoRun_After15Min"] = "15 minutes after app starts",
-        ["Queue_AutoRun_After1Hour"] = "1 hour after app starts",
-        ["Queue_AutoRun_After15MinIdle"] = "After 15 minutes computer is idle",
+        ["Queue_AutoRun_Never"] = "Manual only",
+        ["Queue_AutoRun_Immediate"] = "When {0} starts",
+        ["Queue_AutoRun_After15Min"] = "15 minutes after {0} starts",
+        ["Queue_AutoRun_After1Hour"] = "1 hour after {0} starts",
+        ["Queue_AutoRun_After15MinIdle"] = "After 15 minutes of inactivity",
         ["Queue_AutoRunTriggeredLog"] = "Auto-running configured queue ({0}).",
 
         // Tray
@@ -540,8 +540,8 @@ internal static partial class Translations
         ["Settings_LogonTasksDesc"] = "Connecting a child session starts your logon tasks again, which can bring apps like Clash Verge to the front. Checked tasks are disabled for up to 3 minutes while connecting, then re-enabled.",
         ["Settings_LogonTasksEmpty"] = "No logon tasks found for your account.",
         ["Settings_LogonTasksFailed"] = "Failed to read logon tasks: {0}",
-        ["Settings_AutoStartTitle"] = "Start with Windows",
-        ["Settings_AutoStartDesc"] = "Automatically start OK-Manager when your computer starts (never auto-starts inside a Windows Child Session).",
+        ["Settings_AutoStartTitle"] = "Open OK-Manager at sign-in",
+        ["Settings_AutoStartDesc"] = "Opens the app in your main Windows session. The queue follows the start rule above.",
         ["Settings_AutoStartSyncFailed"] = "Failed to update Windows startup setting: {0}",
         ["Settings_AutoCheckUpdate"] = "Check for updates on startup",
         ["Settings_RunReportTitle"] = "Run Reports",
@@ -749,11 +749,9 @@ internal static partial class Translations
         ["Nav_Scheduling"] = "Scheduling",
         ["Queue_EditSchedule"] = "Schedule…",
         ["Sched_Title"] = "Scheduling",
-        ["Sched_Subtitle"] = "Run the queue at set times, wake this PC for it, and choose what the PC does when the queue is done.",
-        ["Sched_NextRunLabel"] = "Next scheduled run",
-        ["Sched_NoTimes"] = "Daily run is off",
-        ["Sched_NoTimesHint"] = "Turn on \"Run every day\" below, or let the queue start when OK-Manager starts.",
-        ["Sched_StartupOnlyHint"] = "The queue still runs automatically: {0}.",
+        ["Sched_Subtitle"] = "Choose when the queue starts and what happens after it finishes.",
+        ["Sched_NextRunLabel"] = "Queue start",
+        ["Sched_NoTimesHint"] = "Use the Run button to start the queue. Opening OK-Manager leaves the queue idle.",
         ["Sched_Today"] = "Today",
         ["Sched_Tomorrow"] = "Tomorrow",
         ["Sched_DayLong_Monday"] = "Monday",
@@ -772,17 +770,15 @@ internal static partial class Translations
         ["Sched_DetailThenNothing"] = "the PC stays on afterwards",
         ["Sched_QueueSummaryNext"] = "Next run: {0}",
         ["Sched_QueueSummaryManual"] = "No automatic runs",
-        ["Sched_QueueSummaryThen"] = "After the queue: {0}",
         ["Sched_QueueSummaryAuto"] = "Runs automatically: {0}",
         ["Sched_WarnQueueEmpty"] = "The queue is empty. Choose a task on the project cards, or automatic runs will have nothing to do.",
         ["Sched_WarnWakeTimersOff"] = "Windows wake timers are off, so this PC will not wake for scheduled runs. Turn them on in \"Wake this PC\" below.",
         ["Sched_WarnShutdownWake"] = "A PC that is shut down cannot be woken by a timer. To wake for the next scheduled run, choose Sleep or Hibernate.",
         ["Sched_DailyTimeLabel"] = "Time",
-        ["Sched_TimesTitle"] = "Run every day",
-        ["Sched_TimesDesc"] = "Start the queue every day at the time below, also when OK-Manager is closed. A run missed because the PC was off or asleep starts as soon as you are back in Windows.",
-        ["Sched_StartupTitle"] = "When OK-Manager starts",
-        ["Sched_AutoRunTitle"] = "Run the queue automatically",
-        ["Sched_AutoRunDesc"] = "At most once per day; the day starts at the Daily reset hour in Settings. Works together with the set times above.",
+        ["Sched_TimesTitle"] = "Daily at a set time",
+        ["Sched_TimesDesc"] = "Windows can open OK-Manager at {0}. The queue waits until {1}. Missed runs can start later the same day.",
+        ["Sched_AutoRunTitle"] = "Start the queue",
+        ["Sched_AutoRunDesc"] = "Runs at most once per day. The daily reset hour in Settings marks the start of a new day.",
         ["Sched_WakeTitle"] = "Wake this PC",
         ["Sched_WakeDesc"] = "Wake the PC from sleep or hibernation shortly before each scheduled run.",
         ["Sched_WakeLeadLabel"] = "Wake up",

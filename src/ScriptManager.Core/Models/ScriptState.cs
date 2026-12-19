@@ -21,7 +21,8 @@ public enum QueueAutoRunMode
     ImmediateOnStart,
     After15MinutesOnStart,
     After1HourOnStart,
-    After15MinutesIdle
+    After15MinutesIdle,
+    Scheduled
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
@@ -88,7 +89,7 @@ public sealed class InstalledScriptState
     public string? LastReportPath { get; set; }
 }
 
-public sealed class AppState
+public sealed class AppState : IJsonOnDeserialized
 {
     public string ThemePreference { get; set; } = "Default";
     public string LanguagePreference { get; set; } = "System";
@@ -111,8 +112,21 @@ public sealed class AppState
     /// <summary>Check GitHub for a newer OK-Manager when the app starts.</summary>
     public bool AutoCheckAppUpdate { get; set; } = true;
 
-    /// <summary>When to automatically run all configured queue tasks (at most once per logical day).</summary>
+    // Keep the existing JSON layout so older builds can still read the file. A timed
+    // schedule always takes precedence over a legacy start-up or idle trigger.
     public QueueAutoRunMode QueueAutoRunMode { get; set; } = QueueAutoRunMode.Never;
+
+    [JsonIgnore]
+    public QueueAutoRunMode QueueStartMode => Scheduling.Times.Any(t => t.ActiveTimeOfDay.HasValue)
+        ? QueueAutoRunMode.Scheduled : QueueAutoRunMode;
+
+    void IJsonOnDeserialized.OnDeserialized()
+    {
+        Scheduling ??= new SchedulingSettings();
+        Scheduling.Times ??= [];
+        if (QueueStartMode == QueueAutoRunMode.Scheduled)
+            QueueAutoRunMode = QueueAutoRunMode.Never;
+    }
 
     /// <summary>Logical date (yyyy-MM-dd, respecting DailyResetHour) when the queue was last auto-run.</summary>
     public string? LastAutoQueueRunLogicalDate { get; set; }
