@@ -275,11 +275,11 @@ public sealed class AppUpdateTests : IDisposable
         Assert.Equal("v0.1.6", update.TagName);
         Assert.Equal("Mirror酱", update.SourceLabel);
         Assert.Equal("- Mirror酱 更新", update.Notes);
-        // No update_type: Mirror酱 sent the release's full zip, which the updater reads a piece at a time.
+        // No update_type: treat it as a full package and spend only one download on it.
         Assert.Null(update.UpdatePackage);
         Assert.NotNull(update.FullPackage);
-        Assert.True(update.FullPackage!.CanRangeRead);
-        Assert.True(update.SizeIsUpperBound);
+        Assert.False(update.FullPackage!.CanRangeRead);
+        Assert.False(update.SizeIsUpperBound);
         Assert.Equal("https://mirrorchyan.com/api/resources/download/TOK", update.FullPackage.Url);
         Assert.Equal("abcdef", update.FullPackage.Sha256);
         Assert.Equal(558670, update.FullPackage.Size);
@@ -659,6 +659,7 @@ public sealed class AppUpdateTests : IDisposable
         var fullZip = BuildFullZip(NewFiles, "2.0.0");
         var incrementalWithFullList = RebuildWithManifest(new() { ["ScriptManager.App.exe"] = "app v2", ["changes.json"] = "{}" }, NewFiles);
 
+        var mirrorRequests = new List<string>();
         var requests = new List<string>();
         const string release = """
             {"tag_name":"v2.0.0","name":"v2.0.0","html_url":"https://github.com/x/y","prerelease":false,"draft":false,
@@ -667,7 +668,7 @@ public sealed class AppUpdateTests : IDisposable
         using var http = new HttpClient(new FuncHandler(req => req.RequestUri!.AbsoluteUri switch
         {
             var u when u.Contains("/releases") => JsonResponse(release),
-            var u when u.Contains("mirror") => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(incrementalWithFullList) },
+            var u when u.Contains("mirror") => Serve(req, incrementalWithFullList, ranges: true, mirrorRequests),
             _ => Serve(req, fullZip, ranges: true, requests)
         }));
         using var gitHub = new GitHubReleaseService(http);
@@ -685,28 +686,44 @@ public sealed class AppUpdateTests : IDisposable
 
         Assert.Equal(new string('r', 200_000), File.ReadAllText(Path.Combine(_app, "runtime", "big.dll")));
         Assert.Equal("app v2", File.ReadAllText(Path.Combine(_app, "ScriptManager.App.exe")));
+        Assert.Equal("whole", Assert.Single(mirrorRequests));
+        Assert.NotEmpty(requests);
         Assert.DoesNotContain("whole", requests);
     }
 
-    [Fact]
-    public async Task DownloadAsync_AppliesMirrorChyansIncrementalPackage_WithoutItsChangesJson()
+    [Theory]
+    [InlineData("full")]
+    [InlineData("incremental")]
+    public async Task DownloadAsync_FetchesMirrorChyanPackageOnceWithoutRanges(string updateType)
     {
         Install(OldFiles);
-        var incremental = RebuildWithManifest(
-            new() { ["ScriptManager.App.exe"] = "app v2", ["added.dll"] = "new in v2", ["changes.json"] = "{\"deleted\":[\"dropped.dll\"]}" },
-            NewFiles);
-        using var http = new HttpClient(new FuncHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(incremental) }));
-        using var gitHub = new GitHubReleaseService(http);
-        using var updater = new AppUpdateService(new AppPaths(_root), gitHub, httpClient: http);
-
-        var update = new AppUpdateInfo
+        var package = updateType == "full"
+            ? BuildFullZip(NewFiles, "2.0.0")
+            : RebuildWithManifest(
+                new() { ["ScriptManager.App.exe"] = "app v2", ["added.dll"] = "new in v2", ["changes.json"] = "{\"deleted\":[\"dropped.dll\"]}" },
+                NewFiles);
+        const string url = "https://mirrorchyan.com/api/resources/download/TOKEN";
+        var requests = new List<string>();
+        using var http = new HttpClient(new FuncHandler(req =>
         {
-            Version = "2.0.0",
-            TagName = "v2.0.0",
-            SourceLabel = "Mirror酱",
-            UpdatePackage = new AppUpdatePackage("OK-Manager-v2.0.0-mirror-update.zip", "https://mirror.invalid/inc", incremental.Length, null)
-        };
+            Assert.Equal(url, req.RequestUri!.AbsoluteUri);
+            Assert.Equal(HttpMethod.Get, req.Method);
+            return Serve(req, package, ranges: true, requests);
+        }));
+        using var mirrorHttp = new HttpClient(new FuncHandler(_ => JsonResponse(JsonSerializer.Serialize(new
+        {
+            code = 0,
+            data = new { version_name = "v2.0.0", url, update_type = updateType, filesize = package.Length }
+        }))));
+        using var mirror = new MirrorChyanService(() => "test-cdk", mirrorHttp);
+        using var gitHub = new GitHubReleaseService(http);
+        using var updater = new AppUpdateService(new AppPaths(_root), gitHub, mirror, http);
+
+        var update = await updater.CheckForUpdateAsync("1.0.0");
+        Assert.NotNull(update);
+        Assert.Empty(requests);
         var payload = await updater.DownloadAsync(update, _app);
+        Assert.Equal("whole", Assert.Single(requests));
         AppUpdateService.ApplyUpdate(payload, _app);
 
         Assert.Equal("app v2", File.ReadAllText(Path.Combine(_app, "ScriptManager.App.exe")));

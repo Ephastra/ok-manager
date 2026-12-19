@@ -1,8 +1,8 @@
 # Builds the OK-Manager release packages into dist\:
 #   OK-Manager-v<ver>-setup.exe   full installer (Inno Setup)
 #   OK-Manager-v<ver>-full.zip    the whole app, each file compressed on its own and app-files.json last: the
-#                                 updater reads just the changed files out of it with range requests (GitHub and
-#                                 Mirror酱), whatever version is installed
+#                                 updater reads changed files with range requests on GitHub. Mirror酱 serves
+#                                 the full zip or an incremental package in one download
 #   OK-Manager-v<ver>-update.7z   files changed since the previous release (needs -BaseManifest); for installs up
 #                                 to v0.1.42, whose updater knows only the 7z packages
 #   OK-Manager-v<ver>-full.7z     the whole app as one solid 7z; their fallback, and a portable copy

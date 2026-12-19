@@ -60,10 +60,9 @@ public sealed record AppUpdatePackage(string Name, string Url, long Size, string
 /// <list type="bullet">
 /// <item><c>OK-Manager-vX.Y.Z-setup.exe</c>: the full installer, for new installs;</item>
 /// <item><c>OK-Manager-vX.Y.Z-full.zip</c>: the whole app, each file compressed on its own and the file list
-/// (<c>app-files.json</c>, with hashes) last. The updater reads the zip's index and file list from its end with one
-/// range request and fetches only the files whose hash differs from the installed copy (<see cref="RangeUpdate"/>),
-/// so any installed version updates from the newest release alone. Mirror酱 holds this zip too and builds its own
-/// incremental packages from it;</item>
+/// (<c>app-files.json</c>, with hashes) last. On GitHub the updater uses range requests to fetch the index, file
+/// list and changed files (<see cref="RangeUpdate"/>). Mirror酱 serves either this zip or its own incremental
+/// package in a single download;</item>
 /// <item><c>OK-Manager-vX.Y.Z-update.7z</c> and <c>-full.7z</c>: the files changed since the previous release, and the
 /// whole app, for installs up to v0.1.42 whose updater knows only these; also the fallbacks here.</item>
 /// </list>
@@ -243,15 +242,14 @@ public sealed class AppUpdateService : IDisposable
             return (false, null);
 
         var tagName = string.IsNullOrWhiteSpace(result.VersionName) ? $"v{latest}" : result.VersionName;
-        // Mirror酱 sends its own incremental package when it has built one for the installed version, and the
-        // release's full zip otherwise, which is read a piece at a time like GitHub's. Its links carry no file
-        // name, so what was sent is told by update_type; extraction goes by content, not by this name.
+        // Each GET to a Mirror酱 download link costs CDK quota, including probes and individual ranges.
+        // Download either package in one request. The link has no file name, so use update_type.
         var package = new AppUpdatePackage(
             result.IsIncremental ? $"OK-Manager-{tagName}-mirror-update.zip" : $"OK-Manager-{tagName}-full.zip",
             result.Url,
             result.FileSize,
             string.IsNullOrWhiteSpace(result.Sha256) ? null : result.Sha256.Trim().ToLowerInvariant(),
-            CanRangeRead: !result.IsIncremental);
+            CanRangeRead: false);
 
         return (true, new AppUpdateInfo
         {
