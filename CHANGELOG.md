@@ -3,6 +3,10 @@
 Each release has a `## vX.Y.Z (YYYY-MM-DD)` section. The release workflow copies the section of the
 tagged version into the GitHub release notes, and OK-Manager shows it as the update notes.
 
+## v0.1.59 (2026-12-20)
+- When a Child Session shrinks MaaEnd’s fullscreen window to 1920×1032, OK-Manager now fits a 1824×1026 client area inside it. This keeps the 16:9 ratio across task changes without repeatedly resizing to fullscreen (#96).
+- To share an emulator, put BAAH immediately after MAA and select the same instance on both project cards. OK-Manager keeps it running between tasks and waits for ADB before starting BAAH. Main Desktop still uses BAAH’s own settings, including Steam (#98).
+
 ## v0.1.58 (2026-12-19)
 - Once v0.1.58 is installed, OK-Manager uses a single download request for each MirrorChyan self-update package to save CDK quota. Older versions may still use multiple requests when updating to v0.1.58.
 - Choose one way to start the queue under **Scheduling**. Daily runs wait for the scheduled time even if Windows wakes the computer or opens OK-Manager early. If you previously enabled several start options, your daily schedule takes priority.
