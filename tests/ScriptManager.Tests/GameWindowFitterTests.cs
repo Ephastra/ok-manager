@@ -9,8 +9,10 @@ public sealed class GameWindowFitterTests
 {
     private static readonly Rectangle Monitor = new(0, 0, 1920, 1080);
     private static readonly Rectangle WorkArea = new(0, 0, 1920, 1032); // 48 px taskbar
-    private static readonly GameWindowFitRule[] EndfieldRules =
+    private static readonly GameWindowFitRule[] MaaEndRules =
         [new(new GameWindowSpec { Process = "Endfield.exe" }, ScriptId: "maaend")];
+    private static readonly GameWindowFitRule[] EndfieldRules =
+        [new(new GameWindowSpec { Process = "Endfield.exe" }, ScriptId: "other")];
     private static readonly GameWindowFitter.WindowCandidate Endfield = new(
         1, "Endfield.exe", "Endfield", 0, true, false, new Rectangle(-8, -31, 1936, 1071),
         WorkArea.Size, Monitor, WorkArea);
@@ -18,14 +20,122 @@ public sealed class GameWindowFitterTests
         Endfield with { HasFrame = false, WindowRect = WorkArea };
 
     [Fact]
-    public void RepeatedBorderlessShrinks_StillRecoverAfterFiveFits()
+    public void MaaEnd_RepeatedWorkAreaClamp_SettlesBeforeNextTask()
+    {
+        var fitter = new GameWindowFitter(() => MaaEndRules, (_, _) => { });
+        var targets = new List<Rectangle>();
+        Size? Apply(GameWindowFitter.WindowCandidate window, Rectangle target, string? script)
+        {
+            Assert.Equal("maaend", script);
+            targets.Add(target);
+            return target.Size;
+        }
+
+        // #96: the full size is measured successfully, then clamped between polls.
+        // The shell may already report the full work area again at the next poll.
+        foreach (var handle in new[] { 1, 2 })
+        {
+            targets.Clear();
+            var window = Endfield with { Handle = handle };
+            for (var second = 0; second <= 146; second += 2)
+            {
+                if (!fitter.TryFitWindow(window, MaaEndRules, second * 1000, Apply)) continue;
+                var rect = targets[^1];
+                if (rect.Height > WorkArea.Height) rect = WorkArea;
+                window = window with { HasFrame = false, WindowRect = rect, ClientSize = rect.Size, WorkArea = Monitor };
+            }
+            Assert.Equal(new[] { Monitor, new Rectangle(48, 3, 1824, 1026) }, targets);
+            Assert.Equal(targets[^1], window.WindowRect);
+            Assert.Equal(1280, window.ClientSize.Width * 720.0 / window.ClientSize.Height);
+        }
+    }
+
+    [Theory]
+    [InlineData(48, 0, 48, 1824, 1026)]
+    [InlineData(60, 0, 60, 1808, 1017)]
+    [InlineData(72, 0, 72, 1792, 1008)]
+    [InlineData(48, 0, 96, 1744, 981)]
+    [InlineData(48, 120, 0, 1792, 1008)]
+    public void MaaEnd_UsesBothObservedClampAndCurrentWorkArea(
+        int loss, int left, int bottom, int width, int height)
+    {
+        var monitor = new Rectangle(-1920, 120, 1920, 1080);
+        var work = new Rectangle(monitor.X + left, monitor.Y, monitor.Width - left, monitor.Height - bottom);
+        var client = monitor with { Height = monitor.Height - loss };
+        var (target, _) = GameWindowFitter.EvaluateWindow("Endfield.exe", "", client, client.Size,
+            monitor, work, false, false, MaaEndRules, true, monitor);
+
+        Assert.Equal(new Size(width, height), target!.Value.Size);
+        Assert.True(work.Contains(target.Value));
+        Assert.True(client.Contains(target.Value));
+    }
+
+    [Fact]
+    public void MaaEnd_FrameRestoredBetweenTasks_ReevaluatesTheCurrentClamp()
+    {
+        // The agent combines the active script rule and the synced, unlabelled game rule.
+        GameWindowFitRule[] rules = [MaaEndRules[0], MaaEndRules[0] with { ScriptId = null }];
+        var fitter = new GameWindowFitter(() => rules, (_, _) => { });
+        var targets = new List<Size>();
+        bool Fit(GameWindowFitter.WindowCandidate window, int second) =>
+            fitter.TryFitWindow(window, rules, second * 1000, (_, target, _) =>
+            {
+                targets.Add(target.Size);
+                return target.Size;
+            });
+
+        Assert.True(Fit(Endfield, 0));
+        Assert.True(Fit(Shrunk, 2));
+        Assert.True(Fit(Endfield, 60));
+        var work = Monitor with { Height = 1008 };
+        Assert.True(Fit(Shrunk with { WindowRect = work, ClientSize = work.Size, WorkArea = work }, 62));
+        Assert.Equal(new[] { Monitor.Size, new Size(1824, 1026), Monitor.Size, new Size(1792, 1008) }, targets);
+    }
+
+    [Fact]
+    public void MaaEnd_OnlyRetiresFullscreenRecoveryAfterMeasuredFallback()
+    {
+        var fitter = new GameWindowFitter(() => MaaEndRules, (_, _) => { });
+        var attempts = 0;
+        Size? Apply(GameWindowFitter.WindowCandidate window, Rectangle target, string? script)
+        {
+            Assert.Equal(new Size(1824, 1026), target.Size);
+            return ++attempts == 1 ? WorkArea.Size : target.Size;
+        }
+
+        Assert.True(fitter.TryFitWindow(Endfield, MaaEndRules, 0, (_, target, _) => target.Size));
+        Assert.False(fitter.TryFitWindow(Shrunk, MaaEndRules, 2000, Apply));
+        Assert.False(fitter.TryFitWindow(Shrunk, MaaEndRules, 4000, Apply));
+        Assert.True(fitter.TryFitWindow(Shrunk, MaaEndRules, 6000, Apply));
+        // If a game insists on the old size even after accepting the fallback,
+        // do not start another unbounded resize loop.
+        Assert.False(fitter.TryFitWindow(Shrunk, MaaEndRules, 10000, Apply));
+        Assert.Equal(2, attempts);
+    }
+
+    [Fact]
+    public void MaaEnd_PreservesOptOutMinimumSizeAndHandleChecks()
+    {
+        var monitor = new Rectangle(0, 0, 1280, 720);
+        var client = monitor with { Height = 672 };
+        Rectangle? Fit(GameWindowFitRule rule, Rectangle? last) =>
+            GameWindowFitter.EvaluateWindow("Endfield.exe", "", client, client.Size,
+                monitor, client, false, false, [rule], true, last).Target;
+
+        Assert.Null(Fit(MaaEndRules[0], null));
+        Assert.Null(Fit(MaaEndRules[0] with { FitToScreen = false }, monitor));
+        Assert.Equal(monitor, Fit(MaaEndRules[0], monitor));
+    }
+
+    [Fact]
+    public void OtherScripts_RepeatedBorderlessShrinks_StillRecoverAfterFiveFits()
     {
         var fitter = new GameWindowFitter(() => EndfieldRules, (_, _) => { });
         var fits = 0;
         Size? Apply(GameWindowFitter.WindowCandidate window, Rectangle target, string? script)
         {
             Assert.Equal(Monitor, target);
-            Assert.Equal("maaend", script);
+            Assert.Equal("other", script);
             fits++;
             return target.Size;
         }

@@ -129,11 +129,12 @@ public sealed class GameWindowFitter
         if (decision.Target is not { } target) return false;
 
         // A successful SetWindowPos can still leave the client clamped to the work area.
-        // Remember that we fitted this handle, but only reset failures on a measured fit.
+        // Remember frame removal even when clamped. Keep the prior target on a failed
+        // borderless recovery so the next poll can retry within the existing limits.
         var actual = apply(candidate, target, decision.ScriptId);
         var fitted = actual == target.Size;
         var next = new FitState(
-            actual.HasValue ? target : state.LastTarget,
+            fitted || (candidate.HasFrame && actual.HasValue) ? target : state.LastTarget,
             state.FrameAttempts + (candidate.HasFrame ? 1 : 0),
             fitted ? 0 : state.ConsecutiveFailures + 1,
             candidate.HasFrame ? 0 : nowMs + RecoveryIntervalMs);
@@ -188,7 +189,15 @@ public sealed class GameWindowFitter
 
         if (matchedKnown)
         {
-            if (!hasFrame) return (monitor, matchedScriptId);
+            if (!hasFrame)
+            {
+                // #96: the full-monitor fit was undone between polls. The shell can
+                // report a released work area while the client still loses the strip.
+                // A successful smaller target no longer qualifies for fullscreen recovery.
+                if (string.Equals(matchedScriptId, "maaend", StringComparison.OrdinalIgnoreCase))
+                    return (MaaEndFit(Rectangle.Intersect(windowRect, workArea)) ?? monitor, matchedScriptId);
+                return (monitor, matchedScriptId);
+            }
             return (ComputeFitTarget(windowRect, clientSize, monitor, workArea, hasFrame, isMaximized), matchedScriptId);
         }
 
@@ -196,6 +205,17 @@ public sealed class GameWindowFitter
             return (null, null);
 
         return (ComputeStrictOversizedTarget(windowRect, clientSize, monitor, hasFrame, isMaximized), null);
+    }
+
+    // MaaEnd's Win32 checker requires at least 1280x720 and exactly 1280x720 after scaling.
+    private static Rectangle? MaaEndFit(Rectangle available)
+    {
+        var scale = Math.Min(available.Width / 16, available.Height / 9);
+        if (scale < 80) return null;
+        var width = scale * 16;
+        var height = scale * 9;
+        return new Rectangle(available.Left + (available.Width - width) / 2,
+            available.Top + (available.Height - height) / 2, width, height);
     }
 
     /// <summary>
@@ -285,7 +305,8 @@ public sealed class GameWindowFitter
         }
         var reason = candidate.HasFrame ? "边框超出子会话屏幕" : "无边框客户区再次缩小";
         _log(scriptId, $"窗口「{label}」{reason}（句柄 0x{candidate.Handle:X}，窗口 {candidate.WindowRect.Width}x{candidate.WindowRect.Height}，" +
-                       $"客户区 {candidate.ClientSize.Width}x{candidate.ClientSize.Height}，屏幕 {candidate.MonitorRect.Width}x{candidate.MonitorRect.Height}），" +
+                       $"客户区 {candidate.ClientSize.Width}x{candidate.ClientSize.Height}，屏幕 {candidate.MonitorRect.Width}x{candidate.MonitorRect.Height}，" +
+                       $"工作区 {candidate.WorkArea.Width}x{candidate.WorkArea.Height} @ ({candidate.WorkArea.X},{candidate.WorkArea.Y})），" +
                        $"已调整为无边框：客户区 {actual.Width}x{actual.Height} @ ({target.X},{target.Y})。");
         return actual;
     }
