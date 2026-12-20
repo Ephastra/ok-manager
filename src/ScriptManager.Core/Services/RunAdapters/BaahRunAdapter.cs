@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using ScriptManager.Core.Localization;
 using ScriptManager.Core.Models;
 
 namespace ScriptManager.Core.Services.RunAdapters;
@@ -11,7 +12,7 @@ namespace ScriptManager.Core.Services.RunAdapters;
 /// and off "close BAAH on error". BAAH otherwise waits for Enter at the end, which on the closed console
 /// input fails, so a successful run exits with 0 and a failed one with an error code.
 /// </summary>
-public sealed class BaahRunAdapter : IScriptRunAdapter
+public sealed class BaahRunAdapter(IEmulatorCliRunner? adbRunner = null) : IScriptRunAdapter
 {
     private const string LogSource = "BAAH 适配";
     public const string ConfigFolder = "BAAH_CONFIGS";
@@ -21,7 +22,7 @@ public sealed class BaahRunAdapter : IScriptRunAdapter
 
     public ScriptAppAdapter AdapterKind => ScriptAppAdapter.Baah;
 
-    public Task<PreparedScriptRun> PrepareAsync(
+    public async Task<PreparedScriptRun> PrepareAsync(
         ScriptManifest manifest,
         string installDirectory,
         ExecutionTarget target,
@@ -30,30 +31,97 @@ public sealed class BaahRunAdapter : IScriptRunAdapter
         LogHubService? logs = null,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!isQueueRun)
-            return Task.FromResult(new PreparedScriptRun(manifest, argumentsOverride));
+            return new PreparedScriptRun(manifest, argumentsOverride);
 
         var configName = FindUserConfig(installDirectory)
-            ?? throw new InvalidOperationException(
-                $"BAAH 还没有配置文件：请先点击启动打开 BAAH 图形界面，新建并保存一个配置（{ConfigFolder} 文件夹中 {ExampleConfig} 以外的 .json）。");
-
+            ?? throw new InvalidOperationException($"{Loc.Get("Baah_NoConfig")} ({ConfigFolder})");
         var configPath = Path.Combine(installDirectory, ConfigFolder, configName);
-        var session = JsonKeyPatchSession.Apply(
-            configPath,
-            (_, set) =>
+        var instance = target.EmulatorInstance;
+        var serial = instance?.AdbAddress?.Trim();
+        var adbError = Loc.Format("Baah_AdbUnavailable", $"{instance?.BrandName} #{instance?.Index}");
+        if (target.Kind == ExecutionTargetKind.Emulator &&
+            (instance is not { Status: EmulatorInstanceStatus.Online, IsAdbAddressInferred: false } ||
+             string.IsNullOrWhiteSpace(serial) || serial == "未知" || serial.Equals("auto", StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException(adbError);
+
+        var session = JsonKeyPatchSession.Apply(configPath, (root, set) =>
+        {
+            if (instance is not null)
             {
-                set(["CLOSE_BAAH_FINISH"], JsonValue.Create(true));
-                set(["CLOSE_BAAH_ERROR"], JsonValue.Create(false));
-            });
+                var server = root["SERVER_TYPE"]?.GetValue<string>();
+                if (server?.StartsWith("PC_", StringComparison.OrdinalIgnoreCase) == true ||
+                    server?.StartsWith("STEAM", StringComparison.OrdinalIgnoreCase) == true)
+                    throw new InvalidOperationException(Loc.Get("Baah_PcConfig"));
 
-        var baseArgs = argumentsOverride ?? manifest.Arguments;
-        var args = $"\"{configName}\" {baseArgs}".Trim();
-        logs?.LogInfo(manifest.Id, $"使用 BAAH 配置文件 {configName} 运行。", LogSource);
+                // ADB_SEIAL_NUMBER is the spelling BAAH reads. Keep the user's ADB binary
+                // and game settings. Only the queue should start or stop this instance.
+                set(["ADB_DIRECT_USE_SERIAL_NUMBER"], true);
+                set(["ADB_SEIAL_NUMBER"], serial);
+                set(["ADB_DISABLE_AUTO_DISCONNECT"], true);
+                set(["TARGET_EMULATOR_PATH"], "");
+                set(["MAX_RESTART_EMULATOR_TIMES"], 0);
+                set(["CLOSE_EMULATOR_FINISH"], false);
+                set(["CLOSE_EMULATOR_ERROR"], false);
+            }
+            set(["CLOSE_BAAH_FINISH"], true);
+            set(["CLOSE_BAAH_ERROR"], false);
+        }) ?? throw new InvalidOperationException(Loc.Get("Baah_NoConfig"));
 
-        return Task.FromResult(new PreparedScriptRun(
-            manifest,
-            args,
-            cleanup: () => session?.Dispose()));
+        try
+        {
+            if (instance is not null)
+                await WaitForAdbAsync(instance, installDirectory, serial!, adbError, cancellationToken).ConfigureAwait(false);
+
+            cancellationToken.ThrowIfCancellationRequested();
+            var baseArgs = argumentsOverride ?? manifest.Arguments;
+            var args = $"\"{configName}\" {baseArgs}".Trim();
+            logs?.LogInfo(manifest.Id, $"使用 BAAH 配置文件 {configName} 运行。", LogSource);
+            return new PreparedScriptRun(manifest, args, session.Dispose);
+        }
+        catch
+        {
+            session.Dispose();
+            throw;
+        }
+    }
+
+    // Android can report Online before ADB accepts commands, including on a handoff from MAA.
+    private async Task WaitForAdbAsync(EmulatorInstanceInfo instance, string installDirectory, string serial,
+        string error, CancellationToken ct)
+    {
+        var adb = EmulatorManagerService.ResolveAdbPath(instance);
+        if (!string.Equals(Path.GetFileName(adb), "adb.exe", StringComparison.OrdinalIgnoreCase))
+            adb = Path.Combine(installDirectory, "tools", "adb", "adb.exe");
+        var cli = adbRunner ?? new DefaultEmulatorCliRunner();
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(45));
+        Task<ProcessResult> Run(params string[] args) =>
+            cli.RunAsync(adb!, args, Path.GetDirectoryName(adb)!, TimeSpan.FromSeconds(5), deadline.Token);
+        try
+        {
+            while (true)
+            {
+                deadline.Token.ThrowIfCancellationRequested();
+                try
+                {
+                    if (serial.Contains(':')) await Run("connect", serial).ConfigureAwait(false);
+                    var state = await Run("-s", serial, "get-state").ConfigureAwait(false);
+                    if (state.ExitCode == 0 && state.StdOut.Trim() == "device") return;
+                }
+                catch (TimeoutException) { /* ADB may still be starting. */ }
+                await Task.Delay(1000, deadline.Token).ConfigureAwait(false);
+            }
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new InvalidOperationException(error, ex);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new TimeoutException(error);
+        }
     }
 
     /// <summary>

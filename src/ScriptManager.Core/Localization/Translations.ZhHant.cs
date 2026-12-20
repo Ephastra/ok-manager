@@ -114,6 +114,12 @@ internal static partial class Translations
         ["Scripts_QueueDefaultInstance"] = "預設實例",
         ["Scripts_NoResize"] = "不調整解析度",
         ["Scripts_TargetSelect"] = "選擇執行目標",
+        ["Baah_Emulator"] = "模擬器執行個體（單選）",
+        ["Baah_SavedConnection"] = "使用 BAAH 設定（含 Steam）",
+        ["Baah_NoConfig"] = "請先開啟 BAAH 介面，新增並儲存設定後再執行任務。",
+        ["Baah_PcConfig"] = "最近儲存的 BAAH 設定為 PC 版。請選擇主桌面，或在 BAAH 中儲存安卓設定。",
+        ["Baah_AdbUnavailable"] = "無法透過 ADB 連線至 {0}。請檢查模擬器並重新整理執行個體清單。",
+        ["Emulator_StatusUnavailable"] = "無法確認 {0} 的狀態，請重新整理模擬器清單。",
         ["M9a_NoDevice"] = "無法取得 {0} 的 ADB 位址，請重新整理模擬器清單。",
         ["M9a_NoProfile"] = "沒有符合 {0}（{1}）的 M9A 實例。請在 M9A 中儲存此 ADB 位址，並檢查佇列所選實例。",
         ["M9a_MultipleProfiles"] = "多個 M9A 實例符合 {0}（{1}）。請在佇列中選擇名稱唯一的實例。",

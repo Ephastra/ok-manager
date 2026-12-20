@@ -45,5 +45,6 @@ public sealed record EmulatorInstanceInfo(
     int? Width = null,
     int? Height = null)
 {
+    public bool IsAdbAddressInferred { get; init; }
     public string InstanceKey => $"{EmulatorId}::{Index}";
 }

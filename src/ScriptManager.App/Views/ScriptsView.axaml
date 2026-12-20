@@ -358,7 +358,7 @@
                                                             <!-- 模拟器实例（可多选，按顺序执行） -->
                                                             <StackPanel Spacing="6">
                                                                 <Grid ColumnDefinitions="*,Auto">
-                                                                    <TextBlock Text="{Binding [Scripts_EmulatorInstancesMulti], Source={x:Static loc:Loc.Instance}}"
+                                                                    <TextBlock Text="{Binding EmulatorPickerLabel}"
                                                                                Classes="muted"
                                                                                FontSize="12"
                                                                                VerticalAlignment="Center" />
@@ -400,10 +400,10 @@
                                                                 <Border Height="1"
                                                                         Background="{DynamicResource CardStrokeColorDefaultBrush}"
                                                                         Margin="0,2,0,6" />
-                                                                <TextBlock Text="{Binding [Scripts_DesktopSessionSingle], Source={x:Static loc:Loc.Instance}}"
+                                                                <TextBlock Text="{Binding DesktopPickerLabel}"
                                                                            Classes="muted"
                                                                            FontSize="12" />
-                                                                <CheckBox Content="{Binding [Scripts_PcClientMainDesktop], Source={x:Static loc:Loc.Instance}}"
+                                                                <CheckBox Content="{Binding MainDesktopLabel}"
                                                                           IsChecked="{Binding IsMainDesktopSelected}" />
                                                                 <CheckBox Content="{Binding [Scripts_PcClientChildSession], Source={x:Static loc:Loc.Instance}}"
                                                                           IsVisible="{Binding SupportsChildSession}"

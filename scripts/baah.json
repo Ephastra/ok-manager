@@ -1,14 +1,14 @@
 {
   "id": "baah",
   "name": "BAAH（碧蓝档案每日任务助手）",
-  "description": "碧蓝档案 / 蔚蓝档案每日任务脚本（国际服、日服、Steam、国服、B 服），通过安卓模拟器或 Steam 版运行。点击启动打开 BAAH 网页图形界面，在其中新建配置并设置模拟器与任务；队列中以最近保存的配置运行全部任务，完成后自动结束（关闭游戏与模拟器按配置中的设置）。",
+  "description": "碧蓝档案 / 蔚蓝档案每日任务脚本（国际服、日服、Steam、国服、B 服），通过安卓模拟器或 Steam 版运行。点击启动打开 BAAH 网页图形界面，在其中新建配置并设置模拟器与任务；队列运行最近保存的配置。选择与 MAA 相同的模拟器即可连续使用该实例。选择主桌面则使用 BAAH 自己的连接设置（包括 Steam）。",
   "nameI18n": {
     "en": "BAAH (Blue Archive Auto Helper)",
     "zh-Hant": "BAAH（蔚藍檔案每日任務助手）"
   },
   "descriptionI18n": {
-    "en": "Blue Archive daily-task script (Global, JP, Steam, CN and CN bilibili servers) running through an Android emulator or the Steam version. Start opens the BAAH web GUI: create a config there and set up the emulator and tasks. Queue runs every task of the most recently saved config and ends when done (closing the game and emulator follows the config's settings).",
-    "zh-Hant": "蔚藍檔案每日任務腳本（國際服、日服、Steam、國服、B 服），透過安卓模擬器或 Steam 版執行。點擊啟動開啟 BAAH 網頁圖形介面，在其中新建設定並設定模擬器與任務；佇列中以最近儲存的設定執行全部任務，完成後自動結束（關閉遊戲與模擬器依設定中的選項）。"
+    "en": "Blue Archive daily-task script (Global, JP, Steam, CN and CN bilibili servers) running through an Android emulator or the Steam version. Start opens the BAAH web GUI: create a config there and set up the emulator and tasks. The queue runs your most recently saved config. Select the same emulator as MAA to share it between consecutive runs. Select Main Desktop to use BAAH’s own connection settings, including Steam.",
+    "zh-Hant": "蔚藍檔案每日任務腳本（國際服、日服、Steam、國服、B 服），透過安卓模擬器或 Steam 版執行。點擊啟動開啟 BAAH 網頁圖形介面，在其中新建設定並設定模擬器與任務；佇列執行最近儲存的設定。選擇與 MAA 相同的模擬器即可連續使用該執行個體。選擇主桌面則使用 BAAH 自己的連線設定（包括 Steam）。"
   },
   "category": "游戏自动化",
   "icon": "icons/baah.png",
@@ -47,5 +47,6 @@
   "appAdapter": "Baah",
   "requiresAdmin": false,
   "supportsChildSession": false,
+  "supportsEmulator": true,
   "defaultSessionMode": "MainDesktop"
 }

@@ -114,6 +114,12 @@ internal static partial class Translations
         ["Scripts_QueueDefaultInstance"] = "Default instance",
         ["Scripts_NoResize"] = "Don't resize",
         ["Scripts_TargetSelect"] = "Select targets",
+        ["Baah_Emulator"] = "Emulator instance (choose one)",
+        ["Baah_SavedConnection"] = "Use BAAH settings (including Steam)",
+        ["Baah_NoConfig"] = "Save a configuration in the BAAH interface before running tasks.",
+        ["Baah_PcConfig"] = "The latest BAAH configuration is for PC. Select Main Desktop or save an Android configuration in BAAH.",
+        ["Baah_AdbUnavailable"] = "Could not connect to {0} via ADB. Check the emulator and refresh the instance list.",
+        ["Emulator_StatusUnavailable"] = "Cannot confirm the status of {0}. Refresh the emulator list.",
         ["M9a_NoDevice"] = "Refresh the emulator list to get the ADB address for {0}.",
         ["M9a_NoProfile"] = "No matching M9A profile for {0} ({1}). Save this ADB address in M9A and check your queue profile.",
         ["M9a_MultipleProfiles"] = "Several M9A profiles match {0} ({1}). Select a specific profile with a unique name.",

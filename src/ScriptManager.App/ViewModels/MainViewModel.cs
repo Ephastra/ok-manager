@@ -1052,7 +1052,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         var usedChildSession = false;
         string? childSessionLoginCancelReason = null;
         string? childSessionLoginFailure = null;
-        var ownedEmulators = new Dictionary<string, EmulatorInstanceInfo>(StringComparer.OrdinalIgnoreCase);
+        var ownedEmulators = new QueueEmulators(_emulatorManager, ct);
         var parallelPhase = parallel != QueueEnvironment.None;
         var queueStartedAt = DateTimeOffset.Now;
         var runItems = new List<RunHistoryItem>();
@@ -1354,8 +1354,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                             parallelPhase,
                             () => ResolveNextEmulatorKey(NextEmulatorProjects(), targets, capturedTargetIndex),
                             GetTimeoutError,
-                            scriptCt,
-                            ct);
+                            scriptCt);
                     }
 
                     var targetEndedAt = DateTimeOffset.Now;
@@ -1530,11 +1529,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         finally
         {
             // A live edit can remove a project that was going to reuse an emulator.
-            if (!ct.IsCancellationRequested)
-            {
-                foreach (var owned in ownedEmulators.Values)
-                    await StopQueueEmulatorAsync(owned, EmulatorManagerService.LogScriptId);
-            }
+            foreach (var owned in ownedEmulators.RemainingForShutdown)
+                await StopQueueEmulatorAsync(owned, EmulatorManagerService.LogScriptId);
             if (usedChildSession && !_pipeHost.HasRunningScripts)
             {
                 await DisconnectChildSessionAsync();
@@ -1665,34 +1661,29 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         string? arguments,
         string stepPrefix,
         string taskText,
-        Dictionary<string, EmulatorInstanceInfo> ownedEmulators,
+        QueueEmulators ownedEmulators,
         bool parallelPhase,
         Func<string?> resolveNextEmulatorKey,
         Func<string?> getTimeoutError,
-        CancellationToken ct,
-        CancellationToken queueCt)
+        CancellationToken ct)
     {
         var label = $"{instance.BrandName} #{instance.Index}";
         PreparedScriptRun? prepared = null;
 
         try
         {
-            var current = await _emulatorManager.GetInstanceStatusAsync(instance, ct) ?? instance;
-            if (current.Status != EmulatorInstanceStatus.Online)
-            {
-                script.StatusMessage = Loc.Format("Main_QueueStartingEmulator", stepPrefix, label);
-                if (!parallelPhase)
-                    QueueVm.QueueStatusText = Loc.Format("Main_QueueStatusStartingEmulator", label, script.Name);
-
-                current = await _emulatorManager.StartInstanceAsync(
-                    current,
-                    status => Dispatcher.UIThread.Post(() =>
-                        EmulatorVm.UpdateInstanceInfo(current with { Status = status })),
-                    ct,
-                    hideWindow: AppState.AutoHideEmulatorWindow);
-                ownedEmulators[current.InstanceKey] = current;
-                Dispatcher.UIThread.Post(() => EmulatorVm.UpdateInstanceInfo(current));
-            }
+            var current = await ownedEmulators.EnsureOnlineAsync(instance,
+                status => Dispatcher.UIThread.Post(() =>
+                {
+                    EmulatorVm.UpdateInstanceInfo(instance with { Status = status });
+                    if (status == EmulatorInstanceStatus.Starting)
+                    {
+                        script.StatusMessage = Loc.Format("Main_QueueStartingEmulator", stepPrefix, label);
+                        if (!parallelPhase)
+                            QueueVm.QueueStatusText = Loc.Format("Main_QueueStatusStartingEmulator", label, script.Name);
+                    }
+                }), ct, hideWindow: AppState.AutoHideEmulatorWindow);
+            Dispatcher.UIThread.Post(() => EmulatorVm.UpdateInstanceInfo(current));
 
             script.StatusMessage = Loc.Format("Main_QueueExecutingItem", stepPrefix, taskText, label);
             if (!parallelPhase)
@@ -1718,9 +1709,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         {
             prepared?.Dispose();
 
-            if (!queueCt.IsCancellationRequested &&
-                !string.Equals(resolveNextEmulatorKey(), instance.InstanceKey, StringComparison.OrdinalIgnoreCase) &&
-                ownedEmulators.Remove(instance.InstanceKey, out var owned))
+            if (ownedEmulators.TakeForShutdown(instance.InstanceKey, resolveNextEmulatorKey()) is { } owned)
             {
                 script.StatusMessage = Loc.Format("Main_QueueStoppingEmulator", stepPrefix, label);
                 await StopQueueEmulatorAsync(owned, script.Id);

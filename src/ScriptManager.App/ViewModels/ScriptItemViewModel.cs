@@ -144,9 +144,11 @@ public partial class ScriptItemViewModel : ViewModelBase
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList() ?? new List<string>();
 
-        // M9A's desktop mode already uses the device saved by M9A. Never run it again
-        // alongside an explicit emulator target, including after an upgrade or rescan.
-        if (manifest.AppAdapter == ScriptAppAdapter.M9a && _savedEmulatorInstanceKeys.Count > 0)
+        // Both adapters already use their saved connection on the desktop. BAAH runs
+        // one config, so only one explicit device can replace that connection.
+        if (IsBaah && _savedEmulatorInstanceKeys.Count > 1)
+            _savedEmulatorInstanceKeys.RemoveRange(1, _savedEmulatorInstanceKeys.Count - 1);
+        if (UsesSavedDesktopConnection && _savedEmulatorInstanceKeys.Count > 0)
             _desktopTargetEnabled = false;
 
         // Older versions read a non-null QueueTask as enrollment, including the empty string.
@@ -259,6 +261,9 @@ public partial class ScriptItemViewModel : ViewModelBase
         }
 
         OnPropertyChanged(nameof(Name));
+        OnPropertyChanged(nameof(EmulatorPickerLabel));
+        OnPropertyChanged(nameof(DesktopPickerLabel));
+        OnPropertyChanged(nameof(MainDesktopLabel));
         OnPropertyChanged(nameof(CardTitle));
         OnPropertyChanged(nameof(CardSubtitle));
         OnPropertyChanged(nameof(Description));
@@ -370,6 +375,12 @@ public partial class ScriptItemViewModel : ViewModelBase
     public bool CanDownload => !IsCustom && (!IsLocal || Manifest.GetDownloadSources().Any(s => s.Type is not (DownloadSourceType.Local or DownloadSourceType.GitCheckout or DownloadSourceType.Custom)));
     public bool SupportsDesktop => Manifest.SupportsDesktop;
     public bool SupportsChildSession => Manifest.SupportsDesktop && Manifest.SupportsChildSession && _isChildSessionSupportedBySystem;
+    private bool IsBaah => Manifest.AppAdapter == ScriptAppAdapter.Baah;
+    private bool UsesPcClientLabel => SupportsEmulator && !IsBaah;
+    private bool UsesSavedDesktopConnection => Manifest.AppAdapter is ScriptAppAdapter.M9a or ScriptAppAdapter.Baah;
+    public string EmulatorPickerLabel => Loc.Get(IsBaah ? "Baah_Emulator" : "Scripts_EmulatorInstancesMulti");
+    public string DesktopPickerLabel => Loc.Get(IsBaah ? "Baah_SavedConnection" : "Scripts_DesktopSessionSingle");
+    public string MainDesktopLabel => Loc.Get(IsBaah ? "Common_MainDesktop" : "Scripts_PcClientMainDesktop");
     public bool SupportsEmulator => Manifest.SupportsEmulator;
     public bool ShowDesktopOnlySessionPicker => SupportsDesktop && !SupportsEmulator;
     public string InstallDirectory => _paths.ResolveInstallDirectory(Manifest);
@@ -450,7 +461,7 @@ public partial class ScriptItemViewModel : ViewModelBase
         _isUpdatingTargets = true;
         try
         {
-            if (enabled && Manifest.AppAdapter == ScriptAppAdapter.M9a)
+            if (enabled && UsesSavedDesktopConnection)
             {
                 _savedEmulatorInstanceKeys.Clear();
                 foreach (var option in EmulatorTargetOptions)
@@ -499,7 +510,7 @@ public partial class ScriptItemViewModel : ViewModelBase
             var emulators = targets.Where(t => t.Kind == ExecutionTargetKind.Emulator).ToList();
 
             if (hasDesktop && emulators.Count == 0)
-                return FormatDesktopTargetLabel(SelectedSessionMode, SupportsEmulator);
+                return FormatDesktopTargetLabel(SelectedSessionMode, UsesPcClientLabel);
 
             if (!hasDesktop && emulators.Count == 1)
                 return emulators[0].ShortDisplayName;
@@ -507,7 +518,7 @@ public partial class ScriptItemViewModel : ViewModelBase
             if (!hasDesktop)
                 return Loc.Format("Scripts_TargetEmulatorsCount", emulators.Count);
 
-            return Loc.Format("Scripts_TargetDesktopAndEmulators", FormatDesktopTargetLabel(SelectedSessionMode, SupportsEmulator), emulators.Count);
+            return Loc.Format("Scripts_TargetDesktopAndEmulators", FormatDesktopTargetLabel(SelectedSessionMode, UsesPcClientLabel), emulators.Count);
         }
     }
 
@@ -528,7 +539,7 @@ public partial class ScriptItemViewModel : ViewModelBase
         var list = new List<ExecutionTarget>();
         if (DesktopTargetEnabled)
         {
-            list.Add(ExecutionTarget.Desktop(SelectedSessionMode, isPcClient: SupportsEmulator));
+            list.Add(ExecutionTarget.Desktop(SelectedSessionMode, isPcClient: UsesPcClientLabel));
         }
 
         if (SupportsEmulator)
@@ -597,8 +608,19 @@ public partial class ScriptItemViewModel : ViewModelBase
     {
         if (option.IsSelected)
         {
-            if (Manifest.AppAdapter == ScriptAppAdapter.M9a)
+            if (UsesSavedDesktopConnection)
                 _desktopTargetEnabled = false;
+            if (IsBaah)
+            {
+                _isUpdatingTargets = true;
+                try
+                {
+                    _savedEmulatorInstanceKeys.Clear();
+                    foreach (var other in EmulatorTargetOptions)
+                        if (other != option) other.IsSelected = false;
+                }
+                finally { _isUpdatingTargets = false; }
+            }
             if (!_savedEmulatorInstanceKeys.Contains(option.InstanceKey, StringComparer.OrdinalIgnoreCase))
                 _savedEmulatorInstanceKeys.Add(option.InstanceKey);
         }

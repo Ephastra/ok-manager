@@ -331,6 +331,78 @@ public sealed class EmulatorTests : IDisposable
         Assert.Contains(cli.Invocations, c => c == "control -v 0 hide_window");
     }
 
+    [Theory]
+    [InlineData("offline", "1", 1, 1)]
+    [InlineData("offline", "2", 2, 2)]
+    [InlineData("online", "1", 0, 0)]
+    [InlineData("starting", "1", 0, 0)]
+    public async Task Queue_MaaThenBaah_ReusesOnlyTheSameInstanceAndClosesOnlyOwnLaunches(
+        string initial, string nextIndex, int launches, int stops)
+    {
+        var cli = new FakeCliRunner();
+        var running = new HashSet<string>();
+        if (initial != "offline") running.Add("1");
+        var starting = initial == "starting";
+        cli.Handler = (_, args) =>
+        {
+            var index = args[2];
+            if (args[0] == "info")
+            {
+                var status = starting ? "false" : running.Contains(index) ? "true" : "false";
+                var process = running.Contains(index) ? "true" : "false";
+                starting = false;
+                return new ProcessResult(0, $$"""{"index":{{index}},"name":"MuMu","is_android_started":{{status}},"is_process_started":{{process}},"adb_host_ip":"127.0.0.1","adb_port":16416}""", "");
+            }
+            if (args[^1] == "launch") running.Add(index);
+            if (args[^1] == "shutdown") running.Remove(index);
+            return new ProcessResult(0, "", "");
+        };
+        var manager = new EmulatorManagerService(new EmulatorDiscoveryService(), cliRunner: cli,
+            pollInterval: TimeSpan.FromMilliseconds(1), mumuCloseSettle: TimeSpan.Zero);
+        var queue = new QueueEmulators(manager, CancellationToken.None);
+        var maa = new EmulatorInstanceInfo("mumu", EmulatorType.MuMu, "MuMu", @"C:\MuMu\manager.exe",
+            "1", "A", EmulatorInstanceStatus.Offline, "");
+        var baah = maa with { Index = nextIndex };
+        await queue.EnsureOnlineAsync(maa, null, default, false);
+        if (queue.TakeForShutdown(maa.InstanceKey, baah.InstanceKey.ToUpperInvariant()) is { } first)
+            await manager.StopInstanceAsync(first);
+        Assert.Equal(nextIndex == "1", running.Contains("1"));
+        var live = await queue.EnsureOnlineAsync(baah, null, default, false);
+        Assert.Equal(EmulatorInstanceStatus.Online, live.Status);
+        Assert.Equal("127.0.0.1:16416", live.AdbAddress);
+        if (queue.TakeForShutdown(baah.InstanceKey, null) is { } final)
+            await manager.StopInstanceAsync(final);
+        Assert.Empty(queue.RemainingForShutdown);
+        Assert.Equal(launches, cli.Invocations.Count(c => c.EndsWith(" launch")));
+        Assert.Equal(stops, cli.Invocations.Count(c => c.EndsWith(" shutdown")));
+        Assert.Equal(initial != "offline", running.Contains("1"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Queue_CancelDuringBoot_OnlyExplicitQueueStopLeavesLaunchRunning(bool stopQueue)
+    {
+        using var cancellation = new CancellationTokenSource();
+        var cli = new FakeCliRunner
+        {
+            Handler = (_, args) =>
+            {
+                if (args[^1] == "launch") cancellation.Cancel();
+                return new ProcessResult(0, """{"index":1,"name":"MuMu","is_android_started":false}""", "");
+            }
+        };
+        var manager = new EmulatorManagerService(new EmulatorDiscoveryService(), cliRunner: cli);
+        var queue = new QueueEmulators(manager, stopQueue ? cancellation.Token : CancellationToken.None);
+        var device = new EmulatorInstanceInfo("mumu", EmulatorType.MuMu, "MuMu", @"C:\MuMu\manager.exe",
+            "1", "A", EmulatorInstanceStatus.Offline, "");
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            queue.EnsureOnlineAsync(device, null, cancellation.Token, false));
+        Assert.Equal(!stopQueue, queue.RemainingForShutdown.Any());
+        Assert.Equal(!stopQueue, queue.TakeForShutdown(device.InstanceKey, null) is not null);
+        Assert.Empty(queue.RemainingForShutdown);
+    }
+
     private sealed class FakeCliRunner : IEmulatorCliRunner
     {
         public List<string> Invocations { get; } = [];

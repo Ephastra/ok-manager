@@ -219,7 +219,8 @@ public sealed partial class EmulatorManagerService
         EmulatorInstanceInfo instance,
         Action<EmulatorInstanceStatus>? onStatusChanged = null,
         CancellationToken ct = default,
-        bool hideWindow = false)
+        bool hideWindow = false,
+        Action? onLaunched = null)
     {
         var emu = new DetectedEmulator(instance.EmulatorId, instance.Type, instance.BrandName, instance.ManagerPath);
         if (!emu.SupportsInstanceControl)
@@ -232,23 +233,16 @@ public sealed partial class EmulatorManagerService
             return current;
         }
 
-        _logHub?.LogInfo(LogScriptId, $"正在启动 {instance.BrandName} 实例 #{instance.Index}（{instance.Name}）...", LogSource);
-        onStatusChanged?.Invoke(EmulatorInstanceStatus.Starting);
-
-        ProcessResult launchResult = instance.Type switch
+        // A user-started instance may still be booting. Wait for it without claiming it.
+        if (current.Status != EmulatorInstanceStatus.Starting)
         {
-            EmulatorType.MuMu => await RunManagerAsync(emu, ["control", "-v", instance.Index, "launch"], ct).ConfigureAwait(false),
-            EmulatorType.LDPlayer => await RunManagerAsync(emu, ["launch", "--index", instance.Index], ct).ConfigureAwait(false),
-            _ => throw new NotSupportedException($"不支持的模拟器类型: {instance.Type}")
-        };
+            if (onLaunched is not null && current.Status != EmulatorInstanceStatus.Offline)
+                throw new InvalidOperationException(Localization.Loc.Format("Emulator_StatusUnavailable",
+                    $"{instance.BrandName} #{instance.Index}"));
 
-        if (launchResult.ExitCode != 0)
-        {
-            var detail = string.IsNullOrWhiteSpace(launchResult.CombinedOutput)
-                ? $"退出码 {launchResult.ExitCode}"
-                : launchResult.CombinedOutput;
-            _logHub?.LogError(LogScriptId, $"启动 {instance.BrandName} #{instance.Index} 失败: {detail}", LogSource);
-            throw new InvalidOperationException($"启动模拟器失败: {detail}");
+            onStatusChanged?.Invoke(EmulatorInstanceStatus.Starting);
+            await LaunchInstanceAsync(emu, instance, ct).ConfigureAwait(false);
+            onLaunched?.Invoke();
         }
 
         var deadline = DateTimeOffset.UtcNow + _operationTimeout;
@@ -268,7 +262,7 @@ public sealed partial class EmulatorManagerService
                     if (polled.Status == EmulatorInstanceStatus.Online)
                     {
                         _logHub?.LogInfo(LogScriptId, $"{instance.BrandName} 实例 #{instance.Index}（{polled.Name}）已启动（ADB: {polled.AdbAddress}）。", LogSource);
-                        if (hideWindow)
+                        if (hideWindow && current.Status != EmulatorInstanceStatus.Starting)
                         {
                             await TryHideInstanceWindowAsync(polled, ct).ConfigureAwait(false);
                         }
@@ -284,6 +278,27 @@ public sealed partial class EmulatorManagerService
         }
 
         throw new TimeoutException($"等待 {instance.BrandName} 实例 #{instance.Index} 启动超时（当前状态: {last.Status}）。");
+    }
+
+    private async Task LaunchInstanceAsync(DetectedEmulator emu, EmulatorInstanceInfo instance, CancellationToken ct)
+    {
+        _logHub?.LogInfo(LogScriptId, $"正在启动 {instance.BrandName} 实例 #{instance.Index}（{instance.Name}）...", LogSource);
+
+        ProcessResult launchResult = instance.Type switch
+        {
+            EmulatorType.MuMu => await RunManagerAsync(emu, ["control", "-v", instance.Index, "launch"], ct).ConfigureAwait(false),
+            EmulatorType.LDPlayer => await RunManagerAsync(emu, ["launch", "--index", instance.Index], ct).ConfigureAwait(false),
+            _ => throw new NotSupportedException($"不支持的模拟器类型: {instance.Type}")
+        };
+
+        if (launchResult.ExitCode != 0)
+        {
+            var detail = string.IsNullOrWhiteSpace(launchResult.CombinedOutput)
+                ? $"退出码 {launchResult.ExitCode}"
+                : launchResult.CombinedOutput;
+            _logHub?.LogError(LogScriptId, $"启动 {instance.BrandName} #{instance.Index} 失败: {detail}", LogSource);
+            throw new InvalidOperationException($"启动模拟器失败: {detail}");
+        }
     }
 
     /// <summary>
@@ -580,7 +595,7 @@ public sealed partial class EmulatorManagerService
                     var index = GetStringOrNumberProperty(entry, "index") ?? "0";
                     var name = GetStringOrNumberProperty(entry, "name") ?? $"MuMu #{index}";
                     var status = GetMuMuStatus(entry);
-                    var adb = ResolveMuMuAdbAddress(entry, index);
+                    var adb = ResolveMuMuAdbAddress(entry, index, out var inferred);
                     list.Add(new EmulatorInstanceInfo(
                         EmulatorId: emulator.Id,
                         Type: EmulatorType.MuMu,
@@ -589,7 +604,7 @@ public sealed partial class EmulatorManagerService
                         Index: index,
                         Name: name,
                         Status: status,
-                        AdbAddress: adb));
+                        AdbAddress: adb) { IsAdbAddressInferred = inferred });
                 }
 
                 return list
@@ -707,13 +722,14 @@ public sealed partial class EmulatorManagerService
         _ => false
     };
 
-    private static string ResolveMuMuAdbAddress(JsonElement entry, string index)
+    private static string ResolveMuMuAdbAddress(JsonElement entry, string index, out bool inferred)
     {
         var host = GetStringOrNumberProperty(entry, "adb_host_ip")
                    ?? GetStringOrNumberProperty(entry, "adb_host");
         var port = GetStringOrNumberProperty(entry, "adb_port");
 
-        if (!string.IsNullOrWhiteSpace(host) && !string.IsNullOrWhiteSpace(port) && port != "0")
+        inferred = string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(port) || port == "0";
+        if (!inferred)
             return $"{host}:{port}";
 
         return int.TryParse(index, out var idx)
