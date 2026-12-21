@@ -574,6 +574,10 @@ internal static partial class Translations
         ["Settings_ThemeSystem"] = "跟隨系統",
         ["Settings_ThemeDark"] = "深色",
         ["Settings_ThemeLight"] = "淺色",
+        ["Settings_Proxy"] = "更新代理",
+        ["Settings_ProxyHint"] = "用於管家和專案的更新檢查與下載。輸入 HTTP 或 HTTPS 代理位址，儲存後生效。關閉後沿用系統設定。",
+        ["Settings_ProxyInvalid"] = "請輸入有效的代理位址，如 127.0.0.1:7897。",
+        ["Settings_ProxySaved"] = "更新代理設定已儲存。",
         ["Settings_CdkTitle"] = "Mirror醬 CDK",
         ["Settings_CdkDesc"] = "透過 Mirror醬 下載與更新專案時使用。同一個 CDK 適用於所有專案，僅儲存在本機。",
         ["Settings_CurrentVersion"] = "目前版本 v{0}",

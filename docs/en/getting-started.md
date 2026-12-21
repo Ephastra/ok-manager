@@ -39,3 +39,7 @@ Besides the built-in projects, you can add your own scripts to the list. They ru
 - Click the down arrow beside **Run task** and choose **Edit** to change the settings. **Remove** takes the script off the list and keeps the file.
 
 Next, read about the [queue and run targets](queue.md) and the [child session](child-session.md).
+
+## Update proxy
+
+In Settings, enable Update proxy, enter an HTTP or HTTPS address and save. The default is `http://127.0.0.1:7897`, disabled until enabled. App and project update checks, downloads, Git and pip use this setting. External launchers must support proxy environment variables. Turn the switch off and save to restore normal networking.

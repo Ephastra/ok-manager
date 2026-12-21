@@ -39,7 +39,7 @@ public sealed class InstallerService : IDisposable
         }
         else
         {
-            _http = new HttpClient
+            _http = new HttpClient(UpdateProxy.Shared.CreateHandler())
             {
                 Timeout = TimeSpan.FromMinutes(20)
             };

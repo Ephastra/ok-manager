@@ -125,7 +125,7 @@ public sealed class AppUpdateService : IDisposable
         }
         else
         {
-            _http = new HttpClient { Timeout = TimeSpan.FromMinutes(20) };
+            _http = new HttpClient(UpdateProxy.Shared.CreateHandler()) { Timeout = TimeSpan.FromMinutes(20) };
             _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("OK-Manager", CurrentVersion));
             _ownsHttpClient = true;
         }

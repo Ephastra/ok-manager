@@ -87,6 +87,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         ManifestService = new ManifestService(Paths);
         StateStore = new StateStoreService(Paths);
         AppState = StartupPreload.TakeState(StateStore);
+        UpdateProxy.Shared.Configure(AppState.UpdateProxyEnabled ? UpdateProxy.Parse(AppState.UpdateProxyAddress) : null);
         Loc.SetLanguage(AppState.LanguagePreference);
         _statusBarText = Loc.Get("Common_Ready");
 

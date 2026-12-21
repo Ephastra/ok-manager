@@ -56,6 +56,42 @@ public partial class SettingsViewModel : ViewModelBase
         Reload();
     }
 
+    [ObservableProperty] private bool _proxyEnabled;
+    [ObservableProperty] private string _proxyAddress = UpdateProxy.DefaultAddress;
+    [ObservableProperty] private string _proxyStatus = string.Empty;
+
+    partial void OnProxyEnabledChanged(bool value) => ProxyStatus = string.Empty;
+    partial void OnProxyAddressChanged(string value) => ProxyStatus = string.Empty;
+
+    [RelayCommand]
+    private async Task SaveProxyAsync()
+    {
+        var address = UpdateProxy.Parse(ProxyAddress);
+        if (ProxyEnabled && address is null)
+        {
+            ProxyStatus = Loc.Get("Settings_ProxyInvalid");
+            return;
+        }
+
+        var oldEnabled = _appState.UpdateProxyEnabled;
+        var oldAddress = _appState.UpdateProxyAddress;
+        _appState.UpdateProxyEnabled = ProxyEnabled;
+        _appState.UpdateProxyAddress = address?.GetLeftPart(UriPartial.Authority) ?? UpdateProxy.DefaultAddress;
+        try
+        {
+            await _stateStore.SaveAsync(_appState);
+            UpdateProxy.Shared.Configure(_appState.UpdateProxyEnabled ? address : null);
+            ProxyAddress = _appState.UpdateProxyAddress;
+            ProxyStatus = Loc.Get("Settings_ProxySaved");
+        }
+        catch (Exception ex)
+        {
+            _appState.UpdateProxyEnabled = oldEnabled;
+            _appState.UpdateProxyAddress = oldAddress;
+            ProxyStatus = ex.Message;
+        }
+    }
+
     private static IReadOnlyList<LanguageOption> BuildLanguageOptions() => new[]
     {
         new LanguageOption(AppLanguageHelper.SystemPreference, Loc.Get("Settings_LangSystem")),
@@ -125,6 +161,9 @@ public partial class SettingsViewModel : ViewModelBase
     /// <summary>Re-reads saved values (the CDK can also be entered while adding a project).</summary>
     public void Reload()
     {
+        ProxyEnabled = _appState.UpdateProxyEnabled;
+        ProxyAddress = _appState.UpdateProxyAddress;
+        ProxyStatus = string.Empty;
         CdkInput = _appState.MirrorChyanCdk ?? string.Empty;
         HasCdk = !string.IsNullOrWhiteSpace(_appState.MirrorChyanCdk);
         CdkError = string.Empty;

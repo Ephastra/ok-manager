@@ -342,7 +342,7 @@ public sealed partial class GitCheckoutService
             try
             {
                 _logs.LogInfo(scriptId, $"{file} {string.Join(' ', args)}", "Python");
-                var result = await ProcessRunner.RunAsync(file, args, checkout, cancellationToken: ct).ConfigureAwait(false);
+                var result = await ProcessRunner.RunAsync(file, args, checkout, environment: UpdateProxy.Shared.EnvironmentForUpdate(), cancellationToken: ct).ConfigureAwait(false);
                 if (result.ExitCode == 0 && FindVenvPython(checkout) is { } python)
                     return python;
                 errors.Add($"{file}: {Last(result.CombinedOutput)}");
@@ -391,6 +391,7 @@ public sealed partial class GitCheckoutService
 
         var result = await ProcessRunner.RunAsync(
             python, args, checkout,
+            environment: UpdateProxy.Shared.EnvironmentForUpdate(),
             onLine: line =>
             {
                 _logs.LogInfo(scriptId, line, "pip");

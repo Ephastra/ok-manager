@@ -102,7 +102,7 @@ public sealed partial class PyAppifyUpdateService
         Task<ProcessResult> RunClient(string code, string arg, CancellationToken token) =>
             ProcessRunner.RunAsync(app.PythonExe,
                 ["-I", "-B", "-X", "utf8", "-c", code, app.WorkingDir, arg, packagePath ?? ""], app.WorkingDir,
-                environment: new Dictionary<string, string> { ["PYAPPIFY_PACKAGE_DIR"] = app.AppDir },
+                environment: UpdateProxy.Shared.EnvironmentForUpdate(new() { ["PYAPPIFY_PACKAGE_DIR"] = app.AppDir }),
                 cancellationToken: token);
         var result = await RunClient(PreparePackage, version, ct).ConfigureAwait(false);
         CheckExit(result);
@@ -111,7 +111,8 @@ public sealed partial class PyAppifyUpdateService
         // Killing either updater during replacement can interrupt rollback.
         var updateDir = Path.Combine(app.AppDir, ".update");
         CheckExit(await ProcessRunner.RunAsync(app.PythonExe,
-            ["-I", "-X", "utf8", "package_apply.py", "package-job.json"], updateDir).ConfigureAwait(false));
+            ["-I", "-X", "utf8", "package_apply.py", "package-job.json"], updateDir,
+            environment: UpdateProxy.Shared.EnvironmentForUpdate()).ConfigureAwait(false));
         const string prefix = "legacy-launcher:";
         var legacy = GitCli.SplitLines(result.StdOut).FirstOrDefault(line => line.StartsWith(prefix, StringComparison.Ordinal));
         if (legacy != null && File.Exists(Path.Combine(app.AppDir, "pyappify-launcher.exe")))
@@ -128,11 +129,14 @@ public sealed partial class PyAppifyUpdateService
         var response = Path.Combine(Path.GetTempPath(), $"pyappify-{Guid.NewGuid():N}.json");
         try
         {
-            using var process = Process.Start(new ProcessStartInfo(launcher)
+            var start = new ProcessStartInfo(launcher)
             {
                 WorkingDirectory = app.InstallRoot, UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden,
                 ArgumentList = { "--update-to-version", version, "--response-file", response }
-            }) ?? throw new InvalidOperationException("启动 PyAppify 失败。");
+            };
+            foreach (var (key, value) in UpdateProxy.Shared.EnvironmentForUpdate())
+                start.Environment[key] = value;
+            using var process = Process.Start(start) ?? throw new InvalidOperationException("启动 PyAppify 失败。");
             var reply = await WaitForResponseAsync(process, response).ConfigureAwait(false);
             // Only close the instance we started. A forwarded request's process has already exited.
             try { if (!process.HasExited) process.CloseMainWindow(); }

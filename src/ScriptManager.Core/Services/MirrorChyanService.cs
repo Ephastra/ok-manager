@@ -28,7 +28,7 @@ public sealed class MirrorChyanService : IDisposable
         }
         else
         {
-            _http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+            _http = new HttpClient(UpdateProxy.Shared.CreateHandler()) { Timeout = TimeSpan.FromSeconds(30) };
             _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue(ClientUserAgent, "1.0"));
             _ownsHttpClient = true;
         }

@@ -202,6 +202,9 @@ public sealed class AppState : IJsonOnDeserialized
     /// </summary>
     public string? MirrorChyanCdk { get; set; }
 
+    public bool UpdateProxyEnabled { get; set; }
+    public string UpdateProxyAddress { get; set; } = ScriptManager.Core.Services.UpdateProxy.DefaultAddress;
+
     /// <summary>Hide the emulator window after OK-Manager launches it (currently MuMu 12).</summary>
     public bool AutoHideEmulatorWindow { get; set; }
 
@@ -236,6 +239,8 @@ public sealed class AppState : IJsonOnDeserialized
         GameGpuPreference = source.GameGpuPreference ?? string.Empty;
         LastRunVersion = source.LastRunVersion;
         MirrorChyanCdk = source.MirrorChyanCdk;
+        UpdateProxyEnabled = source.UpdateProxyEnabled;
+        UpdateProxyAddress = source.UpdateProxyAddress;
         AutoHideEmulatorWindow = source.AutoHideEmulatorWindow;
         Notification = source.Notification?.Clone() ?? new NotificationSettings();
 

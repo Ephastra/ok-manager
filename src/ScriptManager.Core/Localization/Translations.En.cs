@@ -574,6 +574,10 @@ internal static partial class Translations
         ["Settings_ThemeSystem"] = "Follow System",
         ["Settings_ThemeDark"] = "Dark",
         ["Settings_ThemeLight"] = "Light",
+        ["Settings_Proxy"] = "Update proxy",
+        ["Settings_ProxyHint"] = "Use an HTTP or HTTPS proxy for app and project updates. Save to apply. Turn off to use system settings.",
+        ["Settings_ProxyInvalid"] = "Enter a valid proxy address, such as 127.0.0.1:7897.",
+        ["Settings_ProxySaved"] = "Update proxy settings saved.",
         ["Settings_CdkTitle"] = "MirrorChyan CDK",
         ["Settings_CdkDesc"] = "Used to download and update projects via MirrorChyan. One CDK works for all projects and is stored locally only.",
         ["Settings_CurrentVersion"] = "Current version v{0}",

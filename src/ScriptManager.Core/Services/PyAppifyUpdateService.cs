@@ -65,7 +65,7 @@ public sealed record PyAppifyApp(string InstallRoot, string Name, string AppDir)
 public sealed partial class PyAppifyUpdateService
 {
     private readonly LogHubService _logs;
-    private static readonly HttpClient DefaultIndexClient = new()
+    private static readonly HttpClient DefaultIndexClient = new(UpdateProxy.Shared.CreateHandler())
     {
         Timeout = TimeSpan.FromSeconds(30), MaxResponseContentBufferSize = 4 * 1024 * 1024
     };
@@ -401,14 +401,7 @@ public sealed partial class PyAppifyUpdateService
                     progress?.Report(new InstallProgressReport("正在安装依赖（pip）", 70, Detail: line.Trim()));
                 }
             },
-            // Same isolation as the package's launcher .cmd.
-            environment: new Dictionary<string, string>
-            {
-                ["PYTHONHOME"] = "",
-                ["PYTHONPATH"] = "",
-                ["PYTHONNOUSERSITE"] = "1",
-                ["VIRTUAL_ENV"] = ""
-            },
+            environment: UpdateProxy.Shared.PipEnvironment(),
             cancellationToken: ct).ConfigureAwait(false);
 
         if (result.ExitCode != 0)

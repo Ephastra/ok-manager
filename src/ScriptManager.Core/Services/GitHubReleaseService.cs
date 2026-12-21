@@ -22,7 +22,7 @@ public sealed class GitHubReleaseService : IDisposable
         }
         else
         {
-            _http = new HttpClient
+            _http = new HttpClient(UpdateProxy.Shared.CreateHandler())
             {
                 Timeout = TimeSpan.FromSeconds(30)
             };

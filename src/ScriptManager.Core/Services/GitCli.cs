@@ -14,10 +14,14 @@ public static class GitCli
         Action<string>? onLine = null)
     {
         var full = new List<string> { "-c", "safe.directory=*" };
+        var environment = UpdateProxy.Shared.EnvironmentForUpdate();
+        // Override a saved Git proxy for this invocation only, including submodules.
+        if (environment.TryGetValue("HTTPS_PROXY", out var proxy))
+            full.AddRange(["-c", "http.proxy=" + proxy]);
         full.AddRange(args);
         try
         {
-            return await ProcessRunner.RunAsync("git", full, workingDirectory, onLine, cancellationToken: ct).ConfigureAwait(false);
+            return await ProcessRunner.RunAsync("git", full, workingDirectory, onLine, environment, ct).ConfigureAwait(false);
         }
         catch (InvalidOperationException ex) when (ex.InnerException is System.ComponentModel.Win32Exception)
         {

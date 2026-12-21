@@ -99,6 +99,25 @@
                 </Grid>
             </Border>
 
+            <Border Classes="card">
+                <StackPanel Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="section-title" Text="{Binding [Settings_Proxy], Source={x:Static loc:Loc.Instance}}" />
+                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding [Settings_ProxyHint], Source={x:Static loc:Loc.Instance}}" />
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" MinWidth="0" IsChecked="{Binding ProxyEnabled}"
+                                      AutomationProperties.Name="{Binding [Settings_Proxy], Source={x:Static loc:Loc.Instance}}" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <TextBox Text="{Binding ProxyAddress}" PlaceholderText="http://127.0.0.1:7897"
+                                 AutomationProperties.Name="{Binding [Settings_Proxy], Source={x:Static loc:Loc.Instance}}" />
+                        <Button Grid.Column="1" Content="{Binding [Common_Save], Source={x:Static loc:Loc.Instance}}" Command="{Binding SaveProxyCommand}" />
+                    </Grid>
+                    <TextBlock Text="{Binding ProxyStatus}" TextWrapping="Wrap" IsVisible="{Binding ProxyStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+            </Border>
+
             <!-- Mirror酱 CDK -->
             <Border Classes="card">
                 <StackPanel Spacing="12">
