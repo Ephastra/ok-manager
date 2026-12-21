@@ -14,29 +14,43 @@ public sealed class KeepAwakeHold : IDisposable
     private const uint ES_DISPLAY_REQUIRED = 0x00000002;
 
     private readonly ManualResetEventSlim _released = new();
+    private readonly Thread _thread;
 
     public KeepAwakeHold(string owner, bool keepDisplayOn = true)
+        : this(owner, keepDisplayOn, SetThreadExecutionState) { }
+
+    internal KeepAwakeHold(string owner, bool keepDisplayOn, Func<uint, uint> setState)
     {
         Owner = owner;
         var flags = ES_CONTINUOUS | ES_SYSTEM_REQUIRED | (keepDisplayOn ? ES_DISPLAY_REQUIRED : 0);
-        var thread = new Thread(() =>
+        _thread = new Thread(() =>
         {
-            SetThreadExecutionState(flags);
-            _released.Wait();
-            SetThreadExecutionState(ES_CONTINUOUS);
+            setState(flags);
+            try { _released.Wait(); }
+            finally { setState(ES_CONTINUOUS); }
         })
         {
             IsBackground = true,
             Name = $"keep-awake:{owner}"
         };
-        thread.Start();
+        _thread.Start();
     }
 
     public string Owner { get; }
 
-    public bool IsReleased => _released.IsSet;
+    public bool IsReleased => !_thread.IsAlive;
 
-    public void Dispose() => _released.Set();
+    public void Dispose()
+    {
+        // Signalling alone can race an immediate power action. Only the owning thread can clear its hold.
+        lock (_released)
+        {
+            if (IsReleased) return;
+            _released.Set();
+            _thread.Join();
+            _released.Dispose();
+        }
+    }
 
     [DllImport("kernel32.dll")]
     private static extern uint SetThreadExecutionState(uint esFlags);

@@ -112,6 +112,10 @@ public sealed class SchedulingSettings
         LastFiredSlot = LastFiredSlot
     };
 
+    public bool ShouldStartPowerCountdown(bool isAutomatic, bool wasCancelled, int ranItemCount) =>
+        !wasCancelled && ranItemCount > 0 && PowerAction != PostQueuePowerAction.None &&
+        (isAutomatic || !PowerActionOnlyAfterAutoRun);
+
     /// <summary>Returns true when the app should exit after a queue run finishes.</summary>
     public bool ShouldExitAppAfterQueue(bool wasCancelled, bool anyFailed, int ranItemCount, bool powerActionScheduled) =>
         ExitAppOnQueueSuccess && !wasCancelled && !anyFailed && ranItemCount > 0 && !powerActionScheduled;

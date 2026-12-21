@@ -67,11 +67,27 @@ public static class SystemPowerService
     private static (bool, string?) Suspend(bool hibernate)
     {
         EnableShutdownPrivilege();
+        return TrySuspend(hibernate, SetSuspendState);
+    }
+
+    internal static (bool Success, string? ErrorMessage) TrySuspend(bool hibernate, Func<bool, bool, bool, bool> suspend)
+    {
         // disableWakeEvent must be false, or the wake timers that start the next scheduled run are ignored.
         // (rundll32 powrprof.dll,SetSuspendState passes garbage arguments and can disable them.)
-        if (SetSuspendState(hibernate, false, false))
+        if (suspend(hibernate, false, false))
             return (true, null);
-        return (false, new Win32Exception(Marshal.GetLastWin32Error()).Message);
+
+        var error = Marshal.GetLastPInvokeError();
+        return (false, FormatSuspendError(error, error == 0 ? null : new Win32Exception(error).Message));
+    }
+
+    internal static string FormatSuspendError(int error, string? message)
+    {
+        var detail = $"SetSuspendState=0, GetLastError={unchecked((uint)error)} (0x{error:X8})";
+        // Some Windows message tables return an unexpanded template such as "0x%1 ... %2".
+        if (string.IsNullOrWhiteSpace(message) || System.Text.RegularExpressions.Regex.IsMatch(message, @"%[0-9]"))
+            return detail;
+        return $"{detail} — {message.Trim()}";
     }
 
     private static (bool, string?) RunShutdownExe(string arguments)
@@ -96,7 +112,8 @@ public static class SystemPowerService
 
     private static void EnableShutdownPrivilege()
     {
-        if (!OpenProcessToken(Process.GetCurrentProcess().Handle, TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, out var token))
+        using var process = Process.GetCurrentProcess();
+        if (!OpenProcessToken(process.Handle, TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, out var token))
             return;
         try
         {

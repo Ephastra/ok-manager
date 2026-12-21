@@ -45,6 +45,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private readonly DateTimeOffset _appStartedAt = DateTimeOffset.Now;
 
     private CancellationTokenSource? _queueCts;
+    private long _queueGeneration;
     private HashSet<string>? _activeQueueVisitedIds;
 
     /// <summary>Set while RunQueueAsync runs a single project from its card's Run button.</summary>
@@ -506,7 +507,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         SchedulingVm.ScheduleChanged += () => _ = SyncWakeTaskAsync();
         SchedulingVm.PowerActionChanged += action =>
         {
-            if (action == PostQueuePowerAction.None)
+            if (action != PowerCountdownVm.Action)
                 PowerCountdownVm.CancelIfActive();
         };
         PowerCountdownVm.ExecuteHandler = ExecutePowerActionAsync;
@@ -1047,6 +1048,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         if (AppState.Scheduling.KeepAwakeWhileRunning)
             _queueKeepAwake ??= new KeepAwakeHold("queue");
         _childController.IsAutomaticQueue = isAutomatic;
+        var generation = ++_queueGeneration;
         _queueCts = new CancellationTokenSource();
         var ct = _queueCts.Token;
         var failed = false;
@@ -1551,6 +1553,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             // projects can still finish. Do not power off or mark the whole day complete.
             var wasCancelled = ct.IsCancellationRequested || childSessionLoginCancelReason is not null;
             _childController.IsAutomaticQueue = false;
+            // Release before advertising an idle queue. Saving history can yield to another run.
+            _queueKeepAwake?.Dispose();
+            _queueKeepAwake = null;
             _activeQueueVisitedIds = null;
             if (single)
             {
@@ -1567,9 +1572,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             _queueCts = null;
 
             var scheduling = AppState.Scheduling;
-            var powerActionScheduled = !single && !wasCancelled && runItems.Count > 0 &&
-                scheduling.PowerAction != PostQueuePowerAction.None &&
-                (isAutomatic || !scheduling.PowerActionOnlyAfterAutoRun);
+            var powerAction = scheduling.PowerAction;
+            var powerActionScheduled = !single && scheduling.ShouldStartPowerCountdown(isAutomatic, wasCancelled, runItems.Count);
             var shouldExitOnSuccess = !single && scheduling.ShouldExitAppAfterQueue(
                 wasCancelled, failed, runItems.Count, powerActionScheduled);
 
@@ -1584,9 +1588,6 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                     awaitNotifications: shouldExitOnSuccess);
             }
 
-            _queueKeepAwake?.Dispose();
-            _queueKeepAwake = null;
-
             if (!single && !wasCancelled && runItems.Count > 0)
             {
                 var completedLogicalDate = QueueAutoRunScheduler.FormatLogicalDate(
@@ -1598,9 +1599,11 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 }
             }
 
-            if (powerActionScheduled)
+            // A later run may have started and even finished while we were saving history.
+            if (powerActionScheduled && !_disposed && generation == _queueGeneration && !HasRunningTasks &&
+                powerAction == scheduling.PowerAction && scheduling.ShouldStartPowerCountdown(isAutomatic, wasCancelled, runItems.Count))
             {
-                StartPowerCountdown(scheduling.PowerAction, scheduling.PowerActionCountdownSeconds);
+                StartPowerCountdown(powerAction, scheduling.PowerActionCountdownSeconds);
             }
             else if (shouldExitOnSuccess && !HasRunningTasks)
             {
@@ -1630,7 +1633,11 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     private async Task ExecutePowerActionAsync(PostQueuePowerAction action)
     {
-        if (QueueVm.IsQueueRunning || ScriptsVm.Scripts.Any(s => s.IsRunning))
+        var generation = _queueGeneration;
+        bool CanExecute() => !_disposed && generation == _queueGeneration && !HasRunningTasks &&
+            !QueueVm.IsSingleRunActive && AppState.Scheduling.PowerAction == action;
+
+        if (!CanExecute())
         {
             // Something started during the countdown: never cut it off.
             _logHub.LogInfo("system", Loc.Get("Sched_PowerSkippedBusy"), Loc.Get("Common_System"));
@@ -1638,12 +1645,17 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         }
 
         var name = PowerCountdownViewModel.ActionName(action);
-        _logHub.LogInfo("system", Loc.Format("Sched_PowerExecutingLog", name), Loc.Get("Common_System"));
         await SchedulingVm.SaveNowAsync();
         await NotificationsVm.SaveNowAsync();
-        if (action == PostQueuePowerAction.Shutdown)
+        if (action == PostQueuePowerAction.Shutdown && CanExecute())
             await MarkUserExitAsync();
+        if (!CanExecute())
+        {
+            _logHub.LogInfo("system", Loc.Get("Sched_PowerSkippedBusy"), Loc.Get("Common_System"));
+            return;
+        }
         ReleasePreRunKeepAwake();
+        _logHub.LogInfo("system", Loc.Format("Sched_PowerExecutingLog", name), Loc.Get("Common_System"));
 
         var (ok, err) = await Task.Run(() => SystemPowerService.Execute(action));
         if (!ok)
