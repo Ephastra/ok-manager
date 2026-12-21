@@ -17,6 +17,8 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <!-- Process I/O and queue timers must get callbacks while integration tests block on child processes. -->
+    <RuntimeHostConfigurationOption Include="System.Threading.ThreadPool.MinThreads" Value="16" />
   </ItemGroup>
 
   <ItemGroup>

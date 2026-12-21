@@ -43,8 +43,9 @@ public sealed class ExecutionAndPipeTests : IDisposable
         using var logs = new LogHubService(paths);
         using var runner = new MainDesktopScriptRunner(paths, logs, new Win32ProcessJobFactory());
 
-        var captured = new List<LogEntry>();
-        logs.EntryLogged += e => captured.Add(e);
+        // stdout and stderr handlers can publish concurrently.
+        var captured = new System.Collections.Concurrent.ConcurrentQueue<LogEntry>();
+        logs.EntryLogged += captured.Enqueue;
 
         var cmdPath = Path.Combine(Environment.SystemDirectory, "cmd.exe");
         var manifest = new ScriptManifest
@@ -95,8 +96,9 @@ public sealed class ExecutionAndPipeTests : IDisposable
         }
         Assert.True(File.Exists(agentExe), $"Expected built agent at {agentExe}");
 
-        var captured = new List<LogEntry>();
-        logs.EntryLogged += e => captured.Add(e);
+        // stdout and stderr handlers can publish concurrently.
+        var captured = new System.Collections.Concurrent.ConcurrentQueue<LogEntry>();
+        logs.EntryLogged += captured.Enqueue;
 
         using var agentProc = Process.Start(new ProcessStartInfo
         {
