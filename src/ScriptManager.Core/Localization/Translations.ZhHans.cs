@@ -113,6 +113,8 @@ internal static partial class Translations
         ["Scripts_GetCdkLink"] = "还没有 CDK？前往 Mirror酱 获取",
         ["Scripts_QueueDefaultInstance"] = "默认实例",
         ["Scripts_NoResize"] = "不调整分辨率",
+        ["Scripts_SelectEmulator"] = "选择模拟器",
+        ["Scripts_SelectEmulatorFor"] = "请为 {0} 选择模拟器实例。点击项目卡片上的「选择模拟器」即可设置。",
         ["Scripts_TargetSelect"] = "选择运行目标",
         ["Baah_Emulator"] = "模拟器实例（单选）",
         ["Baah_SavedConnection"] = "使用 BAAH 设置（含 Steam）",

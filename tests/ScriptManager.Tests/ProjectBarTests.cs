@@ -171,6 +171,51 @@ public sealed class ProjectBarTests : IDisposable
     }
 
     [Fact]
+    public async Task EmulatorOnlyWarningFollowsDiscoveredTargetsWithoutBlockingOtherProjects()
+    {
+        var desktop = new ScriptItemViewModel(_manifest, new InstalledScriptState { QueueTask = "" }, _paths);
+        var alas = new ScriptManifest { Id = "alas", Name = "ALAS", SupportsEmulator = true, SupportsDesktop = false };
+        var item = new ScriptItemViewModel(alas, new InstalledScriptState
+        {
+            DesktopTargetEnabled = true, PreferredSessionMode = ExecutionSessionMode.MainDesktop, QueueTask = ""
+        }, _paths);
+        var first = new EmulatorInstanceInfo("mumu", EmulatorType.MuMu, "MuMu", "", "0", "A",
+            EmulatorInstanceStatus.Offline, "127.0.0.1:16384");
+        var second = first with { Index = "1", Name = "B" };
+        var changed = new List<string?>();
+        item.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        item.SyncEmulatorInstances([first, second]);
+        Assert.True(item.NeedsEmulatorSelection);
+        Assert.Empty(item.ResolveExecutionTargets());
+        Assert.Contains("ALAS", item.EmulatorSelectionHint);
+        Assert.Equal(item.EmulatorSelectionHint, item.RunTasksTooltip);
+        Assert.Equal(item.EmulatorSelectionHint, item.TargetSequenceText);
+        Assert.False(desktop.NeedsEmulatorSelection);
+        var pending = new List<ScriptItemViewModel> { item, desktop };
+        await ParallelQueue.RunAsync<ScriptItemViewModel>(QueueEnvironment.All, () => pending,
+            s => ParallelQueue.RequiredEnvironments(s.ResolveExecutionTargets()), s =>
+            {
+                Assert.Same(desktop, s);
+                Assert.True(pending.Remove(s));
+                return Task.CompletedTask;
+            }, () => true, _ => throw new InvalidOperationException(), CancellationToken.None);
+        Assert.Same(item, Assert.Single(pending));
+
+        changed.Clear();
+        item.EmulatorTargetOptions[1].IsSelected = true;
+        Assert.Contains(nameof(item.NeedsEmulatorSelection), changed);
+        Assert.False(item.NeedsEmulatorSelection);
+        item.SyncEmulatorInstances([first]);
+        Assert.True(item.NeedsEmulatorSelection);
+        Assert.Empty(item.ResolveExecutionTargets());
+        item.SyncEmulatorInstances([first, second]);
+        Assert.False(item.NeedsEmulatorSelection);
+        Assert.Equal(second, Assert.Single(item.ResolveExecutionTargets()).EmulatorInstance);
+        item.EmulatorTargetOptions[0].IsSelected = true;
+        Assert.Equal(2, item.ResolveExecutionTargets().Count);
+    }
+
+    [Fact]
     public void Alas_LegacyDesktopSettingDoesNotAddAnExtraRunOrFallbackWhenMissing()
     {
         _manifest.AppAdapter = ScriptAppAdapter.Alas;

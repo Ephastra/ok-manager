@@ -1075,8 +1075,17 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             // Emulator targets resolve against the scanned instance list. Right after startup (auto-run on launch,
             // a wake-timer run) the first scan may still be running, and a project whose only target is an emulator
             // would be skipped as having no target.
-            if (initialQueued.Any(s => s.SupportsEmulator && s.SelectedEmulatorInstanceKeys.Count > 0))
+            if (initialQueued.Any(s => s.SupportsEmulator && !s.SupportsDesktop))
+                await EmulatorVm.RefreshAsync(); // An instance may have been deleted since startup.
+            else if (initialQueued.Any(s => s.SupportsEmulator && s.SelectedEmulatorInstanceKeys.Count > 0))
                 await EmulatorVm.EnsureScannedAsync();
+
+            // Warn before any downloads. Resolve again at dispatch so the picker can still fix a pending item.
+            foreach (var script in initialQueued.Where(s => s.NeedsEmulatorSelection))
+            {
+                StatusBarText = script.EmulatorSelectionHint;
+                _logHub.LogWarning(script.Id, script.EmulatorSelectionHint, "队列");
+            }
 
             await RunPreQueueAutoUpdatesAsync(initialQueued, ct);
             if (!single)
@@ -1181,7 +1190,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 {
                     SetQueueStatus(script, QueueItemStatus.Failed);
                     script.RunState = ScriptRunState.Error;
-                    script.StatusMessage = !script.HasValidTask ? script.RunTasksTooltip : Loc.Get("Main_QueueSkipNoTarget");
+                    script.StatusMessage = !script.HasValidTask || script.NeedsEmulatorSelection
+                        ? script.RunTasksTooltip : Loc.Get("Main_QueueSkipNoTarget");
                     _logHub.LogWarning(script.Id, script.StatusMessage, "队列");
                     failed = true;
                     var now = DateTimeOffset.Now;

@@ -289,6 +289,8 @@ public partial class ScriptItemViewModel : ViewModelBase
         OnPropertyChanged(nameof(RunTaskName));
         OnPropertyChanged(nameof(RunTasksTooltip));
         OnPropertyChanged(nameof(HasRunTarget));
+        OnPropertyChanged(nameof(NeedsEmulatorSelection));
+        OnPropertyChanged(nameof(EmulatorSelectionHint));
         if (RunState == ScriptRunState.Idle && QueueStatus is null)
         {
             StatusMessage = Loc.Get("Common_Ready");
@@ -504,7 +506,7 @@ public partial class ScriptItemViewModel : ViewModelBase
         {
             var targets = ResolveExecutionTargets();
             if (targets.Count == 0)
-                return Loc.Get("Scripts_TargetSelect");
+                return Loc.Get(NeedsEmulatorSelection ? "Scripts_SelectEmulator" : "Scripts_TargetSelect");
 
             var hasDesktop = targets.Any(t => t.Kind == ExecutionTargetKind.Desktop);
             var emulators = targets.Where(t => t.Kind == ExecutionTargetKind.Emulator).ToList();
@@ -528,7 +530,7 @@ public partial class ScriptItemViewModel : ViewModelBase
         {
             var targets = ResolveExecutionTargets();
             if (targets.Count == 0)
-                return Loc.Get("Scripts_TargetNone");
+                return NeedsEmulatorSelection ? EmulatorSelectionHint : Loc.Get("Scripts_TargetNone");
 
             return Loc.Format("Scripts_TargetOrder", string.Join(" → ", targets.Select(t => t.ShortDisplayName)));
         }
@@ -646,6 +648,8 @@ public partial class ScriptItemViewModel : ViewModelBase
         OnPropertyChanged(nameof(RunTaskName));
         OnPropertyChanged(nameof(RunTasksTooltip));
         OnPropertyChanged(nameof(HasRunTarget));
+        OnPropertyChanged(nameof(NeedsEmulatorSelection));
+        OnPropertyChanged(nameof(EmulatorSelectionHint));
     }
 
     [ObservableProperty]
@@ -759,12 +763,14 @@ public partial class ScriptItemViewModel : ViewModelBase
     public string QueueToggleName => $"{Name} · {Loc.Get("Scripts_QueueToggleName")}";
     public string TaskPickerName => $"{Name} · {Loc.Get("Scripts_TaskLabel")}";
     public string TaskTargetName => $"{Name} · {Loc.Get("Scripts_TaskTarget")}";
-    public bool HasRunTarget => ResolveExecutionTargets().Count > 0;
+    public bool HasRunTarget => DesktopTargetEnabled || (SupportsEmulator && EmulatorTargetOptions.Any(o => o.IsSelected));
+    public bool NeedsEmulatorSelection => SupportsEmulator && !SupportsDesktop && !HasRunTarget;
+    public string EmulatorSelectionHint => Loc.Format("Scripts_SelectEmulatorFor", Name);
     public bool HasValidTask => _selectedQueueTaskOption.MissingValue is null && March7thAccountError is null;
     public string RunTaskName => Loc.Format("Scripts_RunTasksTip", Name, _selectedQueueTaskOption.Label, TargetSequenceText);
     public string RunTasksTooltip => _selectedQueueTaskOption.MissingValue is not null ? _selectedQueueTaskOption.Label
         : March7thAccountError is { } error ? error
-        : !HasRunTarget ? Loc.Get("Scripts_TargetNone")
+        : !HasRunTarget ? TargetSequenceText
         : RunTaskName;
 
     [ObservableProperty]

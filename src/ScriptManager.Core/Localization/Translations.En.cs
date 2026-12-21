@@ -113,6 +113,8 @@ internal static partial class Translations
         ["Scripts_GetCdkLink"] = "No CDK yet? Get one at MirrorChyan",
         ["Scripts_QueueDefaultInstance"] = "Default instance",
         ["Scripts_NoResize"] = "Don't resize",
+        ["Scripts_SelectEmulator"] = "Select emulator",
+        ["Scripts_SelectEmulatorFor"] = "Select an emulator instance for {0} on the project card.",
         ["Scripts_TargetSelect"] = "Select targets",
         ["Baah_Emulator"] = "Emulator instance (choose one)",
         ["Baah_SavedConnection"] = "Use BAAH settings (including Steam)",

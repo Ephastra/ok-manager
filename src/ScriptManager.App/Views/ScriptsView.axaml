@@ -515,6 +515,8 @@
                                                           ToolTip.Tip="{Binding [Scripts_QueueToggleTooltip], Source={x:Static loc:Loc.Instance}}" />
                                         </Panel>
                                     </Grid>
+                                    <TextBlock Text="{Binding EmulatorSelectionHint}" IsVisible="{Binding NeedsEmulatorSelection}" TextWrapping="Wrap"
+                                               Margin="0,6,0,0" Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
                                     <TextBlock Text="{Binding RunTasksTooltip}" IsVisible="{Binding !HasValidTask}" TextWrapping="Wrap"
                                                Margin="0,6,0,0" Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
 
