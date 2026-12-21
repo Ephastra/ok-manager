@@ -3,6 +3,12 @@
 Each release has a `## vX.Y.Z (YYYY-MM-DD)` section. The release workflow copies the section of the
 tagged version into the GitHub release notes, and OK-Manager shows it as the update notes.
 
+## v0.1.60 (2026-12-21)
+- Child Session previews open read-only. Turn off Read-only to use the keyboard or game mouse. Hiding the preview restores read-only mode (#116).
+- Enable **Update proxy** in Settings to use an HTTP or HTTPS proxy for app and project updates. The setting is off by default and leaves normal script launches unchanged (#114).
+- ALAS and other emulator-only projects now flag missing instances on the card and before queue updates. Use **Select emulator** to choose one or more instances. Other projects can still run (#113).
+- The queue waits for its sleep prevention request to clear. If Windows rejects sleep or hibernation, the log now includes the numeric error code even when Windows returns an incomplete message (#110).
+
 ## v0.1.59 (2026-12-20)
 - When a Child Session shrinks MaaEnd’s fullscreen window to 1920×1032, OK-Manager now fits a 1824×1026 client area inside it. This keeps the 16:9 ratio across task changes without repeatedly resizing to fullscreen (#96).
 - To share an emulator, put BAAH immediately after MAA and select the same instance on both project cards. OK-Manager keeps it running between tasks and waits for ADB before starting BAAH. Main Desktop still uses BAAH’s own settings, including Steam (#98).
