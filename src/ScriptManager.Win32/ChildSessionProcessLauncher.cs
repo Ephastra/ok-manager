@@ -472,7 +472,7 @@ public static class ChildSessionProcessLauncher
                 return (false, $"触发一次性系统计划任务失败（退出码 {runCode}）: {runOut}");
             }
 
-            return (true, $"已通过一次性系统任务在子会话 #{targetSessionId} 中启动管理员代理。");
+            return (true, $"已提交一次性系统任务，请求在子会话 #{targetSessionId} 中启动管理员代理。");
         }
         finally
         {
@@ -577,7 +577,7 @@ public static class ChildSessionProcessLauncher
                     return (false, $"StartService 失败（错误码 {err}: {new Win32Exception(err).Message}）");
                 }
 
-                return (true, $"已通过一次性系统服务在子会话 #{targetSessionId} 中启动管理员代理。");
+                return (true, $"已请求一次性系统服务在子会话 #{targetSessionId} 中启动管理员代理。");
             }
             finally
             {

@@ -511,6 +511,35 @@ public sealed class ChildSessionEnvironmentService
         }
     }
 
+    // WTSLogoffSession(wait: false) only submits the request. A session stuck during
+    // logon may have no username, so check the raw WTS list, not the user-filtered one.
+    public static Task<bool> WaitForSessionExitAsync(uint sessionId, CancellationToken cancellationToken = default)
+        => WaitForSessionExitAsync(sessionId, IsSessionPresent, TimeSpan.FromSeconds(8), cancellationToken);
+
+    private static bool? IsSessionPresent(uint sessionId)
+    {
+        if (TryGetChildSessionId() == sessionId)
+            return true;
+
+        return EnumerateAllSessions(includeUserDetails: false)?.Any(s => s.SessionId == sessionId);
+    }
+
+    internal static async Task<bool> WaitForSessionExitAsync(
+        uint sessionId, Func<uint, bool?> isPresent, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        var started = Stopwatch.GetTimestamp();
+        do
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            // An unavailable Remote Desktop service cannot confirm logoff.
+            if (isPresent(sessionId) == false)
+                return true;
+            if (Stopwatch.GetElapsedTime(started) >= timeout)
+                return false;
+            await Task.Delay(200, cancellationToken).ConfigureAwait(false);
+        } while (true);
+    }
+
     /// <summary>
     /// Signs out the session this process runs in. Asks the Remote Desktop service first and, when it cannot
     /// (it is stopped or restarting), signs out through Windows directly, which does not need that service.
@@ -561,7 +590,7 @@ public sealed class ChildSessionEnvironmentService
             var activeConsoleSessionId = WTSGetActiveConsoleSessionId();
             var currentUserName = Environment.UserName;
             var currentDomainName = Environment.UserDomainName;
-            var all = EnumerateAllSessions();
+            var all = EnumerateAllSessions() ?? [];
             return FilterOtherUserSessions(all, currentSessionId, activeConsoleSessionId, currentUserName, currentDomainName);
         }
         catch
@@ -609,13 +638,13 @@ public sealed class ChildSessionEnvironmentService
         return result;
     }
 
-    private static IReadOnlyList<UserSessionInfo> EnumerateAllSessions()
+    private static IReadOnlyList<UserSessionInfo>? EnumerateAllSessions(bool includeUserDetails = true)
     {
         const int WTSUserName = 5;
         const int WTSDomainName = 7;
 
         if (!WTSEnumerateSessionsW(IntPtr.Zero, 0, 1, out var pSessionInfo, out var count))
-            return Array.Empty<UserSessionInfo>();
+            return null;
 
         var sessions = new List<UserSessionInfo>((int)count);
         try
@@ -629,8 +658,8 @@ public sealed class ChildSessionEnvironmentService
                     ? Marshal.PtrToStringUni(info.pWinStationName) ?? string.Empty
                     : string.Empty;
 
-                var userName = QuerySessionString(info.SessionId, WTSUserName);
-                var domainName = QuerySessionString(info.SessionId, WTSDomainName);
+                var userName = includeUserDetails ? QuerySessionString(info.SessionId, WTSUserName) : string.Empty;
+                var domainName = includeUserDetails ? QuerySessionString(info.SessionId, WTSDomainName) : string.Empty;
                 var stateName = info.State switch
                 {
                     0 => "Active",

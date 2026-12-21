@@ -484,7 +484,7 @@ public sealed class ChildSessionController : IChildSessionController, IDisposabl
                 _logs.LogWarning("child-session", $"等待子会话 #{childSessionId.Value} 桌面就绪超时，继续尝试启动子会话代理。", "子会话");
             }
 
-            _logs.LogInfo("child-session", $"子会话 #{childSessionId.Value} 已就绪，正在启动子会话代理...", "子会话");
+            _logs.LogInfo("child-session", $"正在尝试为子会话 #{childSessionId.Value} 启动代理...", "子会话");
 
             var currentExe = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName ?? string.Empty;
             var launchDeadline = DateTimeOffset.UtcNow.AddSeconds(15);
@@ -521,11 +521,35 @@ public sealed class ChildSessionController : IChildSessionController, IDisposabl
             // itself can start 20+ seconds later, so give it time (the wait returns as soon as it connects).
             var waitSeconds = (int)AgentConnectTimeout.TotalSeconds;
             _logs.LogInfo("child-session", $"正在等待子会话代理通过命名管道连接（最长 {waitSeconds} 秒）...", "子会话");
-            var connected = await _pipeHost.WaitForAgentAsync(AgentConnectTimeout, cancellationToken).ConfigureAwait(false);
-            cancellationToken.ThrowIfCancellationRequested();
-            if (!connected)
+            using var agentWait = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            void OnStateChanged(ChildSessionConnectionState state, string _)
             {
-                throw new TimeoutException($"子会话代理已启动，但在 {waitSeconds} 秒内未通过命名管道连接回主程序。");
+                if (state is ChildSessionConnectionState.Disconnected or ChildSessionConnectionState.Error)
+                {
+                    try { agentWait.Cancel(); }
+                    catch (ObjectDisposedException) { } // The RDP thread captured this handler just before unsubscribe.
+                }
+            }
+
+            _rdpHost.StateChanged += OnStateChanged;
+            try
+            {
+                if (_rdpHost.State is ChildSessionConnectionState.Disconnected or ChildSessionConnectionState.Error)
+                    throw new InvalidOperationException(DescribeConnectFailure());
+                var connected = await _pipeHost.WaitForAgentAsync(AgentConnectTimeout, agentWait.Token).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (agentWait.IsCancellationRequested)
+                    throw new InvalidOperationException($"子会话 #{childSessionId.Value} 在代理连接前已断开。");
+                if (!connected)
+                {
+                    if (!_rdpHost.IsDesktopReady)
+                        throw new TimeoutException($"子会话 #{childSessionId.Value} 桌面登录未完成，代理未连接。");
+                    throw new TimeoutException($"子会话代理未在 {waitSeconds} 秒内通过命名管道连接回主程序。");
+                }
+            }
+            finally
+            {
+                _rdpHost.StateChanged -= OnStateChanged;
             }
 
             ResumeMuMuRemoteService();
@@ -557,13 +581,16 @@ public sealed class ChildSessionController : IChildSessionController, IDisposabl
         _mumuPause = null;
     }
 
-    private async Task DisconnectInternalAsync()
+    private async Task<uint?> DisconnectInternalAsync(uint? expectedSessionId = null)
     {
+        var childSessionId = _pipeHost.AgentSessionId ?? ChildSessionEnvironmentService.TryGetChildSessionId();
+        if (expectedSessionId.HasValue && childSessionId != expectedSessionId)
+            return null;
+
         _startupGuard?.Dispose();
         _startupGuard = null;
         ResumeMuMuRemoteService();
 
-        var childSessionId = _pipeHost.AgentSessionId ?? ChildSessionEnvironmentService.TryGetChildSessionId();
         var hasActiveConnection = _pipeHost.IsAgentConnected
             || _rdpHost.State is ChildSessionConnectionState.Connected or ChildSessionConnectionState.Connecting
             || childSessionId.HasValue;
@@ -571,37 +598,31 @@ public sealed class ChildSessionController : IChildSessionController, IDisposabl
         if (!hasActiveConnection)
         {
             _pipeHost.StopListening();
-            return;
+            return null;
         }
 
         _logs.LogInfo("child-session", "正在断开子会话并关闭运行代理...", "子会话");
         await _pipeHost.ShutdownAgentAsync().ConfigureAwait(false);
         await _rdpHost.DisconnectAsync().ConfigureAwait(false);
 
-        if (childSessionId.HasValue)
+        return childSessionId is uint id && await LogoffAndVerifyAsync(id).ConfigureAwait(false) ? id : null;
+    }
+
+    private async Task<bool> LogoffAndVerifyAsync(uint sessionId, CancellationToken cancellationToken = default)
+    {
+        // The agent may also sign out on exit. Verify the result even if Windows rejected our request.
+        if (!ChildSessionEnvironmentService.TryLogoffSession(sessionId, wait: false))
+            _logs.LogWarning("child-session", $"Windows 未接受子会话 #{sessionId} 的注销请求，正在检查会话状态。", "子会话");
+
+        if (!await ChildSessionEnvironmentService.WaitForSessionExitAsync(sessionId, cancellationToken).ConfigureAwait(false))
         {
-            if (ChildSessionEnvironmentService.TryLogoffSession(childSessionId.Value, wait: false))
-            {
-                _logs.LogInfo("child-session", $"已请求注销并关闭子会话 #{childSessionId.Value}。", "子会话");
-            }
-            else
-            {
-                // The agent signs its session out itself when it exits; this is only reached when the
-                // Remote Desktop service is down, and the next start cleans up a session left behind.
-                _logs.LogWarning("child-session", $"未能注销子会话 #{childSessionId.Value}，将由子会话代理退出时自行注销。", "子会话");
-            }
-
-            var deadline = DateTimeOffset.UtcNow.AddSeconds(8);
-            while (DateTimeOffset.UtcNow < deadline && ChildSessionEnvironmentService.TryGetChildSessionId() == childSessionId.Value)
-            {
-                await Task.Delay(200).ConfigureAwait(false);
-            }
-
-            if (ChildSessionEnvironmentService.TryGetChildSessionId() != childSessionId.Value)
-            {
-                _ownedSessionTracker.ClearSession(childSessionId.Value);
-            }
+            _logs.LogWarning("child-session", $"无法确认子会话 #{sessionId} 已注销。若持续无法连接，请保存工作并重启 Windows。", "子会话");
+            return false;
         }
+
+        _ownedSessionTracker.ClearSession(sessionId);
+        _logs.LogInfo("child-session", $"子会话 #{sessionId} 已注销。", "子会话");
+        return true;
     }
 
     public IReadOnlyList<UserSessionInfo> EnumerateOtherUserSessions()
@@ -621,28 +642,21 @@ public sealed class ChildSessionController : IChildSessionController, IDisposabl
             var activeOwnedId = _pipeHost.AgentSessionId ?? ChildSessionEnvironmentService.TryGetChildSessionId();
             var loggedOff = new List<uint>();
             var failedCount = 0;
-
-            if (activeOwnedId.HasValue && targets.Contains(activeOwnedId.Value))
+            if (activeOwnedId.HasValue && targets.Remove(activeOwnedId.Value))
             {
-                await DisconnectInternalAsync().ConfigureAwait(false);
-                loggedOff.Add(activeOwnedId.Value);
-                targets.Remove(activeOwnedId.Value);
+                if (await DisconnectInternalAsync(activeOwnedId.Value).ConfigureAwait(false) == activeOwnedId.Value)
+                    loggedOff.Add(activeOwnedId.Value);
+                else
+                    failedCount++;
             }
 
             foreach (var sessionId in targets)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (ChildSessionEnvironmentService.TryLogoffSession(sessionId, wait: false))
-                {
-                    _ownedSessionTracker.ClearSession(sessionId);
+                if (await LogoffAndVerifyAsync(sessionId, cancellationToken).ConfigureAwait(false))
                     loggedOff.Add(sessionId);
-                    _logs.LogInfo("child-session", $"已请求注销残留会话 #{sessionId}。", "子会话");
-                }
                 else
-                {
                     failedCount++;
-                    _logs.LogWarning("child-session", $"注销会话 #{sessionId} 失败。", "子会话");
-                }
             }
 
             return (loggedOff.Count, failedCount, loggedOff);

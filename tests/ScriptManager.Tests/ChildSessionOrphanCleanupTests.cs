@@ -39,6 +39,29 @@ public sealed class ChildSessionOrphanCleanupTests : IDisposable
     }
 
     [Fact]
+    public async Task Logoff_WaitsUntilWindowsConfirmsTheTargetIsGone()
+    {
+        var statuses = new Queue<bool?>([true, null, false]);
+        var exited = await ChildSessionEnvironmentService.WaitForSessionExitAsync(9, id =>
+        {
+            Assert.Equal(9u, id);
+            return statuses.Dequeue();
+        }, TimeSpan.FromSeconds(5));
+
+        Assert.True(exited);
+        Assert.Empty(statuses);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(null)]
+    public async Task Logoff_StuckSessionOrUnavailableServiceIsNotSuccess(bool? present)
+    {
+        Assert.False(await ChildSessionEnvironmentService.WaitForSessionExitAsync(
+            9, _ => present, TimeSpan.Zero));
+    }
+
+    [Fact]
     public void OwnedChildSessionTracker_CleansOrphansAndPreservesActiveAndUnownedSessions()
     {
         var filePath = Path.Combine(_tempRoot, "owned-child-sessions.json");
