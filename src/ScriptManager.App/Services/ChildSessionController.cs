@@ -67,8 +67,6 @@ public sealed class ChildSessionController : IChildSessionController, IDisposabl
             _logs.LogWarning("child-session", "部分开机启动项或计划任务未能恢复，将在下次启动时重试。", "子会话");
         MuMuRemoteServicePause.RestorePending(msg => _logs.LogInfo("child-session", msg, "子会话"));
 
-        CleanupOrphanedOwnedSessions();
-
         _rdpHost.StateChanged += (state, msg) =>
         {
             _logs.LogInfo("child-session", msg, "子会话RDP");
@@ -372,6 +370,12 @@ public sealed class ChildSessionController : IChildSessionController, IDisposabl
 
     private async Task ConnectInternalAsync(bool showPreview, CancellationToken cancellationToken)
     {
+        if (_rdpHost.State == ChildSessionConnectionState.Connected && _pipeHost.IsAgentConnected)
+        {
+            if (showPreview) _rdpHost.SetPreviewVisible(true);
+            return;
+        }
+
         var env = _envService.CheckEnvironment(_pipeHost.IsAgentConnected);
         if (!env.IsSystemVersionSupported)
         {
@@ -386,9 +390,14 @@ public sealed class ChildSessionController : IChildSessionController, IDisposabl
                 string.Join(" ", env.DiagnosticMessages));
         }
 
+        // Finish cleanup before opening a new pipe or RDP connection. A failed cleanup
+        // must not enter the connection catch block and log the same session off twice.
+        var blocked = await CleanupOrphanedSessionsAsync(cancellationToken).ConfigureAwait(false);
+        if (blocked.HasValue)
+            throw new InvalidOperationException($"无法注销残留的子会话 #{blocked.Value}。请保存工作并重启 Windows 后重试。");
+
         try
         {
-            CleanupOrphanedOwnedSessions();
             EnsureVideoEncodingPolicies();
 
             var pipeName = $"OKManager.ChildAgent.{Guid.NewGuid():N}";
@@ -605,7 +614,11 @@ public sealed class ChildSessionController : IChildSessionController, IDisposabl
         await _pipeHost.ShutdownAgentAsync().ConfigureAwait(false);
         await _rdpHost.DisconnectAsync().ConfigureAwait(false);
 
-        return childSessionId is uint id && await LogoffAndVerifyAsync(id).ConfigureAwait(false) ? id : null;
+        if (childSessionId is not uint id || !await LogoffAndVerifyAsync(id).ConfigureAwait(false))
+            return null;
+
+        _ownedSessionTracker.ClearSession(id);
+        return id;
     }
 
     private async Task<bool> LogoffAndVerifyAsync(uint sessionId, CancellationToken cancellationToken = default)
@@ -620,7 +633,6 @@ public sealed class ChildSessionController : IChildSessionController, IDisposabl
             return false;
         }
 
-        _ownedSessionTracker.ClearSession(sessionId);
         _logs.LogInfo("child-session", $"子会话 #{sessionId} 已注销。", "子会话");
         return true;
     }
@@ -654,7 +666,10 @@ public sealed class ChildSessionController : IChildSessionController, IDisposabl
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (await LogoffAndVerifyAsync(sessionId, cancellationToken).ConfigureAwait(false))
+                {
+                    _ownedSessionTracker.ClearSession(sessionId);
                     loggedOff.Add(sessionId);
+                }
                 else
                     failedCount++;
             }
@@ -667,28 +682,44 @@ public sealed class ChildSessionController : IChildSessionController, IDisposabl
         }
     }
 
-    private void CleanupOrphanedOwnedSessions()
+    public async Task CleanupOnStartupAsync()
     {
+        await _lifecycleLock.WaitAsync().ConfigureAwait(false);
         try
         {
-            var activeId = _pipeHost.IsAgentConnected ? _pipeHost.AgentSessionId : null;
-            var cleaned = _ownedSessionTracker.CleanupOrphanedSessions(
-                ChildSessionEnvironmentService.EnumerateOtherCurrentUserSessions,
-                id => ChildSessionEnvironmentService.TryLogoffSession(id, wait: false),
-                activeId);
-
-            if (cleaned.Count > 0)
-            {
-                _logs.LogInfo(
-                    "child-session",
-                    $"检测到上次异常退出残留的子会话（{string.Join(", ", cleaned.Select(id => $"#{id}"))}），已自动请求注销。",
-                    "子会话");
-            }
+            await CleanupOrphanedSessionsAsync(CancellationToken.None).ConfigureAwait(false);
         }
-        catch
+        catch (Exception ex)
         {
-            // Best-effort cleanup; never block startup or connect.
+            _logs.LogWarning("child-session", $"启动时清理残留子会话失败：{ex.Message}", "子会话");
         }
+        finally
+        {
+            _lifecycleLock.Release();
+        }
+    }
+
+    private async Task<uint?> CleanupOrphanedSessionsAsync(CancellationToken cancellationToken)
+    {
+        var childId = ChildSessionEnvironmentService.TryGetChildSessionId();
+        var live = _pipeHost.IsAgentConnected || _rdpHost.State is ChildSessionConnectionState.Connected or ChildSessionConnectionState.Connecting;
+        var activeId = live ? _pipeHost.AgentSessionId ?? childId : null;
+        if (live && activeId is null)
+            return null;
+
+        uint? blocked = null;
+        await _ownedSessionTracker.CleanupOrphanedSessionsAsync(
+            () => ChildSessionEnvironmentService.TryEnumerateOtherCurrentUserSessions(childId),
+            async id =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                _logs.LogInfo("child-session", $"正在自动注销残留的子会话 #{id}。", "子会话");
+                var exited = await LogoffAndVerifyAsync(id, cancellationToken).ConfigureAwait(false);
+                if (!exited && id == childId)
+                    blocked = id;
+                return exited;
+            }, activeId, childId).ConfigureAwait(false);
+        return blocked;
     }
 
     /// <summary>

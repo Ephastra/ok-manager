@@ -583,6 +583,9 @@ public sealed class ChildSessionEnvironmentService
     /// the current process's session, and the active console session.
     /// </summary>
     public static IReadOnlyList<UserSessionInfo> EnumerateOtherCurrentUserSessions()
+        => TryEnumerateOtherCurrentUserSessions() ?? [];
+
+    public static IReadOnlyList<UserSessionInfo>? TryEnumerateOtherCurrentUserSessions(uint? childSessionId = null)
     {
         try
         {
@@ -590,12 +593,13 @@ public sealed class ChildSessionEnvironmentService
             var activeConsoleSessionId = WTSGetActiveConsoleSessionId();
             var currentUserName = Environment.UserName;
             var currentDomainName = Environment.UserDomainName;
-            var all = EnumerateAllSessions() ?? [];
-            return FilterOtherUserSessions(all, currentSessionId, activeConsoleSessionId, currentUserName, currentDomainName);
+            var all = EnumerateAllSessions();
+            return all is null ? null : FilterOtherUserSessions(
+                all, currentSessionId, activeConsoleSessionId, currentUserName, currentDomainName, childSessionId);
         }
         catch
         {
-            return Array.Empty<UserSessionInfo>();
+            return null;
         }
     }
 
@@ -604,7 +608,8 @@ public sealed class ChildSessionEnvironmentService
         uint currentSessionId,
         uint activeConsoleSessionId,
         string currentUserName,
-        string currentDomainName)
+        string currentDomainName,
+        uint? childSessionId = null)
     {
         var result = new List<UserSessionInfo>();
         foreach (var session in sessions)
@@ -615,10 +620,10 @@ public sealed class ChildSessionEnvironmentService
             if (activeConsoleSessionId != 0xFFFFFFFF && session.SessionId == activeConsoleSessionId)
                 continue;
 
-            if (string.IsNullOrWhiteSpace(session.UserName))
-                continue;
-
-            if (!string.Equals(session.UserName, currentUserName, StringComparison.OrdinalIgnoreCase))
+            // During a failed logon WTS can identify our child before it has an account.
+            // Only the automatic cleanup path supplies the child ID and checks ownership.
+            var pendingChild = session.SessionId == childSessionId && string.IsNullOrWhiteSpace(session.UserName);
+            if (!pendingChild && !string.Equals(session.UserName, currentUserName, StringComparison.OrdinalIgnoreCase))
                 continue;
 
             if (!string.IsNullOrWhiteSpace(session.DomainName) &&
@@ -628,7 +633,7 @@ public sealed class ChildSessionEnvironmentService
                 continue;
             }
 
-            if (session.State is "Listen" or "Down" or "Init")
+            if (session.State is "Listen" or "Down" || (session.State == "Init" && !pendingChild))
                 continue;
 
             result.Add(session);

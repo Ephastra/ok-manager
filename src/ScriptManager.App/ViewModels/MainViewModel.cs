@@ -310,9 +310,10 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         _ = SyncWakeTaskAsync();
         _ = InitializeReportsAndAutoRunAsync();
         _ = RunStartupDiscoveryAsync(manifestResult.Manifests);
-        _ = RefreshChildEnvironmentAsync();
         _ = EmulatorVm.RefreshAsync();
         _ = AboutVm.CheckOnStartupAsync();
+        await _childController.CleanupOnStartupAsync().ConfigureAwait(false);
+        if (!_disposed) await RefreshChildEnvironmentAsync().ConfigureAwait(false);
     }
 
     private async Task SyncWindowsStartupInBackgroundAsync()
