@@ -7,6 +7,37 @@ namespace ScriptManager.Tests;
 public sealed class ChildSessionSupportTests
 {
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PreviewInput_HideRevokesKeyboardAndMouseUntilExplicitUnlock(bool gameMouse)
+    {
+        var input = new RdpChildSessionHost.PreviewInput();
+        input.SetVisible(true);
+        Assert.False(input.AllowInput);
+        input.Toggle(readOnly: false);
+        Assert.False(input.GameMouse);
+
+        input.Toggle(readOnly: true);
+        if (gameMouse) input.Toggle(readOnly: false);
+        input.SetVisible(true); // Refreshing a visible preview preserves the user's choice.
+        Assert.True(input.AllowInput);
+        Assert.Equal(gameMouse, input.GameMouse);
+
+        input.SetVisible(false);
+        Assert.False(input.AllowInput);
+        Assert.False(input.GameMouse);
+        input.Toggle(readOnly: true); // A delayed click while hidden cannot unlock the next preview.
+        input.SetVisible(false);
+        input.SetVisible(true);
+        Assert.True(input.ReadOnly);
+        Assert.False(input.AllowInput);
+        Assert.False(input.GameMouse);
+        input.Toggle(readOnly: true);
+        Assert.True(input.AllowInput);
+        Assert.False(input.GameMouse);
+    }
+
+    [Theory]
     [InlineData("S-1-5-21-1111111111-2222222222-3333333333-1001", true)]
     [InlineData("S-1-12-1-1111111111-2222222222-3333333333-4444444444", true)]
     [InlineData("S-1-5-18", false)] // SYSTEM
@@ -457,7 +488,7 @@ public sealed class ChildSessionSupportTests
     [InlineData(false, true, true, true, false)]
     [InlineData(false, false, false, false, true)]
     [InlineData(false, true, false, false, false)]
-    [InlineData(true, false, false, false, true)]
+    [InlineData(true, false, false, true, false)]
     public void ResolveInputModeToggle_ReadOnlyAndGameMouseAreMutuallyExclusive(
         bool currentReadOnly,
         bool currentGameMouse,
