@@ -42,8 +42,25 @@ public sealed class GameWindowFitter
     private readonly Action<string?, string> _log;
     private readonly Dictionary<IntPtr, FitState> _attempts = new();
 
+    public Func<string>? PrepareFullscreen { get; init; }
+
     private readonly record struct FitState(
-        Rectangle? LastTarget, int FrameAttempts, int ConsecutiveFailures, long NextRecoveryMs);
+        Rectangle? LastTarget, int FrameAttempts, int ConsecutiveFailures, long NextRecoveryMs)
+    {
+        public FitState AfterAttempt(bool hadFrame, Rectangle target, Size? measured, long nowMs)
+        {
+            bool fitted = measured == target.Size;
+            // Frame removal starts a new recovery cycle. A successful recovery
+            // ends it even if the game later undoes the resize.
+            long nextRecovery = 0;
+            if (!hadFrame) nextRecovery = fitted ? long.MaxValue : nowMs + RecoveryIntervalMs;
+            return new FitState(
+                fitted || (hadFrame && measured.HasValue) ? target : LastTarget,
+                FrameAttempts + (hadFrame ? 1 : 0),
+                fitted ? 0 : ConsecutiveFailures + 1,
+                nextRecovery);
+        }
+    }
 
     public GameWindowFitter(GameWindowSpec spec, Action<string> log)
         : this(
@@ -133,13 +150,7 @@ public sealed class GameWindowFitter
         // borderless recovery so the next poll can retry within the existing limits.
         var actual = apply(candidate, target, decision.ScriptId);
         var fitted = actual == target.Size;
-        var next = new FitState(
-            fitted || (candidate.HasFrame && actual.HasValue) ? target : state.LastTarget,
-            state.FrameAttempts + (candidate.HasFrame ? 1 : 0),
-            fitted ? 0 : state.ConsecutiveFailures + 1,
-            // A game may undo a successful resize after SetWindowPos returns.
-            // Allow one successful recovery per frame removal, even at minimum size.
-            candidate.HasFrame ? 0 : fitted ? long.MaxValue : nowMs + RecoveryIntervalMs);
+        var next = state.AfterAttempt(candidate.HasFrame, target, actual, nowMs);
         _attempts[candidate.Handle] = next;
         if (next.ConsecutiveFailures == MaxAttemptsPerWindow)
             _log(decision.ScriptId, $"窗口「{candidate.ProcessName}」连续调整失败 {MaxAttemptsPerWindow} 次，停止调整此窗口。");
@@ -273,8 +284,9 @@ public sealed class GameWindowFitter
     {
         var label = candidate.ProcessName ?? "游戏";
         if (candidate.IsMaximized) ShowWindow(candidate.Handle, SW_RESTORE);
-        if (candidate.HasFrame && target == candidate.MonitorRect && target.Location == Point.Empty)
-            ChildSessionTaskbar.PrepareFullscreen(message => _log(scriptId, message));
+        if (candidate.HasFrame && target == candidate.MonitorRect && target.Location == Point.Empty &&
+            PrepareFullscreen is { } prepare)
+            _log(scriptId, "调整窗口前：" + prepare());
 
         SetLastError(0);
         var newStyle = candidate.Style & ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);

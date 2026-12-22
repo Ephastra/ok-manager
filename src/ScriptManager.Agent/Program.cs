@@ -69,7 +69,10 @@ internal static class Program
                         LogSource = "ChildAgent",
                         Message = message
                     }),
-                    fitUnknownOversizedWindows: true);
+                    fitUnknownOversizedWindows: true)
+                {
+                    PrepareFullscreen = ChildSessionTaskbar.PrepareFullscreen
+                };
                 _ = Task.Run(() => sessionFitter.RunAsync(TimeSpan.FromSeconds(2), cts.Token), cts.Token);
                 _ = Task.Run(() => ChildSessionTaskbar.RunAsync(
                     TimeSpan.FromSeconds(3),

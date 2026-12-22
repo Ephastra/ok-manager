@@ -1,7 +1,8 @@
 using System.Runtime.InteropServices;
-using ScriptManager.Win32;
 
-internal static class InteractiveDesktop
+namespace ScriptManager.Win32;
+
+public static class InteractiveDesktop
 {
     [DllImport("user32.dll", SetLastError = true)]
     private static extern nint OpenInputDesktop(uint flags, bool inherit, uint access);
@@ -24,22 +25,19 @@ internal static class InteractiveDesktop
         finally { CloseDesktop(desktop); }
     }
 
-    internal static async Task<bool> WaitAsync(CancellationToken token,
-        Func<bool>? input = null, Func<bool>? shell = null, int intervalMs = 500)
+    public static Task<bool> WaitAsync(CancellationToken token) =>
+        WaitAsync(TimeSpan.FromSeconds(30), token, ChildSessionTaskbar.IsShellResponsive, IsDefaultInput);
+
+    internal static Task<bool> WaitAsync(TimeSpan timeout, CancellationToken token,
+        Func<bool> shell, Func<bool> input, int intervalMs = 500)
     {
-        input ??= IsDefaultInput;
-        var timer = System.Diagnostics.Stopwatch.StartNew();
+        // Five samples at 500 ms cover two uninterrupted seconds.
         int consecutive = 0;
-        while (timer.Elapsed < TimeSpan.FromSeconds(30))
+        bool Ready()
         {
-            token.ThrowIfCancellationRequested();
-            if (await ChildSessionTaskbar.WaitForShellAsync(TimeSpan.Zero, token, shell).ConfigureAwait(false) && input())
-            {
-                if (++consecutive >= 5) return true;
-            }
-            else consecutive = 0;
-            await Task.Delay(intervalMs, token).ConfigureAwait(false);
+            consecutive = shell() && input() ? consecutive + 1 : 0;
+            return consecutive >= 5;
         }
-        return false;
+        return ChildSessionTaskbar.WaitForShellAsync(timeout, token, Ready, intervalMs);
     }
 }
