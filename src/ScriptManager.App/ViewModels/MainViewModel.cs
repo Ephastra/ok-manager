@@ -957,11 +957,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 : Loc.Format("Main_ExitedWithCode", result.ExitCode);
         StatusBarText = $"{item.Name}: {item.StatusMessage}";
 
-        var itemStatus = result.WasCancelled
-            ? RunHistoryItemStatus.Cancelled
-            : result.ExitCode == 0 && result.ErrorMessage is null
-                ? RunHistoryItemStatus.Succeeded
-                : RunHistoryItemStatus.Failed;
+        var itemStatus = result.GetHistoryStatus();
         var historyItem = new RunHistoryItem
         {
             ScriptId = item.Id,
@@ -1411,11 +1407,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                     {
                         _logHub.LogWarning(script.Id, timeoutError, "队列");
                     }
-                    var itemStatus = result.WasCancelled && !wasTimeout
-                        ? RunHistoryItemStatus.Cancelled
-                        : !result.WasCancelled && result.ExitCode == 0 && result.ErrorMessage is null
-                            ? RunHistoryItemStatus.Succeeded
-                            : RunHistoryItemStatus.Failed;
+                    var itemStatus = result.GetHistoryStatus(wasTimeout);
                     runItems.Add(new RunHistoryItem
                     {
                         ScriptId = script.Id,

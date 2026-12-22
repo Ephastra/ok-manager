@@ -520,6 +520,11 @@ public sealed record ScriptRunResult(
 
     public bool TimedOut { get; init; }
 
+    public RunHistoryItemStatus GetHistoryStatus(bool timeoutDetected = false) =>
+        TimedOut || timeoutDetected ? RunHistoryItemStatus.Failed :
+        WasCancelled ? RunHistoryItemStatus.Cancelled :
+        ExitCode == 0 && ErrorMessage is null ? RunHistoryItemStatus.Succeeded : RunHistoryItemStatus.Failed;
+
     /// <summary>Number of issues flagged by <see cref="RunMonitor"/> during this run.</summary>
     public int IssueCount { get; init; }
 }

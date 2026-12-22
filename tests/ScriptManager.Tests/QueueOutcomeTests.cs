@@ -1,3 +1,4 @@
+using ScriptManager.App.ViewModels;
 using ScriptManager.Core.Models;
 using ScriptManager.Core.Services;
 using ScriptManager.Win32;
@@ -63,9 +64,9 @@ public sealed class QueueOutcomeTests : IDisposable
         Assert.False(shared.CheckDeadline(123, false).Failed);
     }
 
-    private sealed class Runner(LogHubService logs, string[] lines, bool stayOpen, bool manual) : IScriptSessionRunner
+    private sealed class Runner(LogHubService logs, string[] lines, bool stayOpen, bool manual, ExecutionSessionMode mode, bool stderr) : IScriptSessionRunner
     {
-        public ExecutionSessionMode SessionMode => ExecutionSessionMode.ChildSession;
+        public ExecutionSessionMode SessionMode => mode;
         public bool IsRunning(string scriptId) => false;
         public Task StopAsync(string scriptId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task StopAllAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
@@ -74,7 +75,8 @@ public sealed class QueueOutcomeTests : IDisposable
             CancellationToken cancellationToken = default, RunCapture? capture = null)
         {
             foreach (var line in lines)
-                logs.Log(manifest.Id, LogLevelKind.StdOut, "child:stdout", line);
+                logs.Log(manifest.Id, stderr ? LogLevelKind.StdErr : LogLevelKind.StdOut,
+                    (mode == ExecutionSessionMode.ChildSession ? "child:" : "") + (stderr ? "stderr" : "stdout"), line);
             if (stayOpen)
             {
                 try { await Task.Delay(TimeSpan.FromSeconds(4), cancellationToken); }
@@ -87,9 +89,10 @@ public sealed class QueueOutcomeTests : IDisposable
         }
     }
 
-    private Task<ScriptRunResult> Run(ScriptManifest manifest, string[] lines, bool stayOpen = false, bool manual = false)
+    private Task<ScriptRunResult> Run(ScriptManifest manifest, string[] lines, bool stayOpen = false, bool manual = false,
+        ExecutionSessionMode mode = ExecutionSessionMode.ChildSession, bool stderr = false)
     {
-        var runner = new Runner(_logs, lines, stayOpen, manual);
+        var runner = new Runner(_logs, lines, stayOpen, manual, mode, stderr);
         var coordinator = new ScriptExecutionCoordinator([runner], _logs, _paths,
             () => new RunMonitorOptions(TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(5)));
         return coordinator.RunAsync(manifest, runner.SessionMode);
@@ -114,6 +117,62 @@ public sealed class QueueOutcomeTests : IDisposable
             ["resolution check failed aspect_ratio_ok=false stop_task=false", "resolution check passed",
              "预任务执行失败: Error: 预任务退出码: 0", "任务启动异常: 正在重试", "Screen copy failed 6"]);
         Assert.Null(result.ErrorMessage);
+    }
+
+    [Theory]
+    [InlineData("ok-end-field", "日常任务", ExecutionSessionMode.MainDesktop)]
+    [InlineData("ok-ap", "一键日常", ExecutionSessionMode.MainDesktop)]
+    [InlineData("ok-end-field", "日常任务", ExecutionSessionMode.ChildSession)]
+    [InlineData("ok-ap", "一键日常", ExecutionSessionMode.ChildSession)]
+    public async Task TerminalDailyExceptionDoesNotCompleteQueueDespiteExitZero(string id, string name, ExecutionSessionMode mode)
+    {
+        var original = Load(id);
+        var queue = ManifestService.CreateQueueRunManifest(original, selectedOkScriptTask: true);
+        var line = $"ERROR TaskExecutor TaskExecutor:{name} exception stopped Traceback (most recent call last):";
+        var result = await Run(ManifestService.Clone(queue), [line], mode: mode, stderr: true);
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal(RunHistoryItemStatus.Failed, result.GetHistoryStatus());
+        Assert.Contains(line, result.ErrorMessage);
+        var report = File.ReadAllText(result.ReportPath!);
+        Assert.Contains("运行失败", report);
+        Assert.Contains("cleanup finished", report);
+
+        var state = new AppState();
+        var list = new ScriptsViewModel(_paths, new ManifestService(_paths), new StateStoreService(_paths), state,
+            new QueueViewModel(new PowerCountdownViewModel()));
+        var card = new ScriptItemViewModel(original, new InstalledScriptState { QueueTask = "" }, _paths);
+        list.Scripts.Add(card);
+        var now = new DateTimeOffset(DateTime.Today.AddHours(12));
+        state.ClearedProgressAt = now.AddMinutes(-1);
+        state.ClearedQueueTasks = [new(id, card.QueueTaskName, null)];
+        var store = new RunHistoryStoreService(_paths);
+        await store.AddAsync(new RunHistoryEntry
+        {
+            StartedAt = now, IsQueueRun = true,
+            Items = [new() { ScriptId = id, Status = result.GetHistoryStatus(), TaskName = card.QueueTaskName,
+                ExitCode = result.ExitCode, ReportPath = result.ReportPath, ErrorMessage = result.ErrorMessage }]
+        });
+        var history = store.Load(now);
+        var day = DailyResetSchedule.GetLogicalDate(now);
+        list.ApplyDailyRunStatus(DailyResetSchedule.GetLatestItemPerScriptForDay(history, day),
+            DailyResetSchedule.GetQueueProgress(history, day, state));
+        Assert.Equal(QueueItemStatus.Failed, card.QueueStatus);
+        Assert.False(card.IsQueueCompleted);
+    }
+
+    [Theory]
+    [InlineData("ok-end-field", "日常任务")]
+    [InlineData("ok-ap", "一键日常")]
+    public async Task DailyFailureRuleIgnoresGuiRetriesAndUserStops(string id, string name)
+    {
+        var original = Load(id);
+        var queue = ManifestService.CreateQueueRunManifest(original);
+        var line = $"ERROR TaskExecutor TaskExecutor:{name} exception stopped Traceback (most recent call last):";
+        var recovered = await Run(queue, ["窗口激活失败", "DailyTask:任务失败标记 | 重试",
+            "TaskExecutor:其他任务 exception stopped", "TaskExecutor:Successfully Executed Task, Exiting Game and App!"]);
+        Assert.Equal(RunHistoryItemStatus.Succeeded, recovered.GetHistoryStatus());
+        Assert.Equal(RunHistoryItemStatus.Cancelled, (await Run(queue, [line], manual: true)).GetHistoryStatus());
+        Assert.Equal(RunHistoryItemStatus.Succeeded, (await Run(original, [line])).GetHistoryStatus());
     }
 
     [Theory]
@@ -161,7 +220,7 @@ public sealed class QueueOutcomeTests : IDisposable
     [InlineData(false)]
     public async Task ReportDistinguishesQueueTimeoutFromUserStop(bool timedOut)
     {
-        var runner = new Runner(_logs, [], false, true);
+        var runner = new Runner(_logs, [], false, true, ExecutionSessionMode.ChildSession, false);
         var coordinator = new ScriptExecutionCoordinator([runner], _logs, _paths,
             () => new RunMonitorOptions(TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(5)));
         var result = await coordinator.RunAsync(Load("maaend"), runner.SessionMode,

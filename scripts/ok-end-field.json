@@ -37,6 +37,8 @@
   "installDirectory": "installed/ok-end-field",
   "executable": "ok-ef.exe",
   "arguments": "",
+  "queueFailurePattern": "\\bTaskExecutor:\\s*日常任[务務]\\s+exception stopped\\b",
+  "queueWaitForExitOnFailure": true,
   "workingDirectory": "",
   "outputEncoding": "utf-8",
   "isOkScript": true,

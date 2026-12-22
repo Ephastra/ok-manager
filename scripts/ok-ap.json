@@ -39,6 +39,8 @@
   "installDirectory": "installed/ok-ap",
   "executable": "ok-ap.exe",
   "arguments": "",
+  "queueFailurePattern": "\\bTaskExecutor:\\s*一[键鍵]日常\\s+exception stopped\\b",
+  "queueWaitForExitOnFailure": true,
   "workingDirectory": "",
   "outputEncoding": "utf-8",
   "isOkScript": true,

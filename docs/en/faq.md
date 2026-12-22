@@ -45,6 +45,12 @@ When BetterGI explicitly retries the same task, the previous exception stays in 
 
 Open the run report from the project card, or the "Reports" page for the last 7 days. "Live Logs" shows the output of running projects.
 
+### Why can't a game take focus on the main desktop after a scheduled wake?
+
+OK-Manager can wake the PC. It cannot unlock Windows. If Windows is waiting for a PIN, games that need foreground input may stall. Try unlocking the desktop before the same scheduled queue starts and compare the two reports for that project. A focus error alone cannot confirm that the desktop was locked.
+
+When Endfield or OK-AP explicitly reports that its daily task stopped with an exception, the queue records a failure even if the launcher exits with code 0. The task remains eligible for the next queue. Intermediate retries alone do not trigger this rule.
+
 ### Why did ZZZ OneDragon fail with exit code 0?
 
 Exit code 0 means the launcher exited normally. When OneDragon reports that the overall job failed, OK-Manager waits for it to close the game and then marks the run as failed. Intermediate recognition retries alone do not trigger this rule. If the monthly reward screen blocks the run, try claiming it manually and running the project again.
