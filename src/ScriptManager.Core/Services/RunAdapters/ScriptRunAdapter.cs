@@ -178,6 +178,12 @@ internal sealed class JsonKeyPatchSession : IDisposable
     private readonly List<PatchedEntry> _entries = new();
     private bool _disposed;
 
+    /// <summary>Merge runtime edits to part of a patched value with the original on cleanup.</summary>
+    public void MergeOnRestore(string[] path, Func<JsonNode?, JsonNode?, JsonNode?> merge)
+    {
+        _entries.Single(e => e.Path.SequenceEqual(path)).Merge = merge;
+    }
+
     private JsonKeyPatchSession(string filePath, bool existedBefore)
     {
         _filePath = filePath;
@@ -300,9 +306,12 @@ internal sealed class JsonKeyPatchSession : IDisposable
         }
 
         var leafKey = entry.Path[^1];
-        if (entry.HadKey)
+        var value = entry.Merge is null
+            ? entry.OriginalValue
+            : entry.Merge(entry.OriginalValue, current[leafKey]);
+        if (entry.HadKey || value is not null)
         {
-            current[leafKey] = entry.OriginalValue?.DeepClone();
+            current[leafKey] = value?.DeepClone();
         }
         else
         {
@@ -310,5 +319,8 @@ internal sealed class JsonKeyPatchSession : IDisposable
         }
     }
 
-    private sealed record PatchedEntry(string[] Path, bool HadKey, JsonNode? OriginalValue);
+    private sealed record PatchedEntry(string[] Path, bool HadKey, JsonNode? OriginalValue)
+    {
+        public Func<JsonNode?, JsonNode?, JsonNode?>? Merge { get; set; }
+    }
 }
