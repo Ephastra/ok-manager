@@ -559,7 +559,7 @@ internal static partial class Translations
         ["Settings_LogonTasksDesc"] = "连接子会话会再次触发登录计划任务，可能使 Clash Verge 等程序的窗口弹到前台。勾选的任务会在连接时临时禁用（最多 3 分钟），随后自动恢复。",
         ["Settings_LogonTasksEmpty"] = "未找到当前账户的登录计划任务。",
         ["Settings_LogonTasksFailed"] = "读取登录计划任务失败: {0}",
-        ["Settings_AutoStartTitle"] = "登录 Windows 时启动管家",
+        ["Settings_AutoStartTitle"] = "开机自启动",
         ["Settings_AutoStartDesc"] = "仅在主会话中自动打开管家。队列按上方选择的方式运行。",
         ["Settings_AutoStartSyncFailed"] = "更新开机自启动设置失败: {0}",
         ["Settings_AutoCheckUpdate"] = "启动时自动检查更新",
