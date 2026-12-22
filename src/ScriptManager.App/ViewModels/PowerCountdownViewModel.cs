@@ -54,6 +54,8 @@ public partial class PowerCountdownViewModel : ViewModelBase
         PostQueuePowerAction.Sleep => Loc.Get("Sched_Power_Sleep"),
         PostQueuePowerAction.Hibernate => Loc.Get("Sched_Power_Hibernate"),
         PostQueuePowerAction.Shutdown => Loc.Get("Sched_Power_Shutdown"),
+        PostQueuePowerAction.Restart => Loc.Get("Child_RestartNowBtn"),
+        PostQueuePowerAction.Exit => Loc.Get("Close_ExitApp"),
         _ => Loc.Get("Sched_Power_None")
     };
 

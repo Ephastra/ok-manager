@@ -1,0 +1,28 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="ProjectSurface" Color="#24262A" />
+                    <SolidColorBrush x:Key="ProjectFooter" Color="#202226" />
+                    <SolidColorBrush x:Key="ProjectStroke" Color="#36393F" />
+                    <SolidColorBrush x:Key="ProjectField" Color="#303238" />
+                    <SolidColorBrush x:Key="ProjectFieldStroke" Color="#42454C" />
+                    <SolidColorBrush x:Key="ProjectMuted" Color="#AEB7C6" />
+                    <SolidColorBrush x:Key="ProjectAction" Color="#2D4055" />
+                    <SolidColorBrush x:Key="ProjectActionStroke" Color="#405C78" />
+                    <SolidColorBrush x:Key="ProjectActionText" Color="#AED6FF" />
+                    <SolidColorBrush x:Key="ProjectActionHover" Color="#3B597B" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="ProjectSurface" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="ProjectFooter" Color="#F6F8FB" />
+                    <SolidColorBrush x:Key="ProjectStroke" Color="#DDE1E7" />
+                    <SolidColorBrush x:Key="ProjectField" Color="#F6F8FA" />
+                    <SolidColorBrush x:Key="ProjectFieldStroke" Color="#D3D9E1" />
+                    <SolidColorBrush x:Key="ProjectMuted" Color="#535F70" />
+                    <SolidColorBrush x:Key="ProjectAction" Color="#E5F1FF" />
+                    <SolidColorBrush x:Key="ProjectActionStroke" Color="#BDD9F6" />
+                    <SolidColorBrush x:Key="ProjectActionText" Color="#145297" />
+                    <SolidColorBrush x:Key="ProjectActionHover" Color="#CEE5FE" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>

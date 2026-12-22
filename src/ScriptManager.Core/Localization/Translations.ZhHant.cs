@@ -769,9 +769,9 @@ internal static partial class Translations
         ["Notify_OneBotRequestFailed"] = "請檢查 OneBot HTTP 服務和存取權杖（{0}）。",
 
         // Scheduling
-        ["Nav_Scheduling"] = "定時排程",
+        ["Nav_Scheduling"] = "任務計畫",
         ["Queue_EditSchedule"] = "定時設定…",
-        ["Sched_Title"] = "定時排程",
+        ["Sched_Title"] = "任務計畫",
         ["Sched_Subtitle"] = "設定佇列的啟動方式和完成後的操作。",
         ["Sched_NextRunLabel"] = "佇列啟動計畫",
         ["Sched_NoTimesHint"] = "按下執行按鈕啟動佇列。開啟管家時不會自動執行。",

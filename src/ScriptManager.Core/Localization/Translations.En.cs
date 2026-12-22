@@ -769,9 +769,9 @@ internal static partial class Translations
         ["Notify_OneBotRequestFailed"] = "Check the OneBot HTTP server and access token ({0}).",
 
         // Scheduling
-        ["Nav_Scheduling"] = "Scheduling",
+        ["Nav_Scheduling"] = "Workflows",
         ["Queue_EditSchedule"] = "Schedule…",
-        ["Sched_Title"] = "Scheduling",
+        ["Sched_Title"] = "Workflows",
         ["Sched_Subtitle"] = "Choose when the queue starts and what happens after it finishes.",
         ["Sched_NextRunLabel"] = "Queue start",
         ["Sched_NoTimesHint"] = "Use the Run button to start the queue. Opening OK-Manager leaves the queue idle.",

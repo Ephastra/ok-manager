@@ -55,12 +55,7 @@ sealed class Program
             }
 
             var state = new StateStoreService(new AppPaths()).Load();
-            if (!state.AutoStartWithWindows ||
-                QueueAutoRunScheduler.ShouldSkipAutoStart(
-                    state.LastCompletedQueueLogicalDate,
-                    state.LastExitedAfterQueueLogicalDate,
-                    DateTimeOffset.Now,
-                    state.DailyResetHour))
+            if (!state.AutoStartWithWindows)
             {
                 return 0;
             }

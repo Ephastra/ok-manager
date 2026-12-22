@@ -26,7 +26,7 @@ public partial class ScriptsView : UserControl
     /// <summary>How long other cards take to slide aside, and the dropped card to settle.</summary>
     private static readonly TimeSpan SlideDuration = TimeSpan.FromMilliseconds(180);
 
-    /// <summary>Opacity of the cards in the other group (queued / not queued) while a card is dragged.</summary>
+    /// <summary>Opacity of cards outside the allowed drag range.</summary>
     private const double OtherGroupOpacity = 0.45;
 
     private ScriptItemViewModel? _pressedItem;
@@ -42,7 +42,7 @@ public partial class ScriptsView : UserControl
     private sealed class DragSession
     {
         public required int From { get; init; }
-        /// <summary>First and last index the card can move to: its own group, queued or not queued.</summary>
+        /// <summary>First and last index the card can move to.</summary>
         public required int First { get; init; }
         public required int Last { get; init; }
         public required Control[] Containers { get; init; }
@@ -74,8 +74,8 @@ public partial class ScriptsView : UserControl
         ProjectList.SizeChanged += (_, e) =>
         {
             // The default 1160 DIP window leaves about 865 DIP for this list after the sidebar.
-            ProjectList.Classes.Set("compact", e.NewSize.Width < 776);
-            ProjectList.Classes.Set("wide", e.NewSize.Width >= 930);
+            ProjectTable.Classes.Set("compact", e.NewSize.Width < 738);
+            ProjectTable.Classes.Set("wide", e.NewSize.Width >= 930);
         };
 
         // Buttons and combo boxes handle their own presses, so only presses on the card itself start a drag.
@@ -97,21 +97,6 @@ public partial class ScriptsView : UserControl
     {
         if (sender is ComboBox { DataContext: ScriptItemViewModel item })
             await item.RefreshMarch7thAccountsAsync();
-    }
-
-    private void OnMembershipClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not ToggleSwitch { DataContext: ScriptItemViewModel item }) return;
-
-        // Regrouping can replace the item container. Follow the same project after layout.
-        Dispatcher.UIThread.Post(() =>
-        {
-            var index = Vm?.Scripts.IndexOf(item) ?? -1;
-            if (index < 0) return;
-            var toggle = ProjectList.ContainerFromIndex(index)?.GetVisualDescendants().OfType<ToggleSwitch>().FirstOrDefault();
-            toggle?.Focus();
-            toggle?.BringIntoView();
-        }, DispatcherPriority.Loaded);
     }
 
     // ---- drag to reorder ----
@@ -166,7 +151,6 @@ public partial class ScriptsView : UserControl
         var from = vm.Scripts.IndexOf(item);
         var count = vm.Scripts.Count;
         if (from < 0) return null;
-        // Queued cards always stay in front, so a card only moves within its own group.
         var (first, last) = vm.GetDragRange(item);
         if (last <= first) return null;
 

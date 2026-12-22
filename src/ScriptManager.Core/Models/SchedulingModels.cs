@@ -21,7 +21,9 @@ public enum PostQueuePowerAction
     None,
     Sleep,
     Hibernate,
-    Shutdown
+    Shutdown,
+    Restart,
+    Exit
 }
 
 /// <summary>One clock time at which the queue starts. The page offers every day only; <see cref="Days"/> stays for older state.</summary>

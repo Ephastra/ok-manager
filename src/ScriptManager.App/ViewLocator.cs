@@ -16,6 +16,7 @@ public class ViewLocator : IDataTemplate
 {
     public Control? Build(object? param)
     {
+        if (param is WorkflowWorkspace) return new Views.SchedulingView();
         if (param is null)
             return null;
         

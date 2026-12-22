@@ -19,8 +19,7 @@ public partial class App : Application
 
     private TrayIcon? _trayIcon;
     private NativeMenuItem? _showMenuItem;
-    private NativeMenuItem? _startQueueMenuItem;
-    private NativeMenuItem? _stopQueueMenuItem;
+    private NativeMenuItem? _schedulingMenuItem;
     private NativeMenuItem? _exitMenuItem;
     private bool _isExiting;
     private bool _isHandlingClose;
@@ -94,19 +93,16 @@ public partial class App : Application
 
             SingleInstance?.StartListening(command =>
             {
-                Dispatcher.UIThread.Post(async () =>
+                Dispatcher.UIThread.Post(() =>
                 {
                     if (_isExiting) return;
                     BringMainWindowToFront(mainWindow);
-                    if (string.Equals(command, SingleInstanceGuard.ActivateAndRunQueueCommand, StringComparison.OrdinalIgnoreCase) &&
-                        mainVm.QueueVm.CanStartQueue)
-                    {
-                        await mainVm.QueueVm.StartQueueCommand.ExecuteAsync(null);
-                    }
+                    if (string.Equals(command, SingleInstanceGuard.ActivateAndRunQueueCommand, StringComparison.OrdinalIgnoreCase))
+                        mainVm.SelectSchedulingCommand.Execute(null);
                 });
             });
 
-            var runQueue = desktop.Args is { Length: > 0 } args &&
+            var openScheduling = desktop.Args is { Length: > 0 } args &&
                 args.Any(a => string.Equals(a, "--run-queue", StringComparison.OrdinalIgnoreCase));
 
             var initialized = false;
@@ -126,10 +122,8 @@ public partial class App : Application
                 mainWindow.RequestAnimationFrame(_ =>
                     Dispatcher.UIThread.Post(() => CompleteStartupTrace(desktop, mainVm), DispatcherPriority.Background));
                 await initTask;
-                if (runQueue)
-                {
-                    await mainVm.QueueVm.StartQueueCommand.ExecuteAsync(null);
-                }
+                if (openScheduling)
+                    mainVm.SelectSchedulingCommand.Execute(null);
             };
         }
 
@@ -156,28 +150,11 @@ public partial class App : Application
         _showMenuItem = new NativeMenuItem(Loc.Get("Tray_ShowWindow"));
         _showMenuItem.Click += (_, _) => ShowMainWindow();
 
-        _startQueueMenuItem = new NativeMenuItem(Loc.Get("Tray_StartQueue"))
+        _schedulingMenuItem = new NativeMenuItem(Loc.Get("Nav_Scheduling"));
+        _schedulingMenuItem.Click += (_, _) =>
         {
-            IsEnabled = mainVm.QueueVm.CanStartQueue
-        };
-        _startQueueMenuItem.Click += async (_, _) =>
-        {
-            if (mainVm.QueueVm.CanStartQueue)
-            {
-                await mainVm.QueueVm.StartQueueCommand.ExecuteAsync(null);
-            }
-        };
-
-        _stopQueueMenuItem = new NativeMenuItem(Loc.Get("Tray_StopQueue"))
-        {
-            IsEnabled = mainVm.QueueVm.IsQueueRunning
-        };
-        _stopQueueMenuItem.Click += async (_, _) =>
-        {
-            if (mainVm.QueueVm.IsQueueRunning)
-            {
-                await mainVm.QueueVm.StopQueueCommand.ExecuteAsync(null);
-            }
+            ShowMainWindow();
+            mainVm.SelectSchedulingCommand.Execute(null);
         };
 
         _exitMenuItem = new NativeMenuItem(Loc.Get("Tray_Exit"));
@@ -189,8 +166,7 @@ public partial class App : Application
         var menu = new NativeMenu();
         menu.Add(_showMenuItem);
         menu.Add(new NativeMenuItemSeparator());
-        menu.Add(_startQueueMenuItem);
-        menu.Add(_stopQueueMenuItem);
+        menu.Add(_schedulingMenuItem);
         menu.Add(new NativeMenuItemSeparator());
         menu.Add(_exitMenuItem);
 
@@ -216,20 +192,6 @@ public partial class App : Application
 
         TrayIcon.SetIcons(this, new TrayIcons { _trayIcon });
 
-        mainVm.QueueVm.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName is nameof(QueueViewModel.CanStartQueue) or nameof(QueueViewModel.IsQueueRunning))
-            {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    if (_startQueueMenuItem is not null)
-                        _startQueueMenuItem.IsEnabled = mainVm.QueueVm.CanStartQueue;
-                    if (_stopQueueMenuItem is not null)
-                        _stopQueueMenuItem.IsEnabled = mainVm.QueueVm.IsQueueRunning;
-                });
-            }
-        };
-
         Loc.LanguageChanged += OnLanguageChanged;
     }
 
@@ -241,10 +203,8 @@ public partial class App : Application
                 _trayIcon.ToolTipText = Loc.AppName;
             if (_showMenuItem is not null)
                 _showMenuItem.Header = Loc.Get("Tray_ShowWindow");
-            if (_startQueueMenuItem is not null)
-                _startQueueMenuItem.Header = Loc.Get("Tray_StartQueue");
-            if (_stopQueueMenuItem is not null)
-                _stopQueueMenuItem.Header = Loc.Get("Tray_StopQueue");
+            if (_schedulingMenuItem is not null)
+                _schedulingMenuItem.Header = Loc.Get("Nav_Scheduling");
             if (_exitMenuItem is not null)
                 _exitMenuItem.Header = Loc.Get("Tray_Exit");
         });

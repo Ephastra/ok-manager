@@ -42,6 +42,8 @@ public static class SystemPowerService
             {
                 case PostQueuePowerAction.None:
                     return (true, null);
+                case PostQueuePowerAction.Restart:
+                    return RunShutdownExe("/r /t 0");
                 case PostQueuePowerAction.Shutdown:
                     return RunShutdownExe("/s /t 0");
                 case PostQueuePowerAction.Hibernate:

@@ -769,9 +769,9 @@ internal static partial class Translations
         ["Notify_OneBotRequestFailed"] = "请检查 OneBot HTTP 服务和访问令牌（{0}）。",
 
         // Scheduling
-        ["Nav_Scheduling"] = "定时计划",
+        ["Nav_Scheduling"] = "任务计划",
         ["Queue_EditSchedule"] = "定时设置…",
-        ["Sched_Title"] = "定时计划",
+        ["Sched_Title"] = "任务计划",
         ["Sched_Subtitle"] = "设置队列的启动方式和完成后的操作。",
         ["Sched_NextRunLabel"] = "队列启动计划",
         ["Sched_NoTimesHint"] = "点击运行按钮启动队列。打开管家时不会自动运行。",

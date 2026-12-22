@@ -59,6 +59,30 @@ public sealed class ProjectBarTests : IDisposable
     }
 
     [Fact]
+    public async Task ProjectOrderAndDragRangeIgnoreLegacyQueueMembership()
+    {
+        var other = new ScriptManifest { Id = "other", Name = "Other", Executable = "other.exe" };
+        var manifests = new ManifestLoadResult([other, _manifest], []);
+        var state = new AppState { AddedProjectIds = [_manifest.Id, other.Id, "missing"] };
+        state.Scripts[other.Id] = new InstalledScriptState { ScriptId = other.Id, QueueTask = "" };
+        var list = CreateList(state);
+        list.ApplyManifests(manifests);
+
+        Assert.Equal(new[] { _manifest.Id, other.Id }, list.Scripts.Select(item => item.Id));
+        Assert.False(list.Scripts[0].IsInQueue);
+        Assert.True(list.Scripts[1].IsInQueue);
+        Assert.All(list.Scripts, item => Assert.Equal((0, 1), list.GetDragRange(item)));
+        list.MoveProject(1, 0);
+        await list.SaveProjectOrderAsync();
+
+        var saved = new StateStoreService(_paths).Load();
+        Assert.Equal(new[] { other.Id, _manifest.Id, "missing" }, saved.AddedProjectIds);
+        var restored = CreateList(saved);
+        restored.ApplyManifests(manifests);
+        Assert.Equal(new[] { other.Id, _manifest.Id }, restored.Scripts.Select(item => item.Id));
+    }
+
+    [Fact]
     public async Task UnqueuedTaskAndTargetSurviveToggleSaveAndRestart()
     {
         WriteTasks();

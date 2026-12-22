@@ -1,51 +1,15 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:ScriptManager.App.ViewModels"
-             xmlns:views="using:ScriptManager.App.Views"
              xmlns:loc="using:ScriptManager.Core.Localization"
              x:Class="ScriptManager.App.Views.ScriptsView"
              x:DataType="vm:ScriptsViewModel">
 
     <UserControl.Resources>
-        <ResourceDictionary>
-            <ResourceDictionary.ThemeDictionaries>
-                <ResourceDictionary x:Key="Dark">
-                    <SolidColorBrush x:Key="ProjectSurface" Color="#24262A" />
-                    <SolidColorBrush x:Key="ProjectFooter" Color="#202226" />
-                    <SolidColorBrush x:Key="ProjectStroke" Color="#36393F" />
-                    <SolidColorBrush x:Key="ProjectField" Color="#303238" />
-                    <SolidColorBrush x:Key="ProjectFieldStroke" Color="#42454C" />
-                    <SolidColorBrush x:Key="ProjectMuted" Color="#AEB7C6" />
-                    <SolidColorBrush x:Key="ProjectSuccess" Color="#72D9AA" />
-                    <SolidColorBrush x:Key="ProjectAction" Color="#2D4055" />
-                    <SolidColorBrush x:Key="ProjectActionStroke" Color="#405C78" />
-                    <SolidColorBrush x:Key="ProjectActionText" Color="#AED6FF" />
-                    <SolidColorBrush x:Key="ProjectActionHover" Color="#3B597B" />
-                    <SolidColorBrush x:Key="QueueSurface" Color="#242F3C" />
-                </ResourceDictionary>
-                <ResourceDictionary x:Key="Light">
-                    <SolidColorBrush x:Key="ProjectSurface" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="ProjectFooter" Color="#F6F8FB" />
-                    <SolidColorBrush x:Key="ProjectStroke" Color="#DDE1E7" />
-                    <SolidColorBrush x:Key="ProjectField" Color="#F6F8FA" />
-                    <SolidColorBrush x:Key="ProjectFieldStroke" Color="#D3D9E1" />
-                    <SolidColorBrush x:Key="ProjectMuted" Color="#535F70" />
-                    <SolidColorBrush x:Key="ProjectSuccess" Color="#097544" />
-                    <SolidColorBrush x:Key="ProjectAction" Color="#E5F1FF" />
-                    <SolidColorBrush x:Key="ProjectActionStroke" Color="#BDD9F6" />
-                    <SolidColorBrush x:Key="ProjectActionText" Color="#145297" />
-                    <SolidColorBrush x:Key="ProjectActionHover" Color="#CEE5FE" />
-                    <SolidColorBrush x:Key="QueueSurface" Color="#EDF5FF" />
-                </ResourceDictionary>
-            </ResourceDictionary.ThemeDictionaries>
-        </ResourceDictionary>
+        <ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceInclude Source="/Views/ProjectPalette.axaml"/></ResourceDictionary.MergedDictionaries></ResourceDictionary>
     </UserControl.Resources>
 
     <UserControl.Styles>
-        <Style Selector="Border.queue-hero">
-            <Setter Property="Background" Value="{DynamicResource QueueSurface}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource ProjectActionStroke}" />
-        </Style>
         <Style Selector="Border.card.project">
             <Setter Property="Background" Value="{DynamicResource ProjectSurface}" />
             <Setter Property="BorderBrush" Value="{DynamicResource ProjectStroke}" />
@@ -132,27 +96,27 @@
             <Setter Property="Grid.Column" Value="1" />
             <Setter Property="HorizontalAlignment" Value="Right" />
         </Style>
-        <Style Selector="ItemsControl.compact WrapPanel.project-links">
+        <Style Selector="Grid.project-table.compact WrapPanel.project-links">
             <Setter Property="Grid.Column" Value="0" />
             <Setter Property="Grid.Row" Value="1" />
             <Setter Property="HorizontalAlignment" Value="Left" />
             <Setter Property="Margin" Value="0,6,0,0" />
         </Style>
-        <Style Selector="ItemsControl.compact Grid.column-headings">
+        <Style Selector="Grid.project-table.compact Grid.project-headings">
             <Setter Property="IsVisible" Value="False" />
         </Style>
         <Style Selector="Grid.column-headings, Grid.run-options">
-            <Setter Property="Width" Value="286" />
-        </Style>
-        <Style Selector="ItemsControl.wide Grid.column-headings, ItemsControl.wide Grid.run-options">
             <Setter Property="Width" Value="325" />
+        </Style>
+        <Style Selector="Grid.project-table.wide Grid.column-headings, Grid.project-table.wide Grid.run-options">
+            <Setter Property="Width" Value="385" />
         </Style>
         <Style Selector="Grid.run-options">
             <Setter Property="Grid.Column" Value="1" />
         </Style>
-        <Style Selector="ItemsControl.compact Grid.run-options">
+        <Style Selector="Grid.project-table.compact Grid.run-options">
             <Setter Property="Grid.Column" Value="0" />
-            <Setter Property="Grid.ColumnSpan" Value="7" />
+            <Setter Property="Grid.ColumnSpan" Value="5" />
             <Setter Property="Grid.Row" Value="1" />
             <Setter Property="Width" Value="NaN" />
             <Setter Property="Margin" Value="0,10,0,0" />
@@ -196,12 +160,6 @@
                     </Button>
                 </StackPanel>
             </Grid>
-
-            <!-- 执行队列面板 -->
-            <views:QueueView DockPanel.Dock="Top"
-                             DataContext="{Binding Queue}"
-                             IsVisible="{Binding $parent[UserControl].((vm:ScriptsViewModel)DataContext).HasProjects}"
-                             Margin="0,0,0,8" />
 
             <!-- 配置加载警告 -->
             <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding LoadWarnings}" Margin="0,0,0,10">
@@ -247,24 +205,16 @@
 
             <!-- 项目列表卡片 -->
             <ScrollViewer Classes="project-list" Classes.loading="{Binding IsLoading}" IsVisible="{Binding HasProjects}" Padding="0,0,14,0">
-                <!-- 拖动卡片可调整顺序（队列也按此顺序执行），见 ScriptsView.axaml.cs -->
-                <ItemsControl x:Name="ProjectList" ItemsSource="{Binding Scripts}">
+                <Grid x:Name="ProjectTable" Classes="project-table" RowDefinitions="Auto,Auto">
+                <Grid Classes="project-headings" ColumnDefinitions="*,Auto,94,100,34" ColumnSpacing="6" Margin="15,0,15,8">
+                    <Grid Grid.Column="1" Classes="column-headings" ColumnDefinitions="*,1.1*" ColumnSpacing="7">
+                        <TextBlock Classes="column-heading" Text="{Binding [Scripts_TaskLabel], Source={x:Static loc:Loc.Instance}}" />
+                        <TextBlock Grid.Column="1" Classes="column-heading" Text="{Binding [Scripts_TaskTarget], Source={x:Static loc:Loc.Instance}}" />
+                    </Grid>
+                </Grid>
+                <ItemsControl Grid.Row="1" x:Name="ProjectList" ItemsSource="{Binding Scripts}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:ScriptItemViewModel">
-                            <StackPanel>
-                            <!-- Group header above the first card of each group: queued cards always come first. -->
-                            <Grid ColumnDefinitions="*,Auto,94,100,34,1,60" ColumnSpacing="6" Margin="15,5,15,9"
-                                  IsVisible="{Binding ShowGroupHeader}">
-                                <TextBlock Classes="group-header" Margin="0" FontSize="13" Opacity="1"
-                                           Text="{Binding GroupHeaderText}" VerticalAlignment="Center"
-                                           ToolTip.Tip="{Binding [Scripts_GroupDragHint], Source={x:Static loc:Loc.Instance}}" />
-                                <Grid Grid.Column="1" Classes="column-headings" ColumnDefinitions="*,1.1*" ColumnSpacing="7">
-                                    <TextBlock Classes="column-heading" Text="{Binding [Scripts_TaskLabel], Source={x:Static loc:Loc.Instance}}" />
-                                    <TextBlock Grid.Column="1" Classes="column-heading" Text="{Binding [Scripts_TaskTarget], Source={x:Static loc:Loc.Instance}}" />
-                                </Grid>
-                                <TextBlock Grid.Column="6" Classes="column-heading" HorizontalAlignment="Center"
-                                           Text="{Binding [Scripts_QueueToggleName], Source={x:Static loc:Loc.Instance}}" />
-                            </Grid>
                             <Panel Margin="0,0,0,8">
                             <Border Classes="card project"
                                     Classes.expanded="{Binding ShowRunSettings}"
@@ -272,7 +222,7 @@
                                     Classes.error="{Binding IsCardError}"
                                     Classes.dragging="{Binding IsDragging}">
                                 <StackPanel>
-                                    <Grid ColumnDefinitions="*,Auto,94,100,34,1,60" RowDefinitions="Auto,Auto" ColumnSpacing="6">
+                                    <Grid ColumnDefinitions="*,Auto,94,100,34" RowDefinitions="Auto,Auto" ColumnSpacing="6">
                                         <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="3" VerticalAlignment="Center">
                                             <Border Grid.RowSpan="2" Classes="project-icon" Width="44" Height="44" VerticalAlignment="Center">
                                                 <Panel>
@@ -281,15 +231,6 @@
                                                                IsVisible="{Binding !HasIcon}" />
                                                     <Image Source="{Binding Icon}" Stretch="UniformToFill" IsVisible="{Binding HasIcon}" />
                                                 </Panel>
-                                            </Border>
-                                            <!-- Queue completion and the most recent manual run can differ. -->
-                                            <Border Grid.RowSpan="2" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                                                    Margin="0,0,-4,-3" Width="16" Height="16" CornerRadius="8"
-                                                    Background="{DynamicResource ProjectSuccess}" BorderThickness="2"
-                                                    BorderBrush="{DynamicResource ProjectSurface}" ToolTip.Tip="{Binding QueueBadgeText}"
-                                                    IsVisible="{Binding IsQueueCompleted}">
-                                                <PathIcon Width="8" Height="7" Foreground="{DynamicResource ProjectSurface}"
-                                                          Data="M0 6L1.2 4.8L5 8.6L13.2 0.4L14.4 1.6L5 11Z" />
                                             </Border>
                                             <Grid Grid.Column="1" ColumnDefinitions="*,Auto" VerticalAlignment="Center" ColumnSpacing="4">
                                                 <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="15">
@@ -315,7 +256,7 @@
                                             <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CardSubtitle}" Classes="project-status"
                                                        TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding StatusMessage}" />
                                         </Grid>
-                                        <!-- The same task and destination are used both inside and outside the queue. -->
+                                        <!-- 单项运行的参数，与工作流配置分离。 -->
                                         <Grid Classes="run-options" ColumnDefinitions="*,1.1*" RowDefinitions="Auto,Auto" ColumnSpacing="7" VerticalAlignment="Center">
                                             <Grid IsVisible="{Binding !ShowTaskPicker}" ColumnDefinitions="Auto,*" ColumnSpacing="7" Margin="8,0,0,0"
                                                         VerticalAlignment="Center" ToolTip.Tip="{Binding SelectedQueueTaskOption.Label}">
@@ -489,8 +430,6 @@
                                                         <Binding Path="CanStart" />
                                                         <Binding Path="HasValidTask" />
                                                         <Binding Path="HasRunTarget" />
-                                                        <Binding Path="!$parent[UserControl].((vm:ScriptsViewModel)DataContext).Queue.IsQueueRunning" />
-                                                        <Binding Path="!$parent[UserControl].((vm:ScriptsViewModel)DataContext).Queue.IsSingleRunActive" />
                                                     </MultiBinding>
                                                 </Button.IsEnabled>
                                                 <StackPanel Orientation="Horizontal" Spacing="6">
@@ -507,13 +446,6 @@
                                             <PathIcon Classes="chevron" Classes.expanded="{Binding ShowRunSettings}"
                                                       Width="12" Height="8" Data="{StaticResource ChevronDownIcon}" />
                                         </ToggleButton>
-                                        <Border Grid.Column="5" Classes="v-divider" Background="{DynamicResource ProjectStroke}" />
-                                        <Panel Grid.Column="6" VerticalAlignment="Center">
-                                            <ToggleSwitch Click="OnMembershipClick" IsChecked="{Binding IsQueueEnabled}" IsEnabled="{Binding CanEditRunSettings}"
-                                                          AutomationProperties.Name="{Binding QueueToggleName}"
-                                                          OnContent="" OffContent="" MinWidth="0" Padding="0" HorizontalAlignment="Center"
-                                                          ToolTip.Tip="{Binding [Scripts_QueueToggleTooltip], Source={x:Static loc:Loc.Instance}}" />
-                                        </Panel>
                                     </Grid>
                                     <TextBlock Text="{Binding EmulatorSelectionHint}" IsVisible="{Binding NeedsEmulatorSelection}" TextWrapping="Wrap"
                                                Margin="0,6,0,0" Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
@@ -619,10 +551,10 @@
                             <!-- 执行中：呼吸光边框 -->
                             <Border Classes="run-glow" IsVisible="{Binding IsRunning}" IsHitTestVisible="False" />
                             </Panel>
-                            </StackPanel>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                </Grid>
             </ScrollViewer>
         </DockPanel>
 
