@@ -66,35 +66,63 @@ public static class ChildSessionTaskbar
     /// Sets the primary monitor's work area to the whole screen when the hidden taskbar still reserves part of it.
     /// Not saved (no SPIF_UPDATEINIFILE), so it lasts only for this session. Returns true when it changed.
     /// </summary>
-    public static bool ReleaseWorkArea()
+    public static bool ReleaseWorkArea() => ReleaseWorkArea(out _);
+
+    private static bool ReleaseWorkArea(out string status)
     {
-        var screen = new RECT { Left = 0, Top = 0, Right = GetSystemMetrics(SM_CXSCREEN), Bottom = GetSystemMetrics(SM_CYSCREEN) };
+        var screen = new RECT { Right = GetSystemMetrics(SM_CXSCREEN), Bottom = GetSystemMetrics(SM_CYSCREEN) };
+        status = "屏幕尺寸无效";
         if (screen.Right <= 0 || screen.Bottom <= 0) return false;
-
         var current = default(RECT);
-        if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, ref current, 0)) return false;
-        if (current.Left == screen.Left && current.Top == screen.Top && current.Right == screen.Right && current.Bottom == screen.Bottom)
+        if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, ref current, 0))
+        {
+            status = $"读取工作区失败: {Marshal.GetLastWin32Error()}";
             return false;
+        }
+        status = $"工作区已覆盖屏幕 {screen.Right}x{screen.Bottom}";
+        if (current.Equals(screen)) return false;
 
-        return SystemParametersInfoW(SPI_SETWORKAREA, 0, ref screen, SPIF_SENDCHANGE);
+        // Avoid broadcasting WM_SETTINGCHANGE to Explorer and games while resizing.
+        // This is session-local, and never writes the account's saved settings.
+        if (!SystemParametersInfoW(SPI_SETWORKAREA, 0, ref screen, 0))
+        {
+            status = $"设置工作区失败: {Marshal.GetLastWin32Error()}";
+            return false;
+        }
+        var after = default(RECT);
+        if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, ref after, 0))
+        {
+            status = $"复查工作区失败: {Marshal.GetLastWin32Error()}";
+            return false;
+        }
+        status = $"工作区回读 {current.Right-current.Left}x{current.Bottom-current.Top} -> {after.Right-after.Left}x{after.Bottom-after.Top}，目标 {screen.Right}x{screen.Bottom}";
+        return after.Equals(screen);
+    }
+
+    private static volatile bool active;
+    internal static void PrepareFullscreen(Action<string> log)
+    {
+        if (!active) return;
+        HideVisible();
+        ReleaseWorkArea(out var status);
+        log("调整窗口前：" + status);
     }
 
     /// <summary>Keeps the taskbar hidden until cancelled (Explorer re-creates it after a restart).</summary>
     public static async Task RunAsync(TimeSpan interval, Action<string>? log, CancellationToken ct)
     {
-        var logged = false;
+        string? previous = null;
+        active = true;
+        using var registration = ct.Register(() => active = false);
         while (!ct.IsCancellationRequested)
         {
             try
             {
-                var changed = HideVisible() > 0;
-                // Only once no taskbar is visible: Explorer would reserve the strip again for a visible one.
-                changed |= ReleaseWorkArea();
-                if (changed && !logged)
-                {
-                    log?.Invoke("已隐藏子会话中的任务栏并释放其占用的屏幕区域，避免游戏窗口被遮挡或缩小。");
-                    logged = true;
-                }
+                var hidden = HideVisible();
+                if (hidden > 0) log?.Invoke($"已隐藏 {hidden} 个子会话任务栏窗口。");
+                ReleaseWorkArea(out var status);
+                if (status != previous) log?.Invoke(status);
+                previous = status;
             }
             catch
             {

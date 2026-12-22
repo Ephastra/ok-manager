@@ -261,23 +261,19 @@ internal static class Program
             // SetForegroundWindow, GetCursorPos, or SendInput.
             using var keepAwake = new KeepAwakeHold($"child:{scriptId}", keepDisplayOn: true);
 
-            MaaEndStartup? startup = null;
-            if (MaaEndStartup.AppliesTo(scriptId, arguments))
+            // A connected RDP pipe can precede both Explorer and the interactive desktop.
+            var desktopWait = Stopwatch.StartNew();
+            var desktopReady = await InteractiveDesktop.WaitAsync(managed.Cts.Token).ConfigureAwait(false);
+            await SendAsync(new AgentMessage
             {
-                // RDP login and pipe connection can both precede Explorer initialization.
-                var wait = Stopwatch.StartNew();
-                var ready = await ChildSessionTaskbar.WaitForShellAsync(TimeSpan.FromSeconds(30), managed.Cts.Token)
-                    .ConfigureAwait(false);
-                await SendAsync(new AgentMessage
-                {
-                    Type = AgentMessageType.Log, ScriptId = scriptId, LogSource = "ChildAgent",
-                    LogLevel = ready ? LogLevelKind.Info : LogLevelKind.Warning,
-                    Message = $"MaaEnd 启动前等待桌面 {wait.ElapsedMilliseconds} ms，" +
-                        (ready ? "任务栏已响应。" : "未确认任务栏响应，继续尝试启动。")
-                }).ConfigureAwait(false);
-                managed.Cts.Token.ThrowIfCancellationRequested();
-                startup = new MaaEndStartup(workingDir);
-            }
+                Type = AgentMessageType.Log, ScriptId = scriptId, LogSource = "ChildAgent",
+                LogLevel = desktopReady ? LogLevelKind.Info : LogLevelKind.Warning,
+                Message = $"启动前等待子会话桌面 {desktopWait.ElapsedMilliseconds} ms，" +
+                    (desktopReady ? "任务栏响应且默认输入桌面持续可用。" : "未确认桌面可交互，已停止启动。")
+            }).ConfigureAwait(false);
+            managed.Cts.Token.ThrowIfCancellationRequested();
+            if (!desktopReady) throw new TimeoutException("子会话桌面未就绪或仍处于锁屏状态，请检查子会话。");
+            MaaEndStartup? startup = MaaEndStartup.AppliesTo(scriptId, arguments) ? new MaaEndStartup(workingDir) : null;
 
             var psi = new ProcessStartInfo
             {

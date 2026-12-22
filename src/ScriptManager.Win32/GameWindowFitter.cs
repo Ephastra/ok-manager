@@ -137,7 +137,9 @@ public sealed class GameWindowFitter
             fitted || (candidate.HasFrame && actual.HasValue) ? target : state.LastTarget,
             state.FrameAttempts + (candidate.HasFrame ? 1 : 0),
             fitted ? 0 : state.ConsecutiveFailures + 1,
-            candidate.HasFrame ? 0 : nowMs + RecoveryIntervalMs);
+            // A game may undo a successful resize after SetWindowPos returns.
+            // Allow one successful recovery per frame removal, even at minimum size.
+            candidate.HasFrame ? 0 : fitted ? long.MaxValue : nowMs + RecoveryIntervalMs);
         _attempts[candidate.Handle] = next;
         if (next.ConsecutiveFailures == MaxAttemptsPerWindow)
             _log(decision.ScriptId, $"窗口「{candidate.ProcessName}」连续调整失败 {MaxAttemptsPerWindow} 次，停止调整此窗口。");
@@ -191,12 +193,11 @@ public sealed class GameWindowFitter
         {
             if (!hasFrame)
             {
-                // #96: the full-monitor fit was undone between polls. The shell can
-                // report a released work area while the client still loses the strip.
-                // A successful smaller target no longer qualifies for fullscreen recovery.
-                if (string.Equals(matchedScriptId, "maaend", StringComparison.OrdinalIgnoreCase))
-                    return (MaaEndFit(Rectangle.Intersect(windowRect, workArea)) ?? monitor, matchedScriptId);
-                return (monitor, matchedScriptId);
+                // A measured fullscreen fit was undone between polls. Honor the
+                // observed clamp even if Explorer now reports the whole desktop.
+                var available = Rectangle.Intersect(windowRect, workArea);
+                var fallback = monitor.Width * 9 == monitor.Height * 16 ? Fit16By9(available) : null;
+                return (fallback ?? monitor, matchedScriptId);
             }
             return (ComputeFitTarget(windowRect, clientSize, monitor, workArea, hasFrame, isMaximized), matchedScriptId);
         }
@@ -208,7 +209,7 @@ public sealed class GameWindowFitter
     }
 
     // MaaEnd's Win32 checker requires at least 1280x720 and exactly 1280x720 after scaling.
-    private static Rectangle? MaaEndFit(Rectangle available)
+    private static Rectangle? Fit16By9(Rectangle available)
     {
         var scale = Math.Min(available.Width / 16, available.Height / 9);
         if (scale < 80) return null;
@@ -272,6 +273,8 @@ public sealed class GameWindowFitter
     {
         var label = candidate.ProcessName ?? "游戏";
         if (candidate.IsMaximized) ShowWindow(candidate.Handle, SW_RESTORE);
+        if (candidate.HasFrame && target == candidate.MonitorRect && target.Location == Point.Empty)
+            ChildSessionTaskbar.PrepareFullscreen(message => _log(scriptId, message));
 
         SetLastError(0);
         var newStyle = candidate.Style & ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
