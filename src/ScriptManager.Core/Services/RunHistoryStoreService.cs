@@ -9,8 +9,8 @@ namespace ScriptManager.Core.Services;
 
 /// <summary>
 /// Persists run history (queue runs and standalone runs) to <c>logs/reports/history.json</c>
-/// with 7-day retention matching <see cref="RunMonitor.MaxReportAge"/>, and discovers any legacy
-/// standalone <c>report.html</c> folders from the past 7 days that are not yet in history.json.
+/// with default retention matching <see cref="RunMonitor.MaxReportAge"/>, and discovers any legacy
+/// standalone <c>report.html</c> folders within the retention period that are not yet in history.json.
 /// </summary>
 public sealed partial class RunHistoryStoreService
 {
@@ -23,8 +23,12 @@ public sealed partial class RunHistoryStoreService
     private readonly AppPaths _paths;
     private readonly SemaphoreSlim _ioLock = new(1, 1);
 
-    public RunHistoryStoreService(AppPaths paths)
+    private readonly Func<int>? _retentionDays;
+    public int RetentionDays => _retentionDays?.Invoke() ?? (int)RunMonitor.MaxReportAge.TotalDays;
+
+    public RunHistoryStoreService(AppPaths paths, Func<int>? retentionDays = null)
     {
+        _retentionDays = retentionDays;
         _paths = paths;
     }
 
@@ -37,10 +41,10 @@ public sealed partial class RunHistoryStoreService
     public IReadOnlyList<RunHistoryEntry> Load(DateTimeOffset? now = null, TimeSpan? maxAge = null)
     {
         var current = now ?? DateTimeOffset.Now;
-        var cutoff = current - (maxAge ?? RunMonitor.MaxReportAge);
+        var cutoff = current - (maxAge ?? TimeSpan.FromDays(RetentionDays));
 
         var entries = ReadStoredEntries()
-            .Where(e => e.StartedAt >= cutoff)
+            .Where(e => IsRecent(e, cutoff))
             .ToList();
 
         var knownReportPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -64,18 +68,18 @@ public sealed partial class RunHistoryStoreService
     }
 
     /// <summary>
-    /// Appends a new run entry, prunes entries older than 7 days, and saves atomically.
+    /// Appends a new run entry, prunes entries outside the retention period, and saves atomically.
     /// </summary>
     public async Task AddAsync(RunHistoryEntry entry, DateTimeOffset? now = null, TimeSpan? maxAge = null)
     {
         var current = now ?? DateTimeOffset.Now;
-        var cutoff = current - (maxAge ?? RunMonitor.MaxReportAge);
+        var cutoff = current - (maxAge ?? TimeSpan.FromDays(RetentionDays));
 
         await _ioLock.WaitAsync().ConfigureAwait(false);
         try
         {
             var entries = ReadStoredEntries()
-                .Where(e => e.StartedAt >= cutoff)
+                .Where(e => IsRecent(e, cutoff))
                 .ToList();
 
             entries.RemoveAll(e => string.Equals(e.Id, entry.Id, StringComparison.OrdinalIgnoreCase));
@@ -96,7 +100,7 @@ public sealed partial class RunHistoryStoreService
     public void PruneExpired(DateTimeOffset? now = null, TimeSpan? maxAge = null)
     {
         var current = now ?? DateTimeOffset.Now;
-        var cutoff = current - (maxAge ?? RunMonitor.MaxReportAge);
+        var cutoff = current - (maxAge ?? TimeSpan.FromDays(RetentionDays));
 
         if (!File.Exists(HistoryFilePath))
             return;
@@ -105,7 +109,7 @@ public sealed partial class RunHistoryStoreService
         try
         {
             var entries = ReadStoredEntries();
-            var kept = entries.Where(e => e.StartedAt >= cutoff).OrderByDescending(e => e.StartedAt).ToList();
+            var kept = entries.Where(e => IsRecent(e, cutoff)).OrderByDescending(e => e.StartedAt).ToList();
             if (kept.Count != entries.Count)
             {
                 WriteStoredEntries(kept);
@@ -159,6 +163,10 @@ public sealed partial class RunHistoryStoreService
         if (totalIssues > 0) parts.Add($"发现 {totalIssues} 个问题");
         return (outcome, string.Join(" · ", parts));
     }
+
+    // Keep a queue together when its projects straddle the retention boundary.
+    private static bool IsRecent(RunHistoryEntry entry, DateTimeOffset cutoff) =>
+        entry.StartedAt >= cutoff || entry.Items.Any(item => item.StartedAt >= cutoff);
 
     private List<RunHistoryEntry> ReadStoredEntries()
     {

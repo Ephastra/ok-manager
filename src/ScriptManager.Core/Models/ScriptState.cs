@@ -152,6 +152,12 @@ public sealed class AppState : IJsonOnDeserialized
 
     /// <summary>Screenshot every run and write a report focused on stuck screens and errors.</summary>
     public bool RunReportEnabled { get; set; } = true;
+    public bool ExtendReportRetention { get; set; }
+    [JsonIgnore] public int ReportRetentionDays => ExtendReportRetention ? 90 : 7;
+
+    public DateTimeOffset? ClearedProgressAt { get; set; }
+    public List<CompletedQueueTask> ClearedQueueTasks { get; set; } = [];
+
 
     /// <summary>Seconds between run report screenshots.</summary>
     public int RunReportIntervalSeconds { get; set; } = 15;
@@ -172,7 +178,7 @@ public sealed class AppState : IJsonOnDeserialized
     public RunMonitorOptions? GetRunMonitorOptions() => RunReportEnabled
         ? new RunMonitorOptions(
             TimeSpan.FromSeconds(Math.Clamp(RunReportIntervalSeconds, 3, 600)),
-            TimeSpan.FromMinutes(Math.Clamp(RunReportStuckMinutes, 1, 120)))
+            TimeSpan.FromMinutes(Math.Clamp(RunReportStuckMinutes, 1, 120)), RetentionDays: ReportRetentionDays)
         : null;
 
     /// <summary>OK-Manager version of the previous start, to announce an update once. Null on first run.</summary>
@@ -233,6 +239,9 @@ public sealed class AppState : IJsonOnDeserialized
         ShutdownAfterQueue = false;
         CloseWindowAction = source.CloseWindowAction;
         RunReportEnabled = source.RunReportEnabled;
+        ExtendReportRetention = source.ExtendReportRetention;
+        ClearedProgressAt = source.ClearedProgressAt;
+        ClearedQueueTasks = [.. source.ClearedQueueTasks];
         RunReportIntervalSeconds = source.RunReportIntervalSeconds;
         RunReportStuckMinutes = source.RunReportStuckMinutes;
         DailyResetHour = Math.Clamp(source.DailyResetHour, 0, 23);
@@ -332,3 +341,6 @@ public sealed record InstallProgressReport(
     long TotalBytes = 0,
     string? Detail = null,
     bool IsDownloading = false);
+
+/// <summary>Minimal queue marker retained after deleting reports. No paths, logs or screenshots.</summary>
+public sealed record CompletedQueueTask(string ScriptId, string? TaskName, string? March7thAccountKey);

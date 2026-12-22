@@ -232,8 +232,11 @@ public sealed class ScriptExecutionCoordinator
             var issues = monitor.Issues;
             var summary = issues.Count == 0 ? "未发现问题" : $"发现 {issues.Count} 个问题";
             _logs.LogInfo(manifest.Id, $"运行报告（{summary}）: {path}", RunMonitor.LogSource);
-            RunMonitor.PruneOldReports(_paths!, manifest.Id, _reportOptions?.Invoke()?.KeepReports ?? 20);
-            RunMonitor.DeleteExpiredReports(_paths!);
+            if (_reportOptions?.Invoke() is { } options)
+            {
+                RunMonitor.PruneOldReports(_paths!, manifest.Id, options.KeepReports);
+                RunMonitor.DeleteExpiredReports(_paths!, maxAge: TimeSpan.FromDays(options.RetentionDays));
+            }
             return result with { ReportPath = path, IssueCount = issues.Count };
         }
         catch (Exception ex)

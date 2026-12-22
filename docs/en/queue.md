@@ -69,4 +69,6 @@ The "Emulators" page detects MuMu Player and LDPlayer instances. Click "Scan & R
 
 ## Run reports
 
-Each run can produce a report with screenshots that marks frozen screens, stalled logs, and errors. The "Reports" page keeps the last 7 days. You can turn reports off in "Settings".
+Each run can produce a report with screenshots that marks frozen screens, stalled logs, and errors. Reports keeps 7 days of history by default. Settings can extend this to 90 days. Each project keeps up to 20 reports with screenshots.
+
+After running tasks finish, use “Clean up reports” to remove all reports or those older than 3 days, 7 days or one calendar month. Confirmation permanently removes matching history and screenshots. Completed scheduled tasks still count for the day.

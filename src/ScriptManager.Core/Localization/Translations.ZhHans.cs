@@ -332,13 +332,24 @@ internal static partial class Translations
         ["Close_StopAndExit"] = "停止并退出",
 
         // Reports
+        ["Reports_CleanMenu"] = "清理报告 ▾",
+        ["Reports_Clean"] = "清理报告",
+        ["Reports_All"] = "清理全部报告",
+        ["Reports_ThreeDays"] = "清理 3 天前的报告",
+        ["Reports_SevenDays"] = "清理 7 天前的报告",
+        ["Reports_OneMonth"] = "清理 1 个月前的报告",
+        ["Reports_Confirm"] = "确认要{0}吗？对应的运行记录、报告和截图将永久删除。当天已完成的定时任务不会重置。",
+        ["Reports_Busy"] = "任务运行中，请在结束后清理报告。",
+        ["Reports_CleanResult"] = "已清理 {0} 条记录、{1} 个报告文件夹，{2} 个文件夹清理失败。",
+        ["Reports_CleanError"] = "清理报告失败：{0}",
         ["Reports_Title"] = "运行报告",
         ["Reports_OpenFolder"] = "打开报告目录",
-        ["Reports_EmptyTitle"] = "最近 7 天还没有运行记录",
+        ["Settings_ExtendReports"] = "将运行记录保留期从 7 天延长至 90 天（每个项目最多 20 份报告）",
+        ["Reports_EmptyTitle"] = "暂无运行记录",
         ["Reports_EmptyHint"] = "在「项目管理」中运行单个项目或执行队列后，这里会按日汇总每次运行结果并支持展开查看各项目报告。",
         ["Reports_ViewReport"] = "查看报告",
-        ["Reports_SubtitleEmpty"] = "每天 {0} 刷新日期，保留最近 7 天的运行记录，运行后可在此查看每次运行的汇总与各项目报告。",
-        ["Reports_SubtitleCount"] = "最近 7 天共 {0} 次运行（每天 {1} 刷新日期），点击任意一次运行可展开查看各项目报告。",
+        ["Reports_SubtitleEmpty"] = "每天 {0} 刷新日期，保留最近 {1} 天的运行记录，运行后可在此查看每次运行的汇总与各项目报告。",
+        ["Reports_SubtitleCount"] = "最近 {2} 天共 {0} 次运行（每天 {1} 刷新日期），点击任意一次运行可展开查看各项目报告。",
         ["Reports_Expand"] = "展开详情",
         ["Reports_Collapse"] = "收起",
         ["Reports_QueueRun"] = "队列运行",

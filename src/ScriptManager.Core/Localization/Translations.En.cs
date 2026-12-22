@@ -332,13 +332,24 @@ internal static partial class Translations
         ["Close_StopAndExit"] = "Stop & Exit",
 
         // Reports
+        ["Reports_CleanMenu"] = "Clean up reports ▾",
+        ["Reports_Clean"] = "Delete reports",
+        ["Reports_All"] = "Delete all reports",
+        ["Reports_ThreeDays"] = "Older than 3 days",
+        ["Reports_SevenDays"] = "Older than 7 days",
+        ["Reports_OneMonth"] = "Older than 1 month",
+        ["Reports_Confirm"] = "{0} — Permanently remove matching history, reports and screenshots? Completed scheduled tasks for today stay completed.",
+        ["Reports_Busy"] = "Wait for running tasks to finish before clearing reports.",
+        ["Reports_CleanResult"] = "Removed {0} history entries and {1} report folders. Failed folders: {2}.",
+        ["Reports_CleanError"] = "Report cleanup failed: {0}",
         ["Reports_Title"] = "Run Reports",
         ["Reports_OpenFolder"] = "Open Reports Folder",
-        ["Reports_EmptyTitle"] = "No runs in the last 7 days",
+        ["Settings_ExtendReports"] = "Keep history for 90 days instead of 7 (up to 20 reports per project)",
+        ["Reports_EmptyTitle"] = "No runs yet",
         ["Reports_EmptyHint"] = "After running a project or queue from Projects, daily summaries and individual project reports will appear here.",
         ["Reports_ViewReport"] = "View Report",
-        ["Reports_SubtitleEmpty"] = "Day resets at {0} daily. Keeps the last 7 days of run history and reports.",
-        ["Reports_SubtitleCount"] = "{0} run(s) in the last 7 days (day resets at {1}). Click a run to expand project reports.",
+        ["Reports_SubtitleEmpty"] = "Day resets at {0} daily. Keeps the last {1} days of run history and reports.",
+        ["Reports_SubtitleCount"] = "{0} run(s) in the last {2} days (day resets at {1}). Click a run to expand project reports.",
         ["Reports_Expand"] = "Expand",
         ["Reports_Collapse"] = "Collapse",
         ["Reports_QueueRun"] = "Queue Run",

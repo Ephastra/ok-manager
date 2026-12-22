@@ -81,6 +81,29 @@ public static class DailyResetSchedule
         return latest;
     }
 
+    public static Dictionary<string, RunHistoryItem> GetQueueProgress(
+        IEnumerable<RunHistoryEntry> entries, DateOnly day, AppState state)
+    {
+        var cleared = state.ClearedProgressAt;
+        var hasSnapshot = cleared.HasValue && GetLogicalDate(cleared.Value, state.DailyResetHour) == day;
+        // A locked report may keep an older entry in history. Only newer runs override the snapshot.
+        var latest = GetLatestItemPerScriptForDay(entries.Where(e => e.IsQueueRun &&
+            (!hasSnapshot || e.StartedAt >= cleared)), day, state.DailyResetHour);
+        if (hasSnapshot)
+        {
+            foreach (var task in state.ClearedQueueTasks)
+            {
+                // Any run after cleanup supersedes the saved marker, even on failure.
+                latest.TryAdd(task.ScriptId, new RunHistoryItem
+                {
+                    ScriptId = task.ScriptId, TaskName = task.TaskName, March7thAccountKey = task.March7thAccountKey,
+                    Status = RunHistoryItemStatus.Succeeded
+                });
+            }
+        }
+        return latest;
+    }
+
     private static bool IsNewer(RunHistoryItem candidate, RunHistoryItem existing)
     {
         var cmpEnd = candidate.EndedAt.CompareTo(existing.EndedAt);

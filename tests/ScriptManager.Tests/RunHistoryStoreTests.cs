@@ -19,6 +19,181 @@ public sealed class RunHistoryStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task CleanupKeepsQueueWithProjectStartingAtCutoff()
+    {
+        var now = DateTimeOffset.Now;
+        var start = now.AddDays(-3);
+        var dir = RunMonitor.NewReportDirectory(_paths, "test", start);
+        Directory.CreateDirectory(dir);
+        var report = Path.Combine(dir, "report.html");
+        File.WriteAllText(report, "ok");
+        await _store.AddAsync(new RunHistoryEntry
+        {
+            IsQueueRun = true, StartedAt = start.AddHours(-1),
+            Items = [new() { ScriptId = "test", StartedAt = start, ReportPath = report }]
+        }, now);
+        Assert.Equal((0, 0, 0), await _store.CleanAsync(ReportRange.ThreeDays, now));
+        Assert.True(Assert.Single(_store.Load(now)).IsQueueRun);
+        Assert.True(File.Exists(report));
+    }
+
+    [Fact]
+    public async Task PartialCleanupCannotRestoreAnOlderQueueResult()
+    {
+        var now = new DateTimeOffset(DateTime.Today.AddHours(12));
+        var day = DailyResetSchedule.GetLogicalDate(now);
+        var dir = RunMonitor.NewReportDirectory(_paths, "test", now);
+        Directory.CreateDirectory(dir);
+        var report = Path.Combine(dir, "report.html");
+        using var locked = File.Create(report);
+        foreach (var status in new[] { RunHistoryItemStatus.Failed, RunHistoryItemStatus.Succeeded })
+        {
+            await _store.AddAsync(new RunHistoryEntry
+            {
+                IsQueueRun = true, StartedAt = now, EndedAt = now,
+                Items = [new() { ScriptId = "test", StartedAt = now, EndedAt = now, Status = status,
+                    ReportPath = status == RunHistoryItemStatus.Failed ? report : null }]
+            }, now);
+            now = now.AddSeconds(1);
+        }
+        var state = new AppState { ClearedProgressAt = now, ClearedQueueTasks = [new("test", null, null)] };
+        Assert.Equal((1, 0, 1), await _store.CleanAsync(ReportRange.All, now));
+        Assert.Equal(RunHistoryItemStatus.Succeeded, DailyResetSchedule.GetQueueProgress(_store.Load(now), day, state)["test"].Status);
+    }
+
+    [Fact]
+    public void ClearedQueueProgressPreservesTaskAndAccountOnlyForTodayUntilNextRun()
+    {
+        var now = DateTimeOffset.Now;
+        var day = DailyResetSchedule.GetLogicalDate(now);
+        var state = new AppState { ClearedProgressAt = now, ClearedQueueTasks = [new("demo", "daily", "account")] };
+        var task = DailyResetSchedule.GetQueueProgress([], day, state)["demo"];
+        Assert.Equal(("daily", "account", RunHistoryItemStatus.Succeeded),
+            (task.TaskName, task.March7thAccountKey, task.Status));
+        Assert.Empty(DailyResetSchedule.GetQueueProgress([], day.AddDays(1), state));
+        var retry = new RunHistoryEntry
+        {
+            IsQueueRun = true, StartedAt = now,
+            Items = [new() { ScriptId = "demo", Status = RunHistoryItemStatus.Failed }]
+        };
+        Assert.Equal(RunHistoryItemStatus.Failed, DailyResetSchedule.GetQueueProgress([retry], day, state)["demo"].Status);
+    }
+
+    [Fact]
+    public async Task ScheduledRunDuringClearAllWaitsAndKeepsItsHistoryAndReport()
+    {
+        var now = DateTimeOffset.Now;
+        var directory = RunMonitor.NewReportDirectory(_paths, "scheduled", now.LocalDateTime);
+        var report = Path.Combine(directory, "report.html");
+        async Task ScheduledRun()
+        {
+            using var run = await _store.EnterRunAsync();
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(report, "new");
+            await _store.AddAsync(new RunHistoryEntry
+            {
+                IsQueueRun = true, StartedAt = now,
+                Items = [new() { ScriptId = "scheduled", ReportPath = report }]
+            });
+        }
+
+        await _store.AddAsync(new RunHistoryEntry { StartedAt = now.AddHours(-1) });
+        Task scheduled;
+        using (var cleanup = _store.TryBeginCleanup())
+        {
+            Assert.NotNull(cleanup);
+            scheduled = ScheduledRun(); // After the progress snapshot, before background deletion.
+            Assert.False(scheduled.IsCompleted);
+            Assert.False(File.Exists(report));
+            Assert.Equal(1, (await _store.CleanAsync(ReportRange.All, now)).Entries);
+            Assert.False(scheduled.IsCompleted);
+        }
+        await scheduled.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal("new", File.ReadAllText(report));
+        Assert.Equal(report, Assert.Single(Assert.Single(_store.Load()).Items).ReportPath);
+    }
+
+    [Fact]
+    public async Task CleanupDeclinedUntilAllConcurrentRunsFinishSaving()
+    {
+        using (var first = await _store.EnterRunAsync())
+        {
+            using (var second = await _store.EnterRunAsync())
+                Assert.Null(_store.TryBeginCleanup());
+            Assert.Null(_store.TryBeginCleanup());
+        }
+        using var cleanup = _store.TryBeginCleanup();
+        Assert.NotNull(cleanup);
+        Assert.Null(_store.TryBeginCleanup());
+    }
+
+    [Theory]
+    [InlineData(ReportRange.All, 0)]
+    [InlineData(ReportRange.ThreeDays, 2)]
+    [InlineData(ReportRange.SevenDays, 3)]
+    [InlineData(ReportRange.OneMonth, 4)]
+    public async Task CleanupHandlesCalendarBoundariesAndOrphanReports(ReportRange range, int kept)
+    {
+        var now = new DateTimeOffset(new DateTime(2026, 3, 31, 12, 0, 0, DateTimeKind.Local));
+        var root = RunMonitor.ReportsRoot(_paths);
+        foreach (var days in new[] { 0, 3, 7, 31, 32 })
+        {
+            var start = now.AddDays(-days).LocalDateTime;
+            var path = RunMonitor.NewReportDirectory(_paths, "test", start);
+            Directory.CreateDirectory(Path.Combine(path, "frames"));
+            var report = Path.Combine(path, "report.html");
+            File.WriteAllText(report, "test");
+            await _store.AddAsync(new RunHistoryEntry
+            {
+                StartedAt = start,
+                Items = [new() { ReportPath = report }]
+            }, now, TimeSpan.FromDays(60));
+        }
+        var orphan = RunMonitor.NewReportDirectory(_paths, "old", now.AddDays(-50));
+        Directory.CreateDirectory(orphan);
+        File.WriteAllText(Path.Combine(orphan, "report.html"), "");
+        var unrelated = Directory.CreateDirectory(Path.Combine(root, "notes"));
+        File.WriteAllText(Path.Combine(unrelated.FullName, "report.html"), "");
+        var result = await _store.CleanAsync(range, now);
+        Assert.Equal((5 - kept, 6 - kept, 0), result);
+        Assert.Equal(kept, _store.Load(now, TimeSpan.FromDays(60)).Count);
+        Assert.True(Directory.Exists(unrelated.FullName));
+        Assert.False(Directory.Exists(orphan));
+        Assert.Equal((0, 0, 0), await _store.CleanAsync(range, now));
+    }
+
+    [Fact]
+    public async Task CleanupDoesNotFollowPathsOutsideReports()
+    {
+        var file = Path.Combine(_tempRoot, "report.html");
+        File.WriteAllText(file, "keep");
+        var now = DateTimeOffset.Now;
+        await _store.AddAsync(new RunHistoryEntry
+        {
+            StartedAt = now,
+            Items = [new() { ReportPath = file }]
+        }, now);
+        Assert.Equal((1, 0, 0), await _store.CleanAsync(ReportRange.All, now));
+        Assert.True(File.Exists(file));
+    }
+
+    [Fact]
+    public async Task ExtendedHistoryAllowsCleanupAfterOneCalendarMonth()
+    {
+        var state = new AppState { ExtendReportRetention = true };
+        var store = new RunHistoryStoreService(_paths, () => state.ReportRetentionDays);
+        Assert.Equal(90, state.GetRunMonitorOptions()!.RetentionDays);
+        var now = DateTimeOffset.Now;
+        foreach (var days in new[] { 92, 60, 20, 1 })
+            await store.AddAsync(new RunHistoryEntry { StartedAt = now.AddDays(-days) }, now);
+        Assert.Equal(3, store.Load(now).Count);
+        Assert.Equal((1, 0, 0), await store.CleanAsync(ReportRange.OneMonth, now));
+        Assert.Equal(2, store.Load(now).Count);
+        state.ExtendReportRetention = false;
+        Assert.Single(store.Load(now));
+    }
+
+    [Fact]
     public async Task AddAndLoad_RetainsOnlyLast7Days_OrderedNewestFirst()
     {
         var now = new DateTimeOffset(2026, 12, 2, 12, 0, 0, TimeSpan.FromHours(8));

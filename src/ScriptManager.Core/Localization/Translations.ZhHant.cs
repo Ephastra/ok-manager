@@ -332,13 +332,24 @@ internal static partial class Translations
         ["Close_StopAndExit"] = "停止並結束",
 
         // Reports
+        ["Reports_CleanMenu"] = "清理報告 ▾",
+        ["Reports_Clean"] = "清理報告",
+        ["Reports_All"] = "清理全部報告",
+        ["Reports_ThreeDays"] = "清理 3 天前的報告",
+        ["Reports_SevenDays"] = "清理 7 天前的報告",
+        ["Reports_OneMonth"] = "清理 1 個月前的報告",
+        ["Reports_Confirm"] = "確認要{0}嗎？對應的執行記錄、報告和截圖將永久刪除。當天已完成的排程任務不會重設。",
+        ["Reports_Busy"] = "任務執行中，請在結束後清理報告。",
+        ["Reports_CleanResult"] = "已清理 {0} 筆記錄、{1} 個報告資料夾，{2} 個資料夾清理失敗。",
+        ["Reports_CleanError"] = "清理報告失敗：{0}",
         ["Reports_Title"] = "執行報告",
         ["Reports_OpenFolder"] = "開啟報告資料夾",
-        ["Reports_EmptyTitle"] = "最近 7 天還沒有執行記錄",
+        ["Settings_ExtendReports"] = "將執行記錄保留期從 7 天延長至 90 天（每個專案最多 20 份報告）",
+        ["Reports_EmptyTitle"] = "暫無執行記錄",
         ["Reports_EmptyHint"] = "在「專案管理」中執行單個專案或執行佇列後，這裡會按日彙總每次執行結果並支援展開查看各專案報告。",
         ["Reports_ViewReport"] = "查看報告",
-        ["Reports_SubtitleEmpty"] = "每天 {0} 重新整理日期，保留最近 7 天的執行記錄，執行後可在此查看每次執行的彙總與各專案報告。",
-        ["Reports_SubtitleCount"] = "最近 7 天共 {0} 次執行（每天 {1} 重新整理日期），點擊任意一次執行可展開查看各專案報告。",
+        ["Reports_SubtitleEmpty"] = "每天 {0} 重新整理日期，保留最近 {1} 天的執行記錄，執行後可在此查看每次執行的彙總與各專案報告。",
+        ["Reports_SubtitleCount"] = "最近 {2} 天共 {0} 次執行（每天 {1} 重新整理日期），點擊任意一次執行可展開查看各專案報告。",
         ["Reports_Expand"] = "展開詳情",
         ["Reports_Collapse"] = "收合",
         ["Reports_QueueRun"] = "佇列執行",
