@@ -130,7 +130,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             _logHub);
         NotificationsVm = new NotificationsViewModel(StateStore, AppState, _notificationService);
         SchedulingVm = new SchedulingViewModel(StateStore, AppState, PowerCountdownVm);
-        Workflows = new WorkflowWorkspace(Paths.BaseDirectory, ScriptsVm, SchedulingVm, AppState.DailyResetHour,
+        SettingsVm.Startup = SchedulingVm;
+        Workflows = new WorkflowWorkspace(Paths.BaseDirectory, ScriptsVm, AppState.DailyResetHour,
             () => _disposed || QueueVm.IsSingleRunActive || QueueVm.IsQueueRunning,
             message => { StatusBarText = message; _logHub.LogInfo("system", message, "任务计划"); },
             (block, token) => block.Kind == ScriptManager.Core.Workflows.WorkflowBlockKind.Project

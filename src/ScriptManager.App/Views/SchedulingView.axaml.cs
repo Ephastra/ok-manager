@@ -116,7 +116,7 @@ public partial class SchedulingView : UserControl
         Search.Text = "";
         Select(plan);
         W.Save();
-        EditPlan(plan);
+        Rename(plan);
     }
     private void RenderPlans()
     {
@@ -178,6 +178,33 @@ public partial class SchedulingView : UserControl
         catch (Exception ex) { if (_plan == plan) Message(ex.Message); }
         finally { OnUpdated(); }
     }
+    private void Rename(WorkflowPlan plan)
+    {
+        if (Toolbar.Children.FirstOrDefault() is not Grid row || row.Children[0] is TextBox) return;
+        var workspace = W;
+        var original = row.Children[0];
+        var box = new TextBox { Text = plan.Name, HorizontalAlignment = HorizontalAlignment.Stretch };
+        row.Children[0] = box;
+        void Finish(bool save)
+        {
+            if (row.Children[0] != box) return;
+            if (save && !string.IsNullOrWhiteSpace(box.Text))
+            {
+                plan.Name = box.Text.Trim(); ((TextBlock)((Button)original).Content!).Text = plan.Name;
+                workspace.Save();
+                if (_workspace == workspace) RenderPlans();
+            }
+            if (_attached) row.Children[0] = original;
+        }
+        box.LostFocus += (_, _) => Finish(true);
+        box.KeyDown += (_, e) =>
+        {
+            if (e.Key is not (Key.Enter or Key.Escape)) return;
+            e.Handled = true; Finish(e.Key == Key.Enter);
+        };
+        Dispatcher.UIThread.Post(() => { box.Focus(); box.SelectAll(); });
+    }
+
     private void RenderFlow()
     {
         Toolbar.Children.Clear(); Flow.Children.Clear(); Footer.Children.Clear(); _statuses.Clear(); _run = null;
@@ -190,8 +217,10 @@ public partial class SchedulingView : UserControl
         }
         _run = Btn("", () => _ = Run(p)); _run.Classes.Add("accent");
         var title = Text(p.Name); title.MaxLines = 1; title.TextTrimming = TextTrimming.CharacterEllipsis; title.FontSize = 20; title.FontWeight = FontWeight.SemiBold;
-        Toolbar.Children.Add(Row("*,Auto,Auto", Line(title, () => EditPlan(p)), _run, Btn("⋯", () => EditPlan(p), T("计划设置与复制", "Settings and duplicate", "計畫設定與複製"))));
-        InsertEditor(p);
+        var copy = Btn(T("复制", "Copy", "複製"), () => Create(p)); copy.Classes.Add("secondary");
+        var heading = Line(title, () => Rename(p));
+        ToolTip.SetTip(heading, T("点击重命名", "Click to rename", "點擊重新命名"));
+        Toolbar.Children.Add(Row("*,Auto,Auto,Auto", heading, _run, copy, DeletePlanButton(p)));
         RenderTrigger(p);
         Flow.Children.Add(new Separator { Margin = new Thickness(0,8) });
         Flow.Children.Add(Text(T("执行流程", "Actions", "執行流程")));

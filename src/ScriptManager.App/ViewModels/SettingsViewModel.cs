@@ -27,6 +27,7 @@ public sealed record GameGpuOption(string Mode, string Label)
 /// <summary>Global settings page: language, theme, run reports, daily reset hour, and the MirrorChyan CDK shared by all projects.</summary>
 public partial class SettingsViewModel : ViewModelBase
 {
+    public SchedulingViewModel? Startup { get; internal set; }
     private readonly StateStoreService _stateStore;
     private readonly AppState _appState;
     private readonly AppUpdateService _updateService;

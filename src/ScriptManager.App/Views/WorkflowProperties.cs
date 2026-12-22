@@ -64,27 +64,24 @@ public partial class SchedulingView
         };
         return list;
     }
-    private void DeleteButton(string caption, Action remove)
+    private Button DeletePlanButton(WorkflowPlan p)
     {
-        var confirm = Btn(T("确认删除", "Confirm deletion", "確認刪除"), remove);
-        confirm.IsVisible = false;
-        Add(Btn(caption, () => confirm.IsVisible = !confirm.IsVisible)); Add(confirm);
-    }
-    private void EditPlan(WorkflowPlan p)
-    {
-        if (!OpenEditor(T("计划设置", "Workflow settings", "計畫設定"), p)) return;
-        Input(T("名称", "Name", "名稱"), p.Name, v => p.Name = v, true);
-        if (p.Triggers.Any(t => t.Kind == WorkflowTriggerKind.Idle))
-            Toggle(T("每天一次", "Once per day", "每天一次"), p.OncePerDay, v => p.OncePerDay = v);
-        Toggle(T("随 Windows 登录启动管家", "Start manager at login", "隨 Windows 登入啟動管家"), W.AutoStartWithWindows, v => W.AutoStartWithWindows = v);
-        Add(Btn(T("复制计划", "Duplicate workflow", "複製計畫"), () => Create(p)));
-        DeleteButton(T("删除计划", "Delete workflow", "刪除計畫"), () =>
+        var confirm = false;
+        var button = Btn(T("删除", "Delete", "刪除"), () => { });
+        button.Classes.Add("danger");
+        button.Click += (_, _) =>
         {
             if (W.IsRunning(p.Id)) { Message(T("请先停止计划", "Stop the workflow first", "請先停止計畫")); return; }
             var parent = W.Plans.FirstOrDefault(x => x != p && Calls(x.Blocks, p.Id));
             if (parent != null) { Message(T("被引用：", "Referenced by: ", "被引用：") + parent.Name); return; }
+            if (!confirm)
+            {
+                confirm = true; button.Content = T("确认删除", "Confirm", "確認刪除");
+                button.Classes.Remove("danger"); button.Classes.Add("remove"); return;
+            }
             W.Plans.Remove(p); Select(W.Plans.FirstOrDefault()); W.Save();
-        });
+        };
+        return button;
     }
     private static bool Calls(IEnumerable<WorkflowBlock> blocks, string id) => blocks.Any(b =>
         b.Kind == WorkflowBlockKind.CallPlan && b.TargetPlanId == id || Calls(b.Children, id));
@@ -148,6 +145,9 @@ public partial class SchedulingView
                 trigger.IdleMinutes = (int)n; W.Save(); RenderPlans();
             };
             row.Children.Add(minutes); row.Children.Add(Text(T("分钟", "min", "分鐘")));
+            var once = new CheckBox { Content = T("每天一次", "Once per day", "每天一次"), IsChecked = plan.OncePerDay };
+            once.Click += (_, _) => { plan.OncePerDay = once.IsChecked == true; W.Save(); };
+            row.Children.Add(once);
         }
     }
 }

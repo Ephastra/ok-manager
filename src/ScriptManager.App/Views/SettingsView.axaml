@@ -42,6 +42,16 @@
                 </Grid>
             </Border>
 
+            <Border Classes="card">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <TextBlock Text="{Binding [Settings_AutoStartTitle], Source={x:Static loc:Loc.Instance}}"
+                               Classes="section-title" VerticalAlignment="Center" />
+                    <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" MinWidth="0"
+                                  AutomationProperties.Name="{Binding [Settings_AutoStartTitle], Source={x:Static loc:Loc.Instance}}"
+                                  IsChecked="{Binding Startup.AutoStartWithWindows, Mode=TwoWay}" />
+                </Grid>
+            </Border>
+
             <!-- 运行报告 -->
             <Border Classes="card">
                 <StackPanel Spacing="12">

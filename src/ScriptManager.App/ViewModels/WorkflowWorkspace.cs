@@ -13,7 +13,6 @@ public sealed class WorkflowWorkspace : ViewModelBase
     private readonly Func<WorkflowBlock,CancellationToken,Task<WorkflowResult>> _execute;
     private static bool IsTerminal(WorkflowBlock block) => block.Kind is WorkflowBlockKind.Exit or WorkflowBlockKind.Shutdown
         or WorkflowBlockKind.Restart or WorkflowBlockKind.Sleep or WorkflowBlockKind.Hibernate;
-    private readonly SchedulingViewModel _settings;
     private readonly Func<bool> _busy;
     private readonly Action<string> _log;
     private readonly Dictionary<string, CancellationTokenSource> _runs = [];
@@ -29,13 +28,11 @@ public sealed class WorkflowWorkspace : ViewModelBase
     public bool IsRunning(string id) => _runs.ContainsKey(id);
     public string Status(string id) => _status.GetValueOrDefault(id, "");
     public string BlockStatus(string id, string block) => _steps.GetValueOrDefault((id, block), "");
-    public bool AutoStartWithWindows { get => _settings.AutoStartWithWindows; set => _settings.AutoStartWithWindows = value; }
 
-    internal WorkflowWorkspace(string root, ScriptsViewModel scripts, SchedulingViewModel settings, int resetHour,
+    internal WorkflowWorkspace(string root, ScriptsViewModel scripts, int resetHour,
         Func<bool> busy, Action<string> log, Func<WorkflowBlock,CancellationToken,Task<WorkflowResult>> execute)
     {
         Scripts = scripts;
-        _settings = settings;
         _busy = busy;
         _log = log;
         _store = new(Path.Combine(root, "workflows"));
