@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <PlatformTarget>x64</PlatformTarget>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -22,6 +22,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\ScriptManager.Agent\ScriptManager.Agent.csproj" />
     <ProjectReference Include="..\..\src\ScriptManager.App\ScriptManager.App.csproj" />
     <ProjectReference Include="..\..\src\ScriptManager.Core\ScriptManager.Core.csproj" />
     <ProjectReference Include="..\..\src\ScriptManager.Win32\ScriptManager.Win32.csproj" />
