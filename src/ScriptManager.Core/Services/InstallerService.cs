@@ -235,6 +235,12 @@ public sealed class InstallerService : IDisposable
                     cancellationToken).ConfigureAwait(false);
                 break;
 
+            case InstallerType.PortableExecutable:
+                Directory.CreateDirectory(installDir);
+                File.Copy(packagePath, SafeCombine(Path.GetFullPath(installDir), manifest.Executable), overwrite: true);
+                progress?.Report(new InstallProgressReport("Copied", 95));
+                break;
+
             case InstallerType.Executable:
                 if (string.IsNullOrWhiteSpace(manifest.Source.SilentArgs) &&
                     manifest.GetExecutableCandidates().Any(exe =>
@@ -280,6 +286,11 @@ public sealed class InstallerService : IDisposable
 
     public static InstallerType ResolveInstallerType(InstallerType configured, string packagePath, PackageFormat detected)
     {
+        // A portable download must never fall through to running an installer.
+        if (configured == InstallerType.PortableExecutable)
+            return detected == PackageFormat.Executable ? configured
+                : throw new InvalidDataException("Expected a standalone executable.");
+
         if (PackageFormatDetector.InstallerTypeFor(detected) is { } fromContent)
         {
             if (configured == InstallerType.Auto || Family(configured) != Family(fromContent))

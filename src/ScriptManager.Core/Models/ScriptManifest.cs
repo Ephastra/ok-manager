@@ -49,7 +49,9 @@ public enum InstallerType
     InnoSetup,
     Nsis,
     Msi,
-    Executable
+    Executable,
+    // Copy a versioned standalone binary to the catalog launcher path without executing it.
+    PortableExecutable
 }
 
 public sealed class DownloadSource

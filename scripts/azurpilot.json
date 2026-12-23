@@ -1,0 +1,43 @@
+{
+  "id": "azurpilot",
+  "name": "AzurPilot（碧蓝航线自动化）",
+  "description": "基于 ALAS 的碧蓝航线自动化脚本，通过安卓模拟器运行。请先在项目卡片中选择一个或多个模拟器实例。点击「打开界面」进入 AzurPilot 启动器，首次启动会下载运行环境，并在其中完成模拟器、任务与调度配置；队列中运行 ap 实例所有到期的任务，全部完成后自动结束。运行队列前请先关闭图形界面中的调度器。",
+  "nameI18n": {
+    "en": "AzurPilot (Azur Lane automation)",
+    "zh-Hant": "AzurPilot（碧藍航線自動化）"
+  },
+  "descriptionI18n": {
+    "en": "ALAS-based Azur Lane automation script running through an Android emulator. Select one or more emulator instances on the project card before running tasks. Open launches the AzurPilot launcher, which downloads its runtime on first start; configure the emulator, tasks and scheduling there. The queue runs every due task of the ap instance and ends once they are all done. Stop the scheduler in the GUI before running the queue.",
+    "zh-Hant": "基於 ALAS 的碧藍航線自動化腳本，透過安卓模擬器執行。請先在專案卡片中選擇一個或多個模擬器實例。點擊「開啟介面」進入 AzurPilot 啟動器，首次啟動會下載執行環境，並在其中完成模擬器、任務與排程設定；佇列中執行 ap 實例所有到期的任務，全部完成後自動結束。執行佇列前請先關閉圖形介面中的排程器。"
+  },
+  "category": "游戏自动化",
+  "icon": "icons/azurpilot.png",
+  "homepageUrl": "https://github.com/wess09/AzurPilot",
+  "sources": [
+    {
+      "type": "GitHubRelease",
+      "repo": "wess09/AzurPilotLauncher",
+      "assetPattern": "azurpilot-windows-x86_64-*.exe",
+      "includePrereleases": false,
+      "installerType": "PortableExecutable"
+    }
+  ],
+  "installDirectory": "installed/azurpilot",
+  "executable": "AzurPilot.exe",
+  "alternateExecutables": [
+    "alas-launcher.exe"
+  ],
+  "arguments": "",
+  "queueExecutable": ".venv/Scripts/python.exe",
+  "queueArguments": "-u alas.py",
+  "queueCompletionPattern": "(?:Wait until|等待直到) \\d{4}-\\d{2}-\\d{2}",
+  "workingDirectory": ".",
+  "outputEncoding": "utf-8",
+  "appAdapter": "Alas",
+  "supportsDesktop": false,
+  "supportsEmulator": true,
+  "desktopTargetEnabledByDefault": false,
+  "requiresAdmin": false,
+  "supportsChildSession": false,
+  "defaultSessionMode": "MainDesktop"
+}
