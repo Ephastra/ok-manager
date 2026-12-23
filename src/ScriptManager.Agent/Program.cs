@@ -69,7 +69,10 @@ internal static class Program
                         LogSource = "ChildAgent",
                         Message = message
                     }),
-                    fitUnknownOversizedWindows: true);
+                    fitUnknownOversizedWindows: true)
+                {
+                    PrepareFullscreen = ChildSessionTaskbar.PrepareFullscreen
+                };
                 _ = Task.Run(() => sessionFitter.RunAsync(TimeSpan.FromSeconds(2), cts.Token), cts.Token);
                 _ = Task.Run(() => ChildSessionTaskbar.RunAsync(
                     TimeSpan.FromSeconds(3),
@@ -215,8 +218,11 @@ internal static class Program
         return 0;
     }
 
-    private static async Task StartScriptAsync(AgentMessage request, CancellationToken agentToken)
+    internal static async Task StartScriptAsync(AgentMessage request, CancellationToken agentToken,
+        Func<CancellationToken, Task<bool>>? waitForDesktop = null, Func<AgentMessage, Task>? send = null)
     {
+        send ??= message => SendAsync(message);
+        waitForDesktop ??= InteractiveDesktop.WaitAsync;
         var scriptId = request.ScriptId ?? "unknown";
         var executable = request.Executable ?? string.Empty;
         var arguments = request.Arguments ?? string.Empty;
@@ -226,7 +232,7 @@ internal static class Program
 
         if (!File.Exists(executable))
         {
-            await SendAsync(new AgentMessage
+            await send(new AgentMessage
             {
                 Type = AgentMessageType.ScriptExited,
                 ScriptId = scriptId,
@@ -245,7 +251,7 @@ internal static class Program
         if (!ActiveScripts.TryAdd(scriptId, managed))
         {
             managed.Dispose();
-            await SendAsync(new AgentMessage
+            await send(new AgentMessage
             {
                 Type = AgentMessageType.Error,
                 ScriptId = scriptId,
@@ -254,6 +260,17 @@ internal static class Program
             return;
         }
 
+        // The host may immediately retry on receipt of ScriptExited. Release the
+        // registration and resources before publishing that single terminal result.
+        var result = await RunRegisteredAsync(request, scriptId, executable, arguments, workingDir,
+            managed, waitForDesktop, send).ConfigureAwait(false);
+        await send(result).ConfigureAwait(false);
+    }
+
+    private static async Task<AgentMessage> RunRegisteredAsync(AgentMessage request, string scriptId,
+        string executable, string arguments, string workingDir, ManagedScriptProcess managed,
+        Func<CancellationToken, Task<bool>> waitForDesktop, Func<AgentMessage, Task> send)
+    {
         try
         {
             // Keep the Child Session desktop awake while a script is running so idle display/screensaver
@@ -261,23 +278,19 @@ internal static class Program
             // SetForegroundWindow, GetCursorPos, or SendInput.
             using var keepAwake = new KeepAwakeHold($"child:{scriptId}", keepDisplayOn: true);
 
-            MaaEndStartup? startup = null;
-            if (MaaEndStartup.AppliesTo(scriptId, arguments))
+            // A connected RDP pipe can precede both Explorer and the interactive desktop.
+            var desktopWait = Stopwatch.StartNew();
+            var desktopReady = await waitForDesktop(managed.Cts.Token).ConfigureAwait(false);
+            await send(new AgentMessage
             {
-                // RDP login and pipe connection can both precede Explorer initialization.
-                var wait = Stopwatch.StartNew();
-                var ready = await ChildSessionTaskbar.WaitForShellAsync(TimeSpan.FromSeconds(30), managed.Cts.Token)
-                    .ConfigureAwait(false);
-                await SendAsync(new AgentMessage
-                {
-                    Type = AgentMessageType.Log, ScriptId = scriptId, LogSource = "ChildAgent",
-                    LogLevel = ready ? LogLevelKind.Info : LogLevelKind.Warning,
-                    Message = $"MaaEnd 启动前等待桌面 {wait.ElapsedMilliseconds} ms，" +
-                        (ready ? "任务栏已响应。" : "未确认任务栏响应，继续尝试启动。")
-                }).ConfigureAwait(false);
-                managed.Cts.Token.ThrowIfCancellationRequested();
-                startup = new MaaEndStartup(workingDir);
-            }
+                Type = AgentMessageType.Log, ScriptId = scriptId, LogSource = "ChildAgent",
+                LogLevel = desktopReady ? LogLevelKind.Info : LogLevelKind.Warning,
+                Message = $"启动前等待子会话桌面 {desktopWait.ElapsedMilliseconds} ms，" +
+                    (desktopReady ? "任务栏响应且默认输入桌面持续可用。" : "未确认桌面可交互，已停止启动。")
+            }).ConfigureAwait(false);
+            managed.Cts.Token.ThrowIfCancellationRequested();
+            if (!desktopReady) throw new TimeoutException("子会话桌面未就绪或仍处于锁屏状态，请检查子会话。");
+            MaaEndStartup? startup = MaaEndStartup.AppliesTo(scriptId, arguments) ? new MaaEndStartup(workingDir) : null;
 
             var psi = new ProcessStartInfo
             {
@@ -311,7 +324,7 @@ internal static class Program
                 if (e.Data is not null)
                 {
                     startup?.Observe(e.Data);
-                    _ = SendAsync(new AgentMessage
+                    _ = send(new AgentMessage
                     {
                         Type = AgentMessageType.Log,
                         ScriptId = scriptId,
@@ -327,7 +340,7 @@ internal static class Program
                 if (e.Data is not null)
                 {
                     startup?.Observe(e.Data);
-                    _ = SendAsync(new AgentMessage
+                    _ = send(new AgentMessage
                     {
                         Type = AgentMessageType.Log,
                         ScriptId = scriptId,
@@ -342,29 +355,27 @@ internal static class Program
             {
                 if (!process.Start())
                 {
-                    await SendAsync(new AgentMessage
+                    return new AgentMessage
                     {
                         Type = AgentMessageType.ScriptExited,
                         ScriptId = scriptId,
                         ExitCode = -1,
                         Message = "Process.Start returned false in Child Session."
-                    }).ConfigureAwait(false);
-                    return;
+                    };
                 }
             }
             catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 740)
             {
                 // ERROR_ELEVATION_REQUIRED: the script's exe manifest requires Administrator but this
                 // agent was started with an unelevated token.
-                await SendAsync(new AgentMessage
+                return new AgentMessage
                 {
                     Type = AgentMessageType.ScriptExited,
                     ScriptId = scriptId,
                     ExitCode = -1,
                     Message = $"「{executable}」需要管理员权限运行，但子会话代理未以管理员身份启动。" +
                               "请在项目卡中改用主桌面模式运行，或重试连接子会话以让代理以管理员身份进入。"
-                }).ConfigureAwait(false);
-                return;
+                };
             }
 
             try
@@ -375,7 +386,7 @@ internal static class Program
             }
             catch (Exception ex)
             {
-                await SendAsync(new AgentMessage
+                await send(new AgentMessage
                 {
                     Type = AgentMessageType.Log,
                     ScriptId = scriptId,
@@ -394,7 +405,7 @@ internal static class Program
                 StartCapture(request, managed, process.Id);
             }
 
-            await SendAsync(new AgentMessage
+            await send(new AgentMessage
             {
                 Type = AgentMessageType.ScriptStarted,
                 ScriptId = scriptId,
@@ -420,7 +431,7 @@ internal static class Program
                     var check = startup.CheckDeadline(process.Id, HasWindowOrExited(process));
                     if (check.Message is not null && !process.HasExited)
                     {
-                        await SendAsync(new AgentMessage
+                        await send(new AgentMessage
                         {
                             Type = AgentMessageType.Log, ScriptId = scriptId, LogSource = "ChildAgent",
                             LogLevel = check.Failed ? LogLevelKind.Error : LogLevelKind.Warning,
@@ -432,12 +443,11 @@ internal static class Program
                             managed.TerminateTree();
                             await exit.ConfigureAwait(false);
                             managed.Cts.Token.ThrowIfCancellationRequested();
-                            await SendAsync(new AgentMessage
+                            return new AgentMessage
                             {
                                 Type = AgentMessageType.ScriptExited, ScriptId = scriptId,
                                 ExitCode = -1, Message = check.Message
-                            }).ConfigureAwait(false);
-                            return;
+                            };
                         }
                     }
                 }
@@ -447,7 +457,7 @@ internal static class Program
                 {
                     var leftRunning = await job.WaitForScriptProcessesExitAsync(
                         gameTracker,
-                        waiting => _ = SendAsync(new AgentMessage
+                        waiting => _ = send(new AgentMessage
                         {
                             Type = AgentMessageType.Log,
                             ScriptId = scriptId,
@@ -463,7 +473,7 @@ internal static class Program
                 var drained = await process.DrainOutputAndCancelAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(false);
                 if (!drained)
                 {
-                    await SendAsync(new AgentMessage
+                    await send(new AgentMessage
                     {
                         Type = AgentMessageType.Log,
                         ScriptId = scriptId,
@@ -477,46 +487,45 @@ internal static class Program
             {
                 managed.TerminateTree();
                 try { await process.WaitForExitAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false); } catch { }
-                await SendAsync(new AgentMessage
+                return new AgentMessage
                 {
                     Type = AgentMessageType.ScriptExited,
                     ScriptId = scriptId,
                     ExitCode = -1,
                     WasCancelled = true,
                     Message = "Terminated in Child Session."
-                }).ConfigureAwait(false);
-                return;
+                };
             }
             finally
             {
                 watchCts.Cancel();
             }
 
-            await SendAsync(new AgentMessage
+            return new AgentMessage
             {
                 Type = AgentMessageType.ScriptExited,
                 ScriptId = scriptId,
                 ExitCode = process.ExitCode,
                 WasCancelled = false
-            }).ConfigureAwait(false);
+            };
         }
         catch (OperationCanceledException) when (managed.Cts.IsCancellationRequested)
         {
-            await SendAsync(new AgentMessage
+            return new AgentMessage
             {
                 Type = AgentMessageType.ScriptExited, ScriptId = scriptId,
                 ExitCode = -1, WasCancelled = true, Message = "Terminated in Child Session."
-            }).ConfigureAwait(false);
+            };
         }
         catch (Exception ex)
         {
-            await SendAsync(new AgentMessage
+            return new AgentMessage
             {
                 Type = AgentMessageType.ScriptExited,
                 ScriptId = scriptId,
                 ExitCode = -1,
                 Message = ex.Message
-            }).ConfigureAwait(false);
+            };
         }
         finally
         {

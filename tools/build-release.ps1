@@ -47,7 +47,7 @@ function Publish-Application {
     New-Item -ItemType Directory -Force $publishDir | Out-Null
 
     if (-not $SkipTests) {
-        # Build the whole solution first: the pipe test runs the real agent, which the test project does not reference.
+        # Build the whole solution first: the pipe test runs the real agent from its build output.
         Invoke-Checked 'dotnet' @('build', (Join-Path $repo 'ScriptManager.sln'), '-c', 'Release', '-nologo', '-v', 'minimal')
         Invoke-Checked 'dotnet' @('test', (Join-Path $repo 'ScriptManager.sln'), '-c', 'Release', '--no-build', '-nologo', '-v', 'minimal')
     }
