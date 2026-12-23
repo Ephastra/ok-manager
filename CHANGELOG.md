@@ -3,6 +3,13 @@
 Each release has a `## vX.Y.Z (YYYY-MM-DD)` section. The release workflow copies the section of the
 tagged version into the GitHub release notes, and OK-Manager shows it as the update notes.
 
+## v0.1.62 (2026-12-23)
+- Schedule tasks by time or group them into steps that run several projects in parallel. Use **Run plan** in the queue bar to start a plan immediately. Existing groups migrate to step-based plans (#117).
+- The manual queue keeps your selections by default. A project counts as complete for the day only when all targets succeed in the same run. You can retry partial failures, and overlapping plans recheck completion before running the same project (#117).
+- Child Session waits for the desktop to be ready, limits repeated game window resizing and releases the previous run before an immediate retry (#121).
+- Added the portable AzurPilot launcher for Azur Lane. Open it once to set up the runtime and the `ap` profile, then stop its built-in scheduler before running the queue (#120).
+- If Windows 10 reports a CET error at startup, install Windows updates first. Setup selects compatibility shortcuts when `QueueUserAPC2` is missing. Portable users can launch `ScriptManager.App.Compat.exe`. Only the compatibility launcher and its matching agent opt out of CET hardware shadow stacks (#123).
+
 ## v0.1.61 (2026-12-22)
 - In Reports, remove all reports or those older than 3 days, 7 days or one calendar month. Cleanup preserves today’s completed queue tasks. Settings can extend history from 7 to 90 days, with up to 20 reports per project (#115).
 - When Endfield or OK-AP reports that its daily task stopped with an exception, the queue now records a failure even if the launcher exits with code 0. This keeps the task eligible for another run that day. Windows wake and window focus behavior are unchanged (#109).
