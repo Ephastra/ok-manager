@@ -9,6 +9,12 @@
     <pe-file path="ScriptManager.Agent.exe" product-name="OK-Manager" product-version="${version}">
       <authenticode-sign />
     </pe-file>
+    <pe-file path="ScriptManager.App.Compat.exe" product-name="OK-Manager" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+    <pe-file path="ScriptManager.Agent.Compat.exe" product-name="OK-Manager" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
     <pe-file path="ScriptManager.App.dll" product-name="OK-Manager" product-version="${version}">
       <authenticode-sign />
     </pe-file>

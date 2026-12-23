@@ -25,7 +25,7 @@ public sealed class AppPaths
     /// <summary>Icons taken from the programs of the user's custom scripts.</summary>
     public string CustomIconsDirectory { get; }
 
-    public AppPaths(string? baseDirectory = null)
+    public AppPaths(string? baseDirectory = null, string? processPath = null)
     {
         BaseDirectory = Path.GetFullPath(baseDirectory ?? AppContext.BaseDirectory);
         ScriptsDirectory = Path.Combine(BaseDirectory, "scripts");
@@ -37,7 +37,12 @@ public sealed class AppPaths
         // Release builds publish the agent next to the app so both share one self-contained runtime;
         // development builds copy it to agent\. Check for the .dll as well so a stale .exe in the
         // root output folder cannot shadow the valid agent\ copy.
-        var publishedAgent = Path.Combine(BaseDirectory, "ScriptManager.Agent.exe");
+        // Keep the child session on the host pair selected at startup. The DLL
+        // and runtime are shared, and ordinary launches never downgrade the agent.
+        var compatibility = string.Equals(Path.GetFileName(processPath ?? Environment.ProcessPath),
+            "ScriptManager.App.Compat.exe", StringComparison.OrdinalIgnoreCase);
+        var publishedAgent = Path.Combine(BaseDirectory,
+            compatibility ? "ScriptManager.Agent.Compat.exe" : "ScriptManager.Agent.exe");
         var publishedAgentDll = Path.Combine(BaseDirectory, "ScriptManager.Agent.dll");
         AgentExecutablePath = File.Exists(publishedAgent) && File.Exists(publishedAgentDll)
             ? publishedAgent

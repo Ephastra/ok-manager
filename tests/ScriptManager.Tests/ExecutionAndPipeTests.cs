@@ -15,6 +15,21 @@ public sealed class ExecutionAndPipeTests : IDisposable
         Directory.CreateDirectory(_tempRoot);
     }
 
+    [Theory]
+    [InlineData("ScriptManager.App.exe", "ScriptManager.Agent.exe")]
+    [InlineData("ScriptManager.App.Compat.exe", "ScriptManager.Agent.Compat.exe")]
+    [InlineData("dotnet.exe", "ScriptManager.Agent.exe")]
+    public void PublishedAgentMatchesTheRunningHost(string app, string expected)
+    {
+        var exe = Path.Combine(_tempRoot, app);
+        foreach (var name in new[] { "ScriptManager.Agent.exe", "ScriptManager.Agent.Compat.exe" })
+            File.WriteAllText(Path.Combine(_tempRoot, name), "");
+        Assert.Equal(Path.Combine(_tempRoot, "agent", "ScriptManager.Agent.exe"),
+            new AppPaths(_tempRoot, exe).AgentExecutablePath);
+        File.WriteAllText(Path.Combine(_tempRoot, "ScriptManager.Agent.dll"), "");
+        Assert.Equal(Path.Combine(_tempRoot, expected), new AppPaths(_tempRoot, exe).AgentExecutablePath);
+    }
+
     [Fact]
     public async Task JobObject_TerminatesEntireProcessTreeOnDispose()
     {

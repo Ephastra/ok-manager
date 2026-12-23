@@ -93,11 +93,11 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\{cm:LocalizedAppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"
-Name: "{autodesktop}\{cm:LocalizedAppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autoprograms}\{cm:LocalizedAppName}"; Filename: "{app}\{code:ManagerHost}"; WorkingDir: "{app}"
+Name: "{autodesktop}\{cm:LocalizedAppName}"; Filename: "{app}\{code:ManagerHost}"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{cm:LocalizedAppName}}"; Flags: nowait postinstall skipifsilent shellexec
+Filename: "{app}\{code:ManagerHost}"; Description: "{cm:LaunchProgram,{cm:LocalizedAppName}}"; Flags: nowait postinstall skipifsilent shellexec
 
 [UninstallRun]
 ; Remove Windows auto-start scheduled task if registered.
@@ -107,3 +107,21 @@ Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""OK-Manager-AutoStart"
 ; Leftovers of in-app updates. User data (installed\, downloads\, logs\, state.json) is kept.
 Type: files; Name: "{app}\*.old"
 Type: files; Name: "{app}\update-cleanup.txt"
+
+[Code]
+// Probe the export, not the OS version. Serviced Windows 10 builds can have it.
+// Setup runs before CoreCLR and chooses only the shortcuts and initial launch.
+function KernelModule(Name: String): THandle;
+  external 'GetModuleHandleW@kernel32.dll stdcall';
+function FindExport(Module: THandle; Name: AnsiString): THandle;
+  external 'GetProcAddress@kernel32.dll stdcall';
+
+function ManagerHost(Param: String): String;
+var
+  Kernel: THandle;
+begin
+  Result := '{#AppExe}';
+  Kernel := KernelModule('kernel32.dll');
+  if (Kernel <> 0) and (FindExport(Kernel, 'QueueUserAPC2') = 0) then
+    Result := 'ScriptManager.App.Compat.exe';
+end;

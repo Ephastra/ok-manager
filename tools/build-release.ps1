@@ -61,6 +61,11 @@ function Publish-Application {
     Invoke-Checked 'dotnet' (@('publish', (Join-Path $repo 'src\ScriptManager.App\ScriptManager.App.csproj')) + $common)
     Invoke-Checked 'dotnet' (@('publish', (Join-Path $repo 'src\ScriptManager.Agent\ScriptManager.Agent.csproj')) + $common)
 
+    # CI runs PowerShell 7, which includes System.Reflection.Metadata.
+    if ($PSVersionTable.PSEdition -eq 'Core') {
+        & (Join-Path $PSScriptRoot 'test-published-hosts.ps1') -PublishDir $publishDir
+    }
+
     # Native packages (SkiaSharp, HarfBuzzSharp) ship ~100 MB of .pdb files that users never need.
     Get-ChildItem -Path $publishDir -Recurse -File -Filter '*.pdb' | Remove-Item -Force
 

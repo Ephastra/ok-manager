@@ -1,0 +1,15 @@
+<Project>
+  <!-- CoreCLR checks CET before managed Main. Use the SDK's apphost writer so
+       these opt-in hosts bind to the same DLLs, resources and runtime as usual. -->
+  <Target Name="PublishCompatibilityHost" AfterTargets="Publish"
+          Condition="'$(RuntimeIdentifier)' == 'win-x64' and '$(SelfContained)' == 'true'
+                     and '$(UseAppHost)' == 'true' and '$(PublishSingleFile)' != 'true'
+                     and ('$(AssemblyName)' == 'ScriptManager.App' or '$(AssemblyName)' == 'ScriptManager.Agent')">
+    <CreateAppHost AppHostSourcePath="$(AppHostSourcePath)"
+                   AppHostDestinationPath="$(PublishDir)$(AssemblyName).Compat.exe"
+                   AppBinaryName="$(AssemblyName)$(TargetExt)"
+                   IntermediateAssembly="@(IntermediateAssembly->'%(FullPath)')"
+                   WindowsGraphicalUserInterface="true"
+                   DisableCetCompat="true" />
+  </Target>
+</Project>

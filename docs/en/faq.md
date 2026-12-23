@@ -2,6 +2,12 @@
 
 ## Download and updates
 
+### What if Windows 10 reports a CET error before the window opens?
+
+If startup stops with “Your Windows doesn’t fully support CET”, install available Windows updates first. Setup selects the compatibility launcher for shortcuts when Windows lacks `QueueUserAPC2`. For a portable copy, run `ScriptManager.App.Compat.exe` in the extracted folder. It selects the matching child session agent.
+
+The compatibility hosts opt out of CET hardware shadow stacks. After Windows updates, rerun setup to refresh the shortcuts or open the standard `ScriptManager.App.exe` directly. Leave system exploit protection settings unchanged.
+
 ### GitHub downloads are slow. What can I do?
 
 Use [MirrorChyan](https://mirrorchyan.com/en/projects?rid=ok-manager&source=ok-manager_docs). It needs a CDK, and one CDK works for every project that supports MirrorChyan. Enter it in "Settings"; it is stored only on your PC. You do not need a CDK otherwise.
