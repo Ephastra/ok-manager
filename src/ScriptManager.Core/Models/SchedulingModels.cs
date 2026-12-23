@@ -27,6 +27,8 @@ public enum PostQueuePowerAction
 /// <summary>One clock time at which the queue starts. The page offers every day only; <see cref="Days"/> stays for older state.</summary>
 public sealed class ScheduledRunTime
 {
+    public PlanTasks Tasks { get; set; } = new();
+    public string? LastFiredSlot { get; set; }
     public bool Enabled { get; set; } = true;
 
     /// <summary>Local time of day, "HH:mm".</summary>
@@ -50,17 +52,87 @@ public sealed class ScheduledRunTime
 
     public ScheduledRunTime Clone() => new()
     {
+        Tasks = Tasks.Clone(),
+        LastFiredSlot = LastFiredSlot,
         Enabled = Enabled,
         Time = Time,
         Days = Days?.Distinct().ToList() ?? new()
     };
 }
 
+public sealed class PlanTasks
+{
+    // A null task follows the project card. Otherwise store its stable option key.
+    public Dictionary<string, string?> Projects
+    {
+        get;
+        set => field = new(value, StringComparer.OrdinalIgnoreCase);
+    } = new(StringComparer.OrdinalIgnoreCase);
+    public PlanTasks Clone() => new() { Projects = Projects };
+}
+
+public enum PlanMode { Legacy, Timeline, Sequence }
+
+public sealed class ScheduleGroup
+{
+    public bool Enabled { get; set; } = true;
+    public PlanMode Mode { get; set; }
+    public List<PlanTasks> Steps { get; set; } = [];
+    // Keep the inactive editor intact when switching between a timeline and a sequence.
+    public List<ScheduledRunTime> InactiveTimes { get; set; } = [];
+
+    public IEnumerable<ScheduledRunTime> ActiveTimes() => Times.Where(t =>
+        Enabled && t.ActiveTimeOfDay.HasValue && (Mode switch
+        {
+            PlanMode.Timeline => t.Tasks.Projects.Count > 0,
+            PlanMode.Sequence => Steps.Any(step => step.Projects.Count > 0),
+            _ => ProjectIds.Count > 0
+        }));
+
+    public void Upgrade()
+    {
+        if (Mode != PlanMode.Legacy) return;
+        Mode = PlanMode.Sequence;
+        foreach (var id in ProjectIds.Distinct(StringComparer.OrdinalIgnoreCase))
+            Steps.Add(new PlanTasks { Projects = { [id] = null } });
+        ProjectIds.Clear();
+    }
+
+    public string Name { get; set; } = string.Empty;
+    public List<string> ProjectIds { get; set; } = [];
+    public List<ScheduledRunTime> Times { get; set; } = [];
+    public bool SkipCompleted { get; set; } = true;
+
+    public ScheduleGroup Clone() => new()
+    {
+        InactiveTimes = InactiveTimes.Select(t => t.Clone()).ToList(),
+        Enabled = Enabled, Mode = Mode, Steps = Steps.Select(step => step.Clone()).ToList(),
+        Name = Name, ProjectIds = [.. ProjectIds], SkipCompleted = SkipCompleted,
+        Times = Times.Select(t => t.Clone()).ToList()
+    };
+}
+
 /// <summary>Timed queue runs, waking the PC for them, and the power action after a queue.</summary>
 public sealed class SchedulingSettings
 {
+    public List<ScheduleGroup> Groups { get; set; } = [];
+
+    public IEnumerable<ScheduledRunTime> ActiveTimes() =>
+        Groups.SelectMany(g => g.ActiveTimes());
+
+    public void MigrateLegacyTimes(IEnumerable<string> queuedIds, string name)
+    {
+        if (Times.Count == 0) return;
+        foreach (var time in Times) time.LastFiredSlot ??= LastFiredSlot;
+        Groups.Add(new ScheduleGroup { Name = name, ProjectIds = queuedIds.ToList(), Times = Times });
+        Times = [];
+        LastFiredSlot = null;
+    }
+
+    // Legacy flat schedule, migrated with its queue membership when the app loads.
     public List<ScheduledRunTime> Times { get; set; } = new();
 
+    public bool RemoveSuccessfulQueueEntries { get; set; }
     public bool ParallelExecution { get; set; }
     public QueueEnvironment ParallelEnvironments { get; set; } = QueueEnvironment.All;
 
@@ -99,7 +171,9 @@ public sealed class SchedulingSettings
 
     public SchedulingSettings Clone() => new()
     {
+        Groups = Groups?.Select(g => g.Clone()).ToList() ?? [],
         Times = Times?.Select(t => t.Clone()).ToList() ?? new(),
+        RemoveSuccessfulQueueEntries = RemoveSuccessfulQueueEntries,
         ParallelExecution = ParallelExecution,
         ParallelEnvironments = ParallelEnvironments,
         WakeToRun = WakeToRun,

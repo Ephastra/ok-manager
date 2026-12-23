@@ -44,20 +44,19 @@ public partial class ScriptItemViewModel
         }
     }
 
-    public string? March7thAccountError
+    public string? March7thAccountError => AccountErrorFor(March7thTaskId);
+
+    internal string? AccountErrorFor(string? taskId)
     {
-        get
-        {
-            if (!NeedsMarch7thAccounts) return null;
-            if (!March7thQueueArguments.SupportsAccount(March7thTaskId!, March7thAccount!))
-                return Loc.Get("Scripts_AccountTaskUnsupported");
-            if (!_accountsQueried) return null;
-            if (_accountStatus is null) return Loc.Get("Scripts_AccountLoadFailed");
-            if (!_accountStatus.Enabled || !_accountStatus.Effective) return Loc.Get("Scripts_AccountSetup");
-            if (March7thAccount == March7thQueueArguments.All)
-                return _accountStatus.Accounts.Any(a => a.Rotate) ? null : Loc.Get("Scripts_AccountNoRotation");
-            return _accountStatus.Accounts.Any(a => a.Uid == March7thAccount) ? null : Loc.Get("Scripts_AccountMissing");
-        }
+        if (!NeedsMarch7thAccounts) return null;
+        if (!March7thQueueArguments.SupportsAccount(taskId!, March7thAccount!))
+            return Loc.Get("Scripts_AccountTaskUnsupported");
+        if (!_accountsQueried) return null;
+        if (_accountStatus is null) return Loc.Get("Scripts_AccountLoadFailed");
+        if (!_accountStatus.Enabled || !_accountStatus.Effective) return Loc.Get("Scripts_AccountSetup");
+        if (March7thAccount == March7thQueueArguments.All)
+            return _accountStatus.Accounts.Any(a => a.Rotate) ? null : Loc.Get("Scripts_AccountNoRotation");
+        return _accountStatus.Accounts.Any(a => a.Uid == March7thAccount) ? null : Loc.Get("Scripts_AccountMissing");
     }
 
     public string March7thAccountTip => March7thAccountError ??

@@ -2,10 +2,10 @@ using ScriptManager.Core.Models;
 
 namespace ScriptManager.Core.Services;
 
-/// <summary>Tracks launches on the queue's single emulator lane, including starts still waiting for Android.</summary>
+/// <summary>Tracks launches on the queue's emulator instances, including starts still waiting for Android.</summary>
 public sealed class QueueEmulators(EmulatorManagerService manager, CancellationToken queueToken)
 {
-    private readonly Dictionary<string, EmulatorInstanceInfo> _owned = new(StringComparer.OrdinalIgnoreCase);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, EmulatorInstanceInfo> _owned = new(StringComparer.OrdinalIgnoreCase);
 
     public Task<EmulatorInstanceInfo> EnsureOnlineAsync(EmulatorInstanceInfo instance,
         Action<EmulatorInstanceStatus>? onStatusChanged, CancellationToken ct, bool hideWindow)
@@ -17,7 +17,7 @@ public sealed class QueueEmulators(EmulatorManagerService manager, CancellationT
     {
         if (queueToken.IsCancellationRequested || string.Equals(key, nextKey, StringComparison.OrdinalIgnoreCase))
             return null;
-        return _owned.Remove(key, out var instance) ? instance : null;
+        return _owned.TryRemove(key, out var instance) ? instance : null;
     }
 
     public IEnumerable<EmulatorInstanceInfo> RemainingForShutdown =>

@@ -556,6 +556,14 @@ public partial class ScriptItemViewModel : ViewModelBase
         return list;
     }
 
+    public bool HasCompleteEmulatorSelection(IReadOnlyList<ExecutionTarget> targets, IReadOnlyList<string>? reserved)
+    {
+        if (!SupportsEmulator) return true;
+        var available = targets.Where(t => t.Kind == ExecutionTargetKind.Emulator)
+            .Select(t => t.EmulatorInstance!.InstanceKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return available.SetEquals(_savedEmulatorInstanceKeys) && (reserved is null || available.SetEquals(reserved));
+    }
+
     public void SyncEmulatorInstances(IReadOnlyList<EmulatorInstanceInfo> instances)
     {
         if (!SupportsEmulator) return;

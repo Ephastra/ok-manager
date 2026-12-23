@@ -117,14 +117,20 @@ public sealed class AppState : IJsonOnDeserialized
     public QueueAutoRunMode QueueAutoRunMode { get; set; } = QueueAutoRunMode.Never;
 
     [JsonIgnore]
-    public QueueAutoRunMode QueueStartMode => Scheduling.Times.Any(t => t.ActiveTimeOfDay.HasValue)
+    public QueueAutoRunMode QueueStartMode =>
+        Scheduling.Times.Any(t => t.ActiveTimeOfDay.HasValue) ||
+        // Before the plan editor, grouped schedules ran independently of the startup mode.
+        Scheduling.Groups.Any(g => g.Mode == PlanMode.Legacy && g.ActiveTimes().Any())
         ? QueueAutoRunMode.Scheduled : QueueAutoRunMode;
+
+    public IEnumerable<ScheduledRunTime> ActiveSchedule() =>
+        QueueStartMode == QueueAutoRunMode.Scheduled ? Scheduling.ActiveTimes() : [];
 
     void IJsonOnDeserialized.OnDeserialized()
     {
         Scheduling ??= new SchedulingSettings();
         Scheduling.Times ??= [];
-        if (QueueStartMode == QueueAutoRunMode.Scheduled)
+        if (Scheduling.Times.Any(t => t.ActiveTimeOfDay.HasValue))
             QueueAutoRunMode = QueueAutoRunMode.Never;
     }
 
@@ -156,6 +162,8 @@ public sealed class AppState : IJsonOnDeserialized
     [JsonIgnore] public int ReportRetentionDays => ExtendReportRetention ? 90 : 7;
 
     public DateTimeOffset? ClearedProgressAt { get; set; }
+    // Daily plans remember any complete success, even if a later attempt failed.
+    public List<string> ClearedSuccessfulProjects { get; set; } = [];
     public List<CompletedQueueTask> ClearedQueueTasks { get; set; } = [];
 
 
@@ -241,6 +249,7 @@ public sealed class AppState : IJsonOnDeserialized
         RunReportEnabled = source.RunReportEnabled;
         ExtendReportRetention = source.ExtendReportRetention;
         ClearedProgressAt = source.ClearedProgressAt;
+        ClearedSuccessfulProjects = [.. source.ClearedSuccessfulProjects];
         ClearedQueueTasks = [.. source.ClearedQueueTasks];
         RunReportIntervalSeconds = source.RunReportIntervalSeconds;
         RunReportStuckMinutes = source.RunReportStuckMinutes;

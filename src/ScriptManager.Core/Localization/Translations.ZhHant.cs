@@ -769,11 +769,56 @@ internal static partial class Translations
         ["Notify_OneBotRequestFailed"] = "請檢查 OneBot HTTP 服務和存取權杖（{0}）。",
 
         // Scheduling
-        ["Nav_Scheduling"] = "定時排程",
-        ["Queue_EditSchedule"] = "定時設定…",
-        ["Sched_Title"] = "定時排程",
-        ["Sched_Subtitle"] = "設定佇列的啟動方式和完成後的操作。",
-        ["Sched_NextRunLabel"] = "佇列啟動計畫",
+        ["Nav_Scheduling"] = "任務計畫",
+        ["Queue_EditSchedule"] = "任務計畫…",
+        ["Sched_Groups"] = "我的計畫",
+        ["Sched_GroupsHint"] = "新增計畫，選擇依時間點或依步驟執行。計畫與手動佇列分別儲存。",
+        ["Sched_AddGroup"] = "＋ 新增計畫",
+        ["Sched_GroupName"] = "計畫 {0}",
+        ["Sched_DefaultGroup"] = "原定時佇列",
+        ["Sched_GroupPlaceholder"] = "計畫名稱",
+        ["Sched_Members"] = "＋ 選擇任務",
+        ["Sched_EmptyGroup"] = "尚未選擇任務",
+        ["Sched_RemoveGroup"] = "刪除計畫",
+        ["Sched_ConfirmRemove"] = "刪除計畫「{0}」及所有步驟和時間點？專案與檔案都會保留。",
+        ["Sched_Once"] = "每天成功一次",
+        ["Sched_Every"] = "每次都執行",
+        ["Sched_AddTime"] = "＋ 新增時間點",
+        ["Sched_EnableTime"] = "啟用此時間點",
+        ["Sched_RemoveTime"] = "刪除時間點",
+        ["Sched_LastPower"] = "當天只有最後一個有效時間點的任務全部結束後才執行電源操作。",
+        ["Sched_GroupHelp"] = "選擇任務並啟用時間點。錯過的時間點不補跑。",
+        ["Sched_ManualHint"] = "可在同一天重複執行已勾選的專案。任務計畫不受影響。",
+        ["Sched_RemoveSuccessful"] = "執行結束後自動移出手動佇列中全部目標均成功的專案",
+        ["Plan_Follow"] = "跟隨專案卡片",
+        ["Plan_Step"] = "第 {0} 步",
+        ["Plan_Timeline"] = "依時間點",
+        ["Plan_Sequence"] = "依步驟",
+        ["Plan_On"] = "已啟用",
+        ["Plan_Paused"] = "已暫停",
+        ["Plan_Run"] = "▶ 立即執行",
+        ["Plan_Parallel"] = "並行執行",
+        ["Plan_AddStep"] = "＋ 新增步驟",
+        ["Plan_Up"] = "上移一步",
+        ["Plan_Down"] = "下移一步",
+        ["Plan_DeleteRow"] = "刪除此列",
+        ["Plan_Global"] = "更多設定 · 喚醒、開機啟動、佇列與電源",
+        ["Plan_TimelineHint"] = "同一時間點選擇的任務同時啟動，不等待上一列。相同專案或同一模擬器實例會依序執行。",
+        ["Plan_SequenceHint"] = "同一步的任務並行，全部結束後進入下一步。同一模擬器實例依序執行。用 ↑ ↓ 調整順序。",
+        ["Plan_Off"] = "自動觸發已關閉。將啟動方式改為「依任務計畫執行」後才會按時執行。",
+        ["Plan_NoActive"] = "暫無有效時間點。請啟用計畫、選擇任務並開啟對應時間。",
+        ["Plan_TargetsChanged"] = "所選模擬器已變更或無法使用，請檢查專案的執行位置後重試。",
+        ["Plan_Busy"] = "目前有任務執行，請結束後再手動啟動計畫。",
+        ["Plan_Shared"] = "共用模擬器 · 依序執行",
+        ["Plan_EmptyPicker"] = "請先在專案管理中新增專案",
+        ["Queue_RunPlan"] = "執行計畫",
+        ["Queue_AllSlots"] = "按時間順序執行全部已啟用任務",
+        ["Queue_NoPlans"] = "暫無計畫",
+        ["Queue_NoTasks"] = "未設定任務",
+        ["Queue_ManagePlans"] = "管理任務計畫…",
+        ["Sched_Title"] = "任務計畫",
+        ["Sched_Subtitle"] = "為每個時間點指定任務，或編排依序執行的步驟。",
+        ["Sched_NextRunLabel"] = "下次啟動",
         ["Sched_NoTimesHint"] = "按下執行按鈕啟動佇列。開啟管家時不會自動執行。",
         ["Sched_Today"] = "今天",
         ["Sched_Tomorrow"] = "明天",
@@ -797,9 +842,9 @@ internal static partial class Translations
         ["Sched_WarnQueueEmpty"] = "佇列為空。請在專案卡片上選擇要執行的任務，否則自動執行時無事可做。",
         ["Sched_WarnWakeTimersOff"] = "Windows 喚醒計時器已關閉，電腦不會為定時執行而喚醒。請在下方「喚醒電腦」中開啟。",
         ["Sched_WarnShutdownWake"] = "關機後的電腦無法被定時喚醒。如需為下次定時執行喚醒，請選擇「睡眠」或「休眠」。",
-        ["Sched_DailyTimeLabel"] = "執行時間",
-        ["Sched_TimesTitle"] = "每天定時執行",
-        ["Sched_TimesDesc"] = "Windows 可在 {0} 開啟管家，佇列會等到 {1} 再執行。錯過的任務只在當天補跑。",
+        ["Sched_DailyTimeLabel"] = "啟動時間",
+        ["Sched_TimesTitle"] = "依任務計畫執行",
+        ["Sched_TimesDesc"] = "可在 {0} 喚醒電腦，{1} 啟動任務。錯過不補跑。",
         ["Sched_AutoRunTitle"] = "佇列啟動方式",
         ["Sched_AutoRunDesc"] = "每天最多自動執行一次，以設定中的「每日重新整理時間」為準。",
         ["Sched_WakeTitle"] = "喚醒電腦",
@@ -814,8 +859,8 @@ internal static partial class Translations
         ["Sched_WakeTimersEnableFailed"] = "無法開啟喚醒計時器: {0}",
         ["Sched_WakeSyncFailed"] = "無法設定喚醒任務: {0}",
         ["Sched_WakeNote"] = "在已登入 Windows 時，可從睡眠和休眠中喚醒；已關機的電腦無法喚醒。部分電腦還需在 BIOS 中允許定時喚醒。",
-        ["Sched_Parallel"] = "並行執行",
-        ["Sched_ParallelDesc"] = "選擇兩到三個執行位置並行執行。每個位置按卡片順序逐一執行專案。",
+        ["Sched_Parallel"] = "手動佇列並行設定",
+        ["Sched_ParallelDesc"] = "僅適用於專案清單佇列。任務計畫依每列的專案並行執行。",
         ["Sched_ParallelHint"] = "只要專案包含未勾選的執行位置，整個專案就會在並行工作結束後依序執行。設定從下次佇列開始生效。",
         ["Main_ParallelRunning"] = "並行執行中 · {0}",
         ["Sched_AfterTitle"] = "佇列完成後",
@@ -849,7 +894,7 @@ internal static partial class Translations
         ["Sched_PowerSkippedBusy"] = "已略過電源操作：倒數期間有任務開始執行。",
         ["Sched_PowerExecutingLog"] = "正在進行電源操作：{0}。",
         ["Sched_PowerFailed"] = "{0}失敗: {1}",
-        ["Sched_SkippedBusyLog"] = "{0} 的定時執行正在等待：有專案正在執行，結束後再啟動佇列。",
+        ["Sched_SkippedBusyLog"] = "{0} 時佇列忙，本次已略過。",
         ["Sched_SkippedEmptyLog"] = "已略過 {0} 的定時執行：佇列為空。",
         ["Sched_SkippedDoneLog"] = "已略過 {0} 的定時執行：佇列中的專案今天都已完成。",
         ["Sched_TriggeredLog"] = "開始定時執行佇列（{0}）。",

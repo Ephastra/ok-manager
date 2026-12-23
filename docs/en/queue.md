@@ -2,11 +2,11 @@
 
 ## Run queue
 
-By default, Start Queue runs the queued projects in card order. Projects completed in the queue today are skipped.
+Click "Start Queue" to run the queued projects in card order. Selections persist by default. You can rerun the queue the same day. In Task plans, expand settings to optionally remove projects after all targets succeed. Failed, cancelled and unreached projects remain selected.
 
 - **Open UI** opens the app for setup. Custom scripts show **Launch**. Both use the child session when selected and the main desktop otherwise. Hover over the button to check where the app will open.
 - **Run task** runs the selected task on the chosen desktop, child session or emulator. Multiple targets run in the order shown. Manual runs leave today's queue progress unchanged.
-- **In queue** controls participation in manual and scheduled queues. With the switch off, you can still choose tasks and targets. Changes save automatically.
+- **In queue** controls the manual queue. Task plans keep their own project selections. With the switch off, you can still choose tasks and targets. Changes save automatically.
 - Queued projects always stay at the top of the list; drag cards to reorder them within their group.
 
 ### March 7th Assistant
@@ -35,20 +35,26 @@ If a selected task becomes unavailable, OK-Manager keeps your selection and asks
 
 Click the down arrow beside **Run task** and choose a timeout on the left (1 hour by default, from 15 minutes up to 12 hours or no timeout). On timeout the project's process tree is terminated, the project is marked failed and skipped, and the queue moves on, so one stuck project cannot block the rest.
 
-## Scheduling
+## Task plans
 
-Automatic runs and the power action are set on the "Scheduling" page; the queue bar shows a one-line summary and a link to it.
+Use **Run plan** in the queue bar even when the manual queue is empty. Select a sequence to start it now. For a timeline, choose a single time or run all enabled times in order, starting each row as soon as the previous one finishes. Manual runs ignore automatic scheduling switches and daily limits and leave the schedule unchanged.
 
-| Setting | What it does |
-|---|---|
-| Run every day | One time of day (in 10-minute steps), switched on or off. When OK-Manager is closed, a Windows scheduled task starts it a few minutes before the run. A run missed because the PC was off or asleep runs once as soon as you are back in Windows; if a project is running on its own at that time, the queue starts when it ends |
-| When OK-Manager starts | Start with Windows, and running the queue after the app starts or after the PC has been idle for 15 minutes (at most once a day) |
-| Wake this PC | Wakes the PC from sleep or hibernation a few minutes before each scheduled run. Windows wake timers must be allowed; the page shows whether they are and can turn them on. A PC that is shut down cannot be woken |
-| After the queue finishes | Do nothing, sleep, hibernate or shut down, after a countdown you can cancel. It can be limited to automatic runs, so a queue you start yourself never turns the PC off |
+Select **Run task plans**, then **New plan**. Name and enable each plan separately. Use **Choose tasks** on a row to select projects. For each project, choose a specific task or follow the project card. Targets come from the card. Plans are saved separately from the manual queue.
+
+- **Timeline** starts each row at the specified minute without waiting for earlier rows. For example, run OK-WW at 09:00, OK-AP and OK-NTE together at 11:00, and MAA and ALAS together at both 12:00 and 18:00.
+- **Sequence** starts the entire flow at each enabled time or with **Run now**. Reorder steps with the arrows. All tasks in a step run together. The next step waits for all of them to finish. Stopping the queue cancels subsequent steps.
+
+Switch on each new time after configuring it. Missed times are skipped, including when a manual queue or standalone run is busy. Plans can overlap. Tasks sharing a project or emulator instance run one at a time. Put scripts that need exclusive desktop input in separate steps.
+
+Choose to run every time or skip projects that already succeeded on all targets in a queue since the daily reset. Manual starts ignore the daily limit. Existing groups migrate to sequences.
+
+All targets must succeed in the same attempt. For example, if one of two emulators fails at 08:00 and both succeed on retry at 12:00, the 18:00 slot skips the project. Partial successes from different attempts do not add up. The attempt start time determines the day. Restarting the manager or clearing reports preserves daily completion.
+
+Expand the settings below the plans for Windows startup, wake timers and power actions. Windows wake timers can wake a sleeping or hibernating computer. Scheduled power actions wait for the last active time of the day and all running tasks to finish.
 
 ### Parallel execution
 
-In **Scheduling**, turn on **Parallel execution** and select two or three environments. This applies to the next manual or automatic queue. Each environment runs one project at a time in card order. All emulator instances share one queue.
+In **Task plans**, expand settings and turn on **Manual queue parallelism**. Select two or three environments. This applies to the project list queue. Each environment runs one project at a time in card order. All emulator instances share one queue.
 
 For example, set ALAS to an emulator and OK-WW and OK-AP to the child session. Select **Emulators** and **Child Session**. OK-Manager connects the child session first, then runs OK-WW followed by OK-AP while ALAS runs. If ALAS starts the emulator itself and its target is Main Desktop, select **Main Desktop** instead of **Emulators**.
 

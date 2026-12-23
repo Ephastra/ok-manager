@@ -33,6 +33,7 @@ public partial class QueueViewModel : ViewModelBase
     [ObservableProperty]
     private string _scheduleSummaryText = string.Empty;
 
+    public SchedulingViewModel? Scheduling { get; internal set; }
     public Action? OpenSchedulingHandler { get; set; }
 
     [RelayCommand]
@@ -67,9 +68,8 @@ public partial class QueueViewModel : ViewModelBase
     private int _queuedCount;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanStartQueue))]
     [NotifyPropertyChangedFor(nameof(QueuedCountText))]
-    private int _pendingCount;
+    private string? _scheduledRunLabel;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowQueueStatus))]
@@ -85,17 +85,13 @@ public partial class QueueViewModel : ViewModelBase
     private bool _isSingleRunActive;
 
     /// <summary>Says why Start Queue is disabled while a project runs on its own.</summary>
-    public string StartButtonTooltip => Loc.Get(IsSingleRunActive ? "Queue_StartBlockedTip" : "Queue_StartTip");
+    public string StartButtonTooltip => Loc.Get(IsSingleRunActive ? "Queue_StartBlockedTip" : "Sched_ManualHint");
 
-    public bool CanStartQueue => !IsQueueRunning && !IsSingleRunActive && PendingCount > 0;
+    public bool CanStartQueue => !IsQueueRunning && !IsSingleRunActive && QueuedCount > 0;
 
-    public string QueuedCountText => QueuedCount == 0
+    public string QueuedCountText => ScheduledRunLabel ?? (QueuedCount == 0
         ? Loc.Get("Queue_EmptyHint")
-        : PendingCount == 0
-            ? Loc.Format("Queue_AllCompleted", QueuedCount)
-            : PendingCount < QueuedCount
-                ? Loc.Format("Queue_PendingAndSkipped", QueuedCount, PendingCount, QueuedCount - PendingCount)
-                : Loc.Format("Queue_QueuedOrder", QueuedCount);
+        : Loc.Format("Queue_QueuedOrder", QueuedCount));
 
     public void RefreshLocalization()
     {

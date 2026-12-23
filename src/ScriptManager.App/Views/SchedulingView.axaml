@@ -43,7 +43,7 @@
             <!-- Next run -->
             <Border Classes="card" Padding="18,16">
                 <StackPanel Spacing="12">
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
                         <Border Width="52" Height="52" CornerRadius="26"
                                 VerticalAlignment="Top"
                                 Background="{DynamicResource AccentFillColorDefaultBrush}">
@@ -54,13 +54,17 @@
                         <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
                             <TextBlock Text="{Binding [Sched_NextRunLabel], Source={x:Static loc:Loc.Instance}}" Classes="muted" />
                             <WrapPanel Orientation="Horizontal" ItemSpacing="10" LineSpacing="4">
-                                <TextBlock Text="{Binding NextRunText}" TextWrapping="Wrap" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding NextRunText}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding NextRunText}" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" />
                                 <Border Classes="badge" VerticalAlignment="Center"
                                         IsVisible="{Binding NextRunRelativeText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                                     <TextBlock Text="{Binding NextRunRelativeText}" FontSize="12" />
                                 </Border>
                             </WrapPanel>
                             <TextBlock Text="{Binding NextRunDetailText}" Classes="muted" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="5">
+                            <TextBlock Classes="muted" Text="{Binding [Sched_AutoRunTitle], Source={x:Static loc:Loc.Instance}}"/>
+                            <ComboBox Width="218" ItemsSource="{Binding AutoRunOptions}" SelectedItem="{Binding SelectedAutoRunOption, Mode=TwoWay}" ToolTip.Tip="{Binding StartRuleHint}"/>
                         </StackPanel>
                     </Grid>
 
@@ -69,6 +73,10 @@
                         <TextBlock Text="{Binding OverviewWarning}" FontSize="12" TextWrapping="Wrap" />
                     </Border>
 
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding Queue.IsQueueRunning, FallbackValue=False}">
+                        <TextBlock Text="{Binding Queue.QueueStatusText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        <Button Grid.Column="1" Content="{Binding Queue.StopButtonText}" Command="{Binding Queue.StopQueueCommand}" IsEnabled="{Binding Queue.CanStopQueue}"/>
+                    </Grid>
                     <Border Classes="countdown-box" IsVisible="{Binding Countdown.IsActive}">
                         <StackPanel Spacing="8">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
@@ -88,27 +96,158 @@
                 </StackPanel>
             </Border>
 
-            <!-- Exactly one trigger controls the queue. -->
-            <Border Classes="card">
-                <StackPanel Spacing="12">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                        <TextBlock Text="{Binding [Sched_AutoRunTitle], Source={x:Static loc:Loc.Instance}}"
-                                   Classes="section-title" VerticalAlignment="Center" TextWrapping="Wrap" />
-                        <ComboBox Grid.Column="1" Width="280" HorizontalContentAlignment="Left"
-                                  AutomationProperties.Name="{Binding [Sched_AutoRunTitle], Source={x:Static loc:Loc.Instance}}"
-                                  ItemsSource="{Binding AutoRunOptions}"
-                                  SelectedItem="{Binding SelectedAutoRunOption, Mode=TwoWay}" />
+            <Border Classes="card" Padding="16">
+                <StackPanel Spacing="14">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                        <TextBlock Text="{Binding [Sched_Groups], Source={x:Static loc:Loc.Instance}}" Classes="section-title" VerticalAlignment="Center"/>
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedPlan, Mode=TwoWay}"
+                                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" IsVisible="{Binding HasPlan}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ScheduleGroupViewModel">
+                                    <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"/>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <Button Grid.Column="2" Classes="accent" Content="{Binding [Sched_AddGroup], Source={x:Static loc:Loc.Instance}}" Command="{Binding AddGroupCommand}"/>
                     </Grid>
-                    <TextBlock Text="{Binding StartRuleHint}" Classes="muted" TextWrapping="Wrap" />
+                    <TextBlock Classes="muted" IsVisible="{Binding !HasPlan}" TextWrapping="Wrap" Text="{Binding [Sched_GroupsHint], Source={x:Static loc:Loc.Instance}}"/>
+                    <Border Classes="warn-box" IsVisible="{Binding !DailyRunEnabled}">
+                        <TextBlock Text="{Binding [Plan_Off], Source={x:Static loc:Loc.Instance}}" TextWrapping="Wrap"/>
+                    </Border>
+                    <ContentControl Content="{Binding SelectedPlan}" IsVisible="{Binding HasPlan}" HorizontalContentAlignment="Stretch">
+                        <ContentControl.ContentTemplate>
+                            <DataTemplate x:DataType="vm:ScheduleGroupViewModel">
+                                <StackPanel Spacing="12">
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+                                        <TextBox Text="{Binding Name}" MaxLength="50" PlaceholderText="{Binding [Sched_GroupPlaceholder], Source={x:Static loc:Loc.Instance}}"/>
+                                        <ToggleSwitch Grid.Column="1" IsChecked="{Binding Enabled}" VerticalAlignment="Center"
+                                                      OnContent="{Binding [Plan_On], Source={x:Static loc:Loc.Instance}}" OffContent="{Binding [Plan_Paused], Source={x:Static loc:Loc.Instance}}"/>
+                                        <Button Grid.Column="2" Content="{Binding [Sched_RemoveGroup], Source={x:Static loc:Loc.Instance}}" CommandParameter="{Binding}"
+                                                Command="{Binding $parent[UserControl].((vm:SchedulingViewModel)DataContext).RemoveGroupCommand}"/>
+                                    </Grid>
+                                    <WrapPanel ItemSpacing="10" LineSpacing="8">
+                                        <ComboBox SelectedIndex="{Binding ModeIndex, Mode=TwoWay}" MinWidth="150">
+                                            <ComboBoxItem Content="{Binding [Plan_Timeline], Source={x:Static loc:Loc.Instance}}"/>
+                                            <ComboBoxItem Content="{Binding [Plan_Sequence], Source={x:Static loc:Loc.Instance}}"/>
+                                        </ComboBox>
+                                        <ComboBox SelectedIndex="{Binding Frequency, Mode=TwoWay}" MinWidth="158">
+                                            <ComboBoxItem Content="{Binding [Sched_Once], Source={x:Static loc:Loc.Instance}}"/>
+                                            <ComboBoxItem Content="{Binding [Sched_Every], Source={x:Static loc:Loc.Instance}}"/>
+                                        </ComboBox>
+                                        <Button IsVisible="{Binding !IsTimeline}" Content="{Binding [Plan_Run], Source={x:Static loc:Loc.Instance}}"
+                                                Command="{Binding $parent[UserControl].((vm:SchedulingViewModel)DataContext).StartPlanCommand}"/>
+                                    </WrapPanel>
+                                    <TextBlock Classes="muted" Text="{Binding Help}" TextWrapping="Wrap"/>
+                                    <StackPanel Spacing="8" IsVisible="{Binding !IsTimeline}">
+                                        <WrapPanel ItemSpacing="10" LineSpacing="6">
+                                            <TextBlock Classes="field-label" Text="{Binding [Sched_DailyTimeLabel], Source={x:Static loc:Loc.Instance}}"/>
+                                            <Button Content="{Binding [Sched_AddTime], Source={x:Static loc:Loc.Instance}}" Command="{Binding AddTimeCommand}"/>
+                                        </WrapPanel>
+                                        <ItemsControl ItemsSource="{Binding Times}">
+                                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="12" LineSpacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:PlanRowViewModel">
+                                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                                        <ToggleSwitch OnContent="" OffContent="" MinWidth="0" VerticalAlignment="Center" IsChecked="{Binding Enabled}"
+                                                                      AutomationProperties.Name="{Binding [Sched_EnableTime], Source={x:Static loc:Loc.Instance}}"/>
+                                                        <TimePicker SelectedTime="{Binding Time}" ClockIdentifier="24HourClock" MinuteIncrement="1" MinWidth="0" Width="124"/>
+                                                        <Button Content="×" Command="{Binding RemoveCommand}" ToolTip.Tip="{Binding [Sched_RemoveTime], Source={x:Static loc:Loc.Instance}}"/>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                    <ItemsControl ItemsSource="{Binding Rows}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:PlanRowViewModel">
+                                                <StackPanel>
+                                                    <TextBlock Text="↓" FontSize="18" Margin="64,0" Classes="muted" IsVisible="{Binding !First}"/>
+                                                    <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="10" Margin="0,3" Padding="9">
+                                                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+                                                            <StackPanel VerticalAlignment="Center" Spacing="6" Width="124">
+                                                                <StackPanel IsVisible="{Binding IsClock}" Spacing="6">
+                                                                    <TimePicker SelectedTime="{Binding Time}" ClockIdentifier="24HourClock" MinuteIncrement="1" MinWidth="0" Width="124"/>
+                                                                    <ToggleSwitch OnContent="" OffContent="" MinWidth="0" HorizontalAlignment="Center" IsChecked="{Binding Enabled}"
+                                                                                  AutomationProperties.Name="{Binding [Sched_EnableTime], Source={x:Static loc:Loc.Instance}}"/>
+                                                                </StackPanel>
+                                                                <StackPanel IsVisible="{Binding !IsClock}" Spacing="6" HorizontalAlignment="Center">
+                                                                    <TextBlock FontWeight="SemiBold" Text="{Binding StepLabel}" HorizontalAlignment="Center"/>
+                                                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                                                        <Button Content="↑" Padding="10,3" Command="{Binding MoveUpCommand}" IsEnabled="{Binding !First}" ToolTip.Tip="{Binding [Plan_Up], Source={x:Static loc:Loc.Instance}}"/>
+                                                                        <Button Content="↓" Padding="10,3" Command="{Binding MoveDownCommand}" IsEnabled="{Binding !Last}" ToolTip.Tip="{Binding [Plan_Down], Source={x:Static loc:Loc.Instance}}"/>
+                                                                    </StackPanel>
+                                                                </StackPanel>
+                                                            </StackPanel>
+                                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6">
+                                                                    <TextBlock Classes="muted" VerticalAlignment="Center" IsVisible="{Binding Empty}" Text="{Binding [Sched_EmptyGroup], Source={x:Static loc:Loc.Instance}}"/>
+                                                                <ItemsControl ItemsSource="{Binding Chosen}">
+                                                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate x:DataType="vm:ScheduleMemberViewModel">
+                                                                            <Border Width="196" Padding="7" CornerRadius="8" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                                                                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                                                                <StackPanel Spacing="6">
+                                                                                    <Grid ColumnDefinitions="34,*" ColumnSpacing="8">
+                                                                                        <Image Source="{Binding Project.Icon}" Width="32" Height="32" IsVisible="{Binding Project.HasIcon}"/>
+                                                                                        <TextBlock Text="{Binding Project.IconInitial}" IsVisible="{Binding !Project.HasIcon}" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="20"/>
+                                                                                        <StackPanel Grid.Column="1" Spacing="1">
+                                                                                            <TextBlock Text="{Binding Project.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Project.Name}"/>
+                                                                                            <TextBlock Classes="muted" FontSize="12" Text="{Binding Project.TargetSummaryText}" TextTrimming="CharacterEllipsis"/>
+                                                                                        </StackPanel>
+                                                                                    </Grid>
+                                                                                    <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Option, Mode=TwoWay}" HorizontalAlignment="Stretch" FontSize="12"/>
+                                                                                </StackPanel>
+                                                                            </Border>
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
+                                                            </StackPanel>
+                                                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="8">
+                                                                    <Button Content="{Binding [Sched_Members], Source={x:Static loc:Loc.Instance}}" Padding="10,4">
+                                                                        <Button.Flyout>
+                                                                            <Flyout Placement="Bottom">
+                                                                                <ScrollViewer MaxHeight="320" Width="285">
+                                                                                    <StackPanel>
+                                                                                    <TextBlock Classes="muted" Text="{Binding [Plan_EmptyPicker], Source={x:Static loc:Loc.Instance}}" IsVisible="{Binding NoProjects}" TextWrapping="Wrap"/>
+                                                                                    <ItemsControl ItemsSource="{Binding Members}">
+                                                                                        <ItemsControl.ItemTemplate>
+                                                                                            <DataTemplate x:DataType="vm:ScheduleMemberViewModel">
+                                                                                                <CheckBox IsChecked="{Binding Selected}" HorizontalAlignment="Stretch">
+                                                                                                    <TextBlock Text="{Binding Project.Name}" TextWrapping="Wrap"/>
+                                                                                                </CheckBox>
+                                                                                            </DataTemplate>
+                                                                                        </ItemsControl.ItemTemplate>
+                                                                                    </ItemsControl>
+                                                                                    </StackPanel>
+                                                                                </ScrollViewer>
+                                                                            </Flyout>
+                                                                        </Button.Flyout>
+                                                                    </Button>
+                                                                    <Border Classes="badge" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsParallel}">
+                                                                        <TextBlock FontSize="12" Text="{Binding ExecutionLabel}" ToolTip.Tip="{Binding ExecutionLabel}" MaxWidth="115" TextWrapping="Wrap"/>
+                                                                    </Border>
+                                                                </StackPanel>
+                                                            <Button Grid.Column="3" VerticalAlignment="Top" Content="×" Command="{Binding RemoveCommand}" ToolTip.Tip="{Binding [Plan_DeleteRow], Source={x:Static loc:Loc.Instance}}"/>
+                                                        </Grid>
+                                                    </Border>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Button Content="{Binding AddLabel}" Command="{Binding AddRowCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ContentControl.ContentTemplate>
+                    </ContentControl>
+                </StackPanel>
+            </Border>
 
-                    <StackPanel Spacing="12" IsVisible="{Binding DailyRunEnabled}">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                            <TextBlock Classes="field-label" Text="{Binding [Sched_DailyTimeLabel], Source={x:Static loc:Loc.Instance}}" />
-                            <TimePicker Grid.Column="1" SelectedTime="{Binding DailyTime}"
-                                        AutomationProperties.Name="{Binding [Sched_DailyTimeLabel], Source={x:Static loc:Loc.Instance}}"
-                                        ClockIdentifier="24HourClock" MinuteIncrement="10" MinWidth="0" Width="150" />
-                        </Grid>
-                        <Separator />
+            <Expander Header="{Binding [Plan_Global], Source={x:Static loc:Loc.Instance}}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                <StackPanel Spacing="12">
+            <Border Classes="card" IsVisible="{Binding DailyRunEnabled}">
+                <StackPanel Spacing="12">
+                    <StackPanel Spacing="12">
+
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                             <StackPanel Spacing="2" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding [Sched_WakeTitle], Source={x:Static loc:Loc.Instance}}" FontWeight="SemiBold" />
@@ -176,6 +315,8 @@
                                       AutomationProperties.Name="{Binding [Sched_Parallel], Source={x:Static loc:Loc.Instance}}"
                                       IsChecked="{Binding ParallelExecution}" />
                     </Grid>
+                    <CheckBox Content="{Binding [Sched_RemoveSuccessful], Source={x:Static loc:Loc.Instance}}"
+                              IsChecked="{Binding RemoveSuccessfulQueueEntries, Mode=TwoWay}" />
                     <StackPanel Spacing="6" IsVisible="{Binding ParallelExecution}">
                         <WrapPanel>
                             <CheckBox Margin="0,0,20,0" Content="{Binding [Common_MainDesktop], Source={x:Static loc:Loc.Instance}}"
@@ -196,7 +337,7 @@
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                         <StackPanel Spacing="2" VerticalAlignment="Center">
                             <TextBlock Text="{Binding [Sched_AfterTitle], Source={x:Static loc:Loc.Instance}}" Classes="section-title" />
-                            <TextBlock Text="{Binding [Sched_AfterDesc], Source={x:Static loc:Loc.Instance}}" Classes="muted" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding [Sched_LastPower], Source={x:Static loc:Loc.Instance}}" Classes="muted" TextWrapping="Wrap" />
                         </StackPanel>
                         <ComboBox Grid.Column="1" Width="200" VerticalAlignment="Center"
                                   ItemsSource="{Binding PowerActions}"
@@ -250,6 +391,8 @@
                     </Grid>
                 </StackPanel>
             </Border>
+                </StackPanel>
+            </Expander>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

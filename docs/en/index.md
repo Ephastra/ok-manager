@@ -7,7 +7,7 @@ Keep your daily game scripts in one place: install with one click, update automa
 ## What it does
 
 - **One place for every script**: choose a game in the app to install, update, and start its script.
-- **Dailies in one click**: put several games in the queue and click "Start Queue". Projects already completed today are skipped.
+- **Dailies in one click**: put several games in the queue and click "Start Queue". Selections persist by default for same-day reruns. Task plans can run once per day on success or at every enabled time.
 - **Keeps your desktop free**: supported projects can run in a Windows child session, a separate desktop on the same PC, while you keep working.
 - **Android emulators**: MuMu Player and LDPlayer are detected automatically, and MAA can run on several emulator instances in turn, or on the Arknights PC client.
 - **Run reports**: each run can produce a report with screenshots that marks frozen screens, stalled logs, and errors.

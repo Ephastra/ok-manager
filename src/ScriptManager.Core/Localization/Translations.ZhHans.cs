@@ -769,11 +769,56 @@ internal static partial class Translations
         ["Notify_OneBotRequestFailed"] = "请检查 OneBot HTTP 服务和访问令牌（{0}）。",
 
         // Scheduling
-        ["Nav_Scheduling"] = "定时计划",
-        ["Queue_EditSchedule"] = "定时设置…",
-        ["Sched_Title"] = "定时计划",
-        ["Sched_Subtitle"] = "设置队列的启动方式和完成后的操作。",
-        ["Sched_NextRunLabel"] = "队列启动计划",
+        ["Nav_Scheduling"] = "任务计划",
+        ["Queue_EditSchedule"] = "任务计划…",
+        ["Sched_Groups"] = "我的计划",
+        ["Sched_GroupsHint"] = "新建一个计划，选择按时间点或按步骤执行。计划与手动队列分别保存。",
+        ["Sched_AddGroup"] = "＋ 新建计划",
+        ["Sched_GroupName"] = "计划 {0}",
+        ["Sched_DefaultGroup"] = "原定时队列",
+        ["Sched_GroupPlaceholder"] = "计划名称",
+        ["Sched_Members"] = "＋ 选择任务",
+        ["Sched_EmptyGroup"] = "尚未选择任务",
+        ["Sched_RemoveGroup"] = "删除计划",
+        ["Sched_ConfirmRemove"] = "删除计划「{0}」及其所有步骤和时间点？项目和文件都会保留。",
+        ["Sched_Once"] = "每天成功一次",
+        ["Sched_Every"] = "每次都执行",
+        ["Sched_AddTime"] = "＋ 添加时间点",
+        ["Sched_EnableTime"] = "启用此时间点",
+        ["Sched_RemoveTime"] = "删除时间点",
+        ["Sched_LastPower"] = "当天只有最后一个有效时间点的任务全部结束后才执行电源操作。",
+        ["Sched_GroupHelp"] = "选择任务并启用时间点。错过的时间点不补跑。",
+        ["Sched_ManualHint"] = "可在同一天重复执行已勾选的项目。任务计划不受影响。",
+        ["Sched_RemoveSuccessful"] = "运行结束后自动移出手动队列中全部目标均成功的项目",
+        ["Plan_Follow"] = "跟随项目卡片",
+        ["Plan_Step"] = "第 {0} 步",
+        ["Plan_Timeline"] = "按时间点",
+        ["Plan_Sequence"] = "按步骤",
+        ["Plan_On"] = "已启用",
+        ["Plan_Paused"] = "已暂停",
+        ["Plan_Run"] = "▶ 立即执行",
+        ["Plan_Parallel"] = "并行执行",
+        ["Plan_AddStep"] = "＋ 添加步骤",
+        ["Plan_Up"] = "上移一步",
+        ["Plan_Down"] = "下移一步",
+        ["Plan_DeleteRow"] = "删除此行",
+        ["Plan_Global"] = "更多设置 · 唤醒、开机启动、队列与电源",
+        ["Plan_TimelineHint"] = "同一时间点选中的任务同时启动，不等待上一行。相同项目或同一模拟器实例会依次执行。",
+        ["Plan_SequenceHint"] = "同一步的任务并行，全部结束后进入下一步。同一模拟器实例依次执行。用 ↑ ↓ 调整顺序。",
+        ["Plan_Off"] = "自动触发已关闭。将启动方式改为「按任务计划运行」后才会按时执行。",
+        ["Plan_NoActive"] = "暂无有效时间点。请启用计划、选择任务并打开对应时间开关。",
+        ["Plan_TargetsChanged"] = "所选模拟器已更改或不可用，请检查项目的运行位置后重试。",
+        ["Plan_Busy"] = "当前有任务运行，请结束后再手动启动计划。",
+        ["Plan_Shared"] = "共用模拟器 · 依次执行",
+        ["Plan_EmptyPicker"] = "请先在项目管理中添加项目",
+        ["Queue_RunPlan"] = "执行计划",
+        ["Queue_AllSlots"] = "按时间顺序执行全部已启用任务",
+        ["Queue_NoPlans"] = "暂无计划",
+        ["Queue_NoTasks"] = "未设置任务",
+        ["Queue_ManagePlans"] = "管理任务计划…",
+        ["Sched_Title"] = "任务计划",
+        ["Sched_Subtitle"] = "为每个时间点指定任务，或编排按顺序执行的步骤。",
+        ["Sched_NextRunLabel"] = "下次启动",
         ["Sched_NoTimesHint"] = "点击运行按钮启动队列。打开管家时不会自动运行。",
         ["Sched_Today"] = "今天",
         ["Sched_Tomorrow"] = "明天",
@@ -797,9 +842,9 @@ internal static partial class Translations
         ["Sched_WarnQueueEmpty"] = "队列为空。请在项目卡片上选择要运行的任务，否则自动运行时无事可做。",
         ["Sched_WarnWakeTimersOff"] = "Windows 唤醒定时器已关闭，电脑不会为定时运行而唤醒。请在下方「唤醒电脑」中开启。",
         ["Sched_WarnShutdownWake"] = "关机后的电脑无法被定时唤醒。如需为下次定时运行唤醒，请选择「睡眠」或「休眠」。",
-        ["Sched_DailyTimeLabel"] = "运行时间",
-        ["Sched_TimesTitle"] = "每天定时运行",
-        ["Sched_TimesDesc"] = "Windows 可在 {0} 打开管家，队列会等到 {1} 再运行。错过的任务只在当天补跑。",
+        ["Sched_DailyTimeLabel"] = "启动时间",
+        ["Sched_TimesTitle"] = "按任务计划运行",
+        ["Sched_TimesDesc"] = "可在 {0} 唤醒电脑，{1} 启动任务。错过不补跑。",
         ["Sched_AutoRunTitle"] = "队列启动方式",
         ["Sched_AutoRunDesc"] = "每天最多自动运行一次，以设置中的「每日刷新时间」为准。",
         ["Sched_WakeTitle"] = "唤醒电脑",
@@ -814,8 +859,8 @@ internal static partial class Translations
         ["Sched_WakeTimersEnableFailed"] = "无法开启唤醒定时器: {0}",
         ["Sched_WakeSyncFailed"] = "无法设置唤醒任务: {0}",
         ["Sched_WakeNote"] = "在已登录 Windows 时，可从睡眠和休眠中唤醒；已关机的电脑无法唤醒。部分电脑还需在 BIOS 中允许定时唤醒。",
-        ["Sched_Parallel"] = "并行执行",
-        ["Sched_ParallelDesc"] = "选择两到三个运行位置并行执行。每个位置按卡片顺序逐个运行项目。",
+        ["Sched_Parallel"] = "手动队列并行设置",
+        ["Sched_ParallelDesc"] = "仅适用于项目列表队列。任务计划按每行的项目并行执行。",
         ["Sched_ParallelHint"] = "只要项目包含未勾选的运行位置，整个项目就会在并行任务结束后依次执行。设置从下次队列开始生效。",
         ["Main_ParallelRunning"] = "并行执行中 · {0}",
         ["Sched_AfterTitle"] = "队列完成后",
@@ -849,7 +894,7 @@ internal static partial class Translations
         ["Sched_PowerSkippedBusy"] = "已跳过电源操作：倒计时期间有任务开始运行。",
         ["Sched_PowerExecutingLog"] = "正在执行电源操作：{0}。",
         ["Sched_PowerFailed"] = "{0}失败: {1}",
-        ["Sched_SkippedBusyLog"] = "{0} 的定时运行正在等待：有项目正在运行，结束后再启动队列。",
+        ["Sched_SkippedBusyLog"] = "{0} 到点时队列忙，本次已跳过。",
         ["Sched_SkippedEmptyLog"] = "已跳过 {0} 的定时运行：队列为空。",
         ["Sched_SkippedDoneLog"] = "已跳过 {0} 的定时运行：队列中的项目今天都已完成。",
         ["Sched_TriggeredLog"] = "开始定时运行队列（{0}）。",
