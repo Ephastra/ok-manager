@@ -302,6 +302,47 @@ public sealed class QueueOutcomeTests : IDisposable
     }
 
     [Theory]
+    [InlineData("委托追踪全部执行完成，共执行 4/4 个委托", true)]
+    [InlineData("委托追踪全部执行完成，共执行 3/4 个委托", false)]
+    [InlineData("委托追踪全部执行完成，共执行 0/0 个委托", false)]
+    [InlineData("地图追踪执行完成", false)]
+    public async Task BetterGi_CommissionMapErrorRequiresFullRecovery(string summary, bool recovered)
+    {
+        var run = ManifestService.CreateQueueRunManifest(Load("bettergi"));
+        const string failure = "[08:33:52 ERR] findCommissionTarget第2步失败: 无法从大地图中识别位置";
+        var result = await Run(run, [
+            "[08:31:09 ERR] 获取委托目标坐标时出错: Unexpected end of JSON input",
+            failure, "[08:33:52 INF] 执行流程步骤 1: 地图追踪",
+            "[08:35:22 INF] 委托 鸽子鸭子小孩子 执行成功", "[08:35:22 INF] " + summary,
+            "[08:37:02 INF] 检查每日奖励结果：今日奖励已领取", "[08:37:04 INF] 一条龙和配置组任务结束"]);
+        if (recovered) Assert.Null(result.ErrorMessage);
+        else Assert.Contains(failure, result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task BetterGi_LaterGroupCannotClearEarlierMapFailure()
+    {
+        var run = ManifestService.CreateQueueRunManifest(Load("bettergi"));
+        const string failure = "[07:31:26 ERR] findCommissionTarget第2步失败: 无法从大地图中识别位置";
+        var result = await Run(run, [failure, "[07:33:39 INF] 配置组 蒙德委托 执行结束",
+            "[08:35:22 INF] 委托追踪全部执行完成，共执行 4/4 个委托", "一条龙和配置组任务结束"]);
+        Assert.Contains(failure, result.ErrorMessage);
+    }
+
+    [Theory]
+    [InlineData("[08:33:53 ERR] 领取纪行奖励失败：未传送")]
+    [InlineData("[08:33:53 ERR] 合成执行异常：超时")]
+    [InlineData("检查每日奖励结果：未领取")]
+    public async Task BetterGi_CommissionRecoveryPreservesOtherFailures(string other)
+    {
+        var run = ManifestService.CreateQueueRunManifest(Load("bettergi"));
+        var result = await Run(run, [
+            "[08:33:52 ERR] findCommissionTarget第2步失败: 无法从大地图中识别位置", other,
+            "[08:35:22 INF] 委托追踪全部执行完成，共执行 4/4 个委托", "一条龙和配置组任务结束"]);
+        Assert.Contains(other, result.ErrorMessage);
+    }
+
+    [Theory]
     [InlineData("[12:36:50 ERR] 合成执行异常：再次失败")]
     [InlineData("[12:36:50 ERR] 其他任务执行异常：失败")]
     [InlineData("检查每日奖励结果：未领取")]
