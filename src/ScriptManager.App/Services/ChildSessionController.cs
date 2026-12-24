@@ -497,6 +497,7 @@ public sealed class ChildSessionController : IChildSessionController, IDisposabl
 
             var currentExe = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName ?? string.Empty;
             var launchDeadline = DateTimeOffset.UtcNow.AddSeconds(15);
+            await using var launchTask = new ChildSessionProcessLauncher.AgentLaunchTask();
             (bool Success, string Message) launchResult = (false, "尚未尝试启动。");
 
             while (DateTimeOffset.UtcNow < launchDeadline)
@@ -507,6 +508,7 @@ public sealed class ChildSessionController : IChildSessionController, IDisposabl
                     _paths.AgentExecutablePath,
                     pipeName,
                     currentExe,
+                    launchTask,
                     cancellationToken).ConfigureAwait(false);
 
                 if (launchResult.Success)
@@ -545,7 +547,8 @@ public sealed class ChildSessionController : IChildSessionController, IDisposabl
             {
                 if (_rdpHost.State is ChildSessionConnectionState.Disconnected or ChildSessionConnectionState.Error)
                     throw new InvalidOperationException(DescribeConnectFailure());
-                var connected = await _pipeHost.WaitForAgentAsync(AgentConnectTimeout, agentWait.Token).ConfigureAwait(false);
+                var connection = _pipeHost.WaitForAgentAsync(AgentConnectTimeout, agentWait.Token);
+                var connected = await launchTask.WaitAsync(connection, agentWait.Token).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (agentWait.IsCancellationRequested)
                     throw new InvalidOperationException($"子会话 #{childSessionId.Value} 在代理连接前已断开。");
@@ -559,6 +562,7 @@ public sealed class ChildSessionController : IChildSessionController, IDisposabl
             finally
             {
                 _rdpHost.StateChanged -= OnStateChanged;
+                agentWait.Cancel();
             }
 
             ResumeMuMuRemoteService();
