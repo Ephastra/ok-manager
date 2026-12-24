@@ -34,6 +34,22 @@ public sealed class QueueOutcomeTests : IDisposable
             }));
     }
 
+    [Theory]
+    [InlineData("主 WebView 已创建")]
+    [InlineData("run_pretask")]
+    public void MaaEnd_OtherLaunchProgressCannotHideCurrentWebViewStall(string milestone)
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(_paths.BaseDirectory, "debug"));
+        var file = Path.Combine(dir.FullName, "mxu-tauri.log");
+        var startup = new MaaEndStartup(_paths.BaseDirectory);
+        File.WriteAllText(file, $"启动 (pid=100)\n[startup] {milestone}\n" +
+            "启动 (pid=200)\n[startup] 开始创建主 WebView\n");
+        Assert.True(startup.CheckDeadline(200, false).Failed);
+        Assert.False(startup.CheckDeadline(100, false).Failed);
+        File.AppendAllText(file, $"[startup] {milestone}\n");
+        Assert.Null(startup.CheckDeadline(200, false).Message);
+    }
+
     [Fact]
     public void MaaEnd_RequiresNewUnfinishedWebViewForThisProcess()
     {
