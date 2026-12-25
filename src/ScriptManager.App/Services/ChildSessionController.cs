@@ -548,7 +548,10 @@ public sealed class ChildSessionController : IChildSessionController, IDisposabl
                 if (_rdpHost.State is ChildSessionConnectionState.Disconnected or ChildSessionConnectionState.Error)
                     throw new InvalidOperationException(DescribeConnectFailure());
                 var connection = _pipeHost.WaitForAgentAsync(AgentConnectTimeout, agentWait.Token);
-                var connected = await launchTask.WaitAsync(connection, agentWait.Token).ConfigureAwait(false);
+                var connected = await launchTask.WaitAsync(
+                    connection,
+                    agentWait.Token,
+                    msg => _logs.LogWarning("child-session", msg, "子会话")).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (agentWait.IsCancellationRequested)
                     throw new InvalidOperationException($"子会话 #{childSessionId.Value} 在代理连接前已断开。");
