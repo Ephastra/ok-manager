@@ -329,6 +329,39 @@ public sealed class ReleaseResolverService
         };
     }
 
+    /// <summary>
+    /// Returns a release ready to download for <paramref name="manifest"/>. Reuses <paramref name="cachedRelease"/>
+    /// for stable URLs (GitHub / DirectUrl) or very recent Mirror酱 responses, and re-queries Mirror酱 when the
+    /// cached temporary download URL is missing a fetch timestamp or older than
+    /// <see cref="MirrorChyanService.DownloadUrlFreshness"/>.
+    /// </summary>
+    public Task<ReleaseInfo> ResolveForInstallAsync(
+        ScriptManifest manifest,
+        ReleaseInfo? cachedRelease,
+        CancellationToken cancellationToken = default)
+    {
+        if (cachedRelease is { AssetDownloadUrl.Length: > 0 } known)
+        {
+            if (!IsMirrorChyanRelease(manifest, known))
+                return Task.FromResult(known);
+
+            if (known.FetchedAtUtc is { } fetchedAt && (DateTimeOffset.UtcNow - fetchedAt) < MirrorChyanService.DownloadUrlFreshness)
+                return Task.FromResult(known);
+        }
+
+        return CheckLatestReleaseAsync(manifest, cancellationToken);
+    }
+
+    public static bool IsMirrorChyanRelease(ScriptManifest manifest, ReleaseInfo? release)
+    {
+        if (release?.ResolvedSource?.Type == DownloadSourceType.MirrorChyan)
+            return true;
+        if (manifest.Source.Type == DownloadSourceType.MirrorChyan)
+            return true;
+        return Uri.TryCreate(release?.AssetDownloadUrl, UriKind.Absolute, out var uri)
+               && uri.Host.EndsWith("mirrorchyan.com", StringComparison.OrdinalIgnoreCase);
+    }
+
     private async Task<ReleaseInfo> CheckPackageReleaseAsync(PyAppifyApp app, List<DownloadSource> sources, CancellationToken ct)
     {
         for (var i = 0; ; i++)
