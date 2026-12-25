@@ -370,6 +370,102 @@ public sealed class QueueOutcomeTests : IDisposable
         Assert.Contains(error, result.ErrorMessage);
     }
 
+    private sealed class MaaGuiLogRunner(Action writeGuiLog, bool manual = false) : IScriptSessionRunner
+    {
+        public ExecutionSessionMode SessionMode => ExecutionSessionMode.ChildSession;
+        public bool IsRunning(string scriptId) => false;
+        public Task StopAsync(string scriptId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task StopAllAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<ScriptRunResult> RunAsync(ScriptManifest manifest, string? argumentsOverride = null,
+            CancellationToken cancellationToken = default, RunCapture? capture = null)
+        {
+            writeGuiLog();
+            return Task.FromResult(new ScriptRunResult(manifest.Id, 0, manual));
+        }
+    }
+
+    [Fact]
+    public async Task Maa_QueueRunWithTaskErrorsAndExitZeroIsMarkedFailed()
+    {
+        var maa = Load("maa");
+        var installDir = _paths.ResolveInstallDirectory(maa);
+        var logFile = Path.Combine(Directory.CreateDirectory(Path.Combine(installDir, "debug")).FullName, "gui.log");
+        var past = DateTimeOffset.Now.AddMinutes(-10);
+        // Pre-existing error from an earlier run must not bleed into this run.
+        File.WriteAllText(logFile, $"[{past:yyyy-MM-dd HH:mm:ss.fff}][ERR][TaskQueueViewModel]     <2> 任务出错: 历史残留\r\n");
+
+        var runner = new MaaGuiLogRunner(() =>
+        {
+            var t = DateTimeOffset.Now;
+            File.AppendAllText(logFile,
+                $"[{t:yyyy-MM-dd HH:mm:ss.fff}][ERR][TaskQueueViewModel]     <2> 任务出错: 自动公招\r\n" +
+                $"[{t:yyyy-MM-dd HH:mm:ss.fff}][ERR][TaskQueueViewModel]     <2> 任务出错: 基建换班\r\n" +
+                $"[{t:yyyy-MM-dd HH:mm:ss.fff}][ERR][TaskQueueViewModel]     <2> 任务已结束，以下任务出现错误:\r\n" +
+                "自动公招, 基建换班, 信用收支\r\n" +
+                $"[{t:yyyy-MM-dd HH:mm:ss.fff}][INF][TaskQueueViewModel]     <2> Post actions: 退出 MAA\r\n");
+        });
+        var coordinator = new ScriptExecutionCoordinator([runner], _logs, _paths,
+            () => new RunMonitorOptions(TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(5)));
+        var result = await coordinator.RunAsync(ManifestService.CreateQueueRunManifest(maa), ExecutionSessionMode.ChildSession);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal(RunHistoryItemStatus.Failed, result.GetHistoryStatus());
+        Assert.Contains("自动公招", result.ErrorMessage);
+        Assert.Contains("基建换班", result.ErrorMessage);
+        Assert.Contains("信用收支", result.ErrorMessage);
+        Assert.DoesNotContain("历史残留", result.ErrorMessage);
+        Assert.True(result.IssueCount >= 1);
+        var report = File.ReadAllText(result.ReportPath!);
+        Assert.Contains("运行失败", report);
+        Assert.Contains("自动公招", report);
+    }
+
+    [Fact]
+    public async Task Maa_CleanRunStaleLogsManualGuiAndUserStopAreNotMarkedFailed()
+    {
+        var maa = Load("maa");
+        var installDir = _paths.ResolveInstallDirectory(maa);
+        var logFile = Path.Combine(Directory.CreateDirectory(Path.Combine(installDir, "debug")).FullName, "gui.log");
+        var past = DateTimeOffset.Now.AddHours(-1);
+        File.WriteAllText(logFile, $"[{past:yyyy-MM-dd HH:mm:ss.fff}][ERR][TaskQueueViewModel]     <2> 任务出错: 旧错误\r\n");
+
+        var cleanRunner = new MaaGuiLogRunner(() =>
+        {
+            var t = DateTimeOffset.Now;
+            File.AppendAllText(logFile,
+                $"[{past:yyyy-MM-dd HH:mm:ss.fff}][ERR][TaskQueueViewModel]     <2> 任务出错: 过期时间戳\r\n" +
+                $"[{t:yyyy-MM-dd HH:mm:ss.fff}][INF][TaskQueueViewModel]     <2> 任务已全部完成\r\n");
+        });
+        var cleanCoordinator = new ScriptExecutionCoordinator([cleanRunner], _logs, _paths,
+            () => new RunMonitorOptions(TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(5)));
+        var clean = await cleanCoordinator.RunAsync(ManifestService.CreateQueueRunManifest(maa), ExecutionSessionMode.ChildSession);
+        Assert.Equal(RunHistoryItemStatus.Succeeded, clean.GetHistoryStatus());
+        Assert.Null(clean.ErrorMessage);
+        Assert.Equal(0, clean.IssueCount);
+
+        // Manual Start (without CreateQueueRunManifest) and user cancellation keep their own outcomes.
+        var errorRunner = new MaaGuiLogRunner(() =>
+        {
+            var t = DateTimeOffset.Now;
+            File.AppendAllText(logFile, $"[{t:yyyy-MM-dd HH:mm:ss.fff}][ERR][TaskQueueViewModel]     <2> Task Error: Recruit\r\n");
+        });
+        var manualCoordinator = new ScriptExecutionCoordinator([errorRunner], _logs, _paths,
+            () => new RunMonitorOptions(TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(5)));
+        var manualGui = await manualCoordinator.RunAsync(maa, ExecutionSessionMode.ChildSession);
+        Assert.Equal(RunHistoryItemStatus.Succeeded, manualGui.GetHistoryStatus());
+
+        var cancelledRunner = new MaaGuiLogRunner(() =>
+        {
+            var t = DateTimeOffset.Now;
+            File.AppendAllText(logFile, $"[{t:yyyy-MM-dd HH:mm:ss.fff}][ERR][TaskQueueViewModel]     <2> Task Error: Recruit\r\n");
+        }, manual: true);
+        var cancelCoordinator = new ScriptExecutionCoordinator([cancelledRunner], _logs, _paths,
+            () => new RunMonitorOptions(TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(5)));
+        var cancelled = await cancelCoordinator.RunAsync(ManifestService.CreateQueueRunManifest(maa), ExecutionSessionMode.ChildSession);
+        Assert.Equal(RunHistoryItemStatus.Cancelled, cancelled.GetHistoryStatus());
+    }
+
     public void Dispose()
     {
         _logs.Dispose();

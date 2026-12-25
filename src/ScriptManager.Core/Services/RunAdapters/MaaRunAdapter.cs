@@ -108,7 +108,9 @@ public sealed class MaaRunAdapter : IScriptRunAdapter
             $"已为 MAA 注入模拟器连接配置（方案: {activeConfigName}，ADB: {adbAddress}，完成后自动退出）。",
             LogSource);
 
-        return Task.FromResult(new PreparedScriptRun(manifest, argumentsOverride, CreateCleanup(manifest, sessions, logs)));
+        var runManifest = manifest.IsQueueRun ? manifest : ManifestService.Clone(manifest);
+        runManifest.IsQueueRun = true;
+        return Task.FromResult(new PreparedScriptRun(runManifest, argumentsOverride, CreateCleanup(manifest, sessions, logs)));
     }
 
     private PreparedScriptRun PreparePcClientRun(
@@ -158,6 +160,7 @@ public sealed class MaaRunAdapter : IScriptRunAdapter
         // PC mode binds the game window through Win32 input, which MAA only allows when elevated
         // (otherwise it asks to restart itself as administrator and the unattended run is lost).
         var runManifest = ManifestService.Clone(manifest);
+        runManifest.IsQueueRun = true;
         runManifest.RequiresAdmin = true;
         runManifest.GameWindow ??= new GameWindowSpec { Process = ArknightsPcClientLocator.GameExecutableName };
 
