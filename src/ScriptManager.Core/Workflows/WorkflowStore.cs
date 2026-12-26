@@ -13,6 +13,25 @@ public sealed class WorkflowStore(string directory)
         Converters = { new JsonStringEnumConverter() }
     };
 
+    // An existing file, even an intentionally empty list, is authoritative.
+    public List<WorkflowPlan> LoadOrImport(ScriptManager.Core.Models.AppState state, string statePath)
+    {
+        lock (_gate)
+        {
+            if (File.Exists(Path.Combine(_directory, "plans.json"))) return Load();
+            var plans = LegacyWorkflowImport.Convert(state);
+            if (plans.Count == 0) return plans;
+            Directory.CreateDirectory(_directory);
+            if (File.Exists(statePath))
+            {
+                var backup = Path.Combine(_directory, "state.before-workflows.json");
+                if (!File.Exists(backup)) File.Copy(statePath, backup);
+            }
+            Save(plans);
+            return plans;
+        }
+    }
+
     public List<WorkflowPlan> Load() => Read<List<WorkflowPlan>>("plans.json");
     public void Save(IEnumerable<WorkflowPlan> plans) => Write("plans.json", plans.ToList());
     internal Dictionary<string, DateOnly> LoadHistory() => Read<Dictionary<string, DateOnly>>("schedule.json");

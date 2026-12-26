@@ -50,7 +50,7 @@ public partial class MainViewModel
                 token.ThrowIfCancellationRequested();
                 var target = await ResolveWorkflowTargetAsync(script, block.Location, token);
                 targetName = target.ShortDisplayName;
-                var option = await ResolveWorkflowTaskAsync(script, block.TaskId, account, token);
+                var option = await ResolveWorkflowTaskAsync(script, block.FollowCardTask ? script.RunTaskStateValue : block.TaskId, account, token);
                 token.ThrowIfCancellationRequested();
                 taskName = option.Task?.ClassName ?? option.Instance ?? option.March7thTaskId ?? option.Label;
                 var manifest = ManifestService.CreateQueueRunManifest(script.Manifest, option.March7thTaskId,
@@ -102,7 +102,7 @@ public partial class MainViewModel
             failed = status == RunHistoryItemStatus.Failed;
             try { await ScriptsVm.RecordReportAsync(script, result.ReportPath); }
             catch (Exception ex) { _logHub.LogWarning(script.Id, $"保存报告路径失败：{ex.Message}", source); }
-            await RecordRunHistoryAsync(false, started, ended, result.WasCancelled, [new RunHistoryItem
+            await RecordRunHistoryAsync(true, started, ended, result.WasCancelled, [new RunHistoryItem
             {
                 ScriptId = script.Id, ScriptName = script.Name, TargetName = targetName, TaskName = taskName,
                 March7thAccountKey = March7thQueueArguments.IsUid(account)

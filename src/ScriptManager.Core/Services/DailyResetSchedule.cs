@@ -61,7 +61,10 @@ public static class DailyResetSchedule
 
         foreach (var entry in entries)
         {
-            foreach (var item in entry.Items)
+            // Retain raw legacy timestamps for cards, but never let the last target
+            // of a multi-device attempt mask an earlier failure.
+            var results = entry.Items.Any(i => i.AttemptId.HasValue) ? QueueAttempt.Results(entry.Items) : entry.Items;
+            foreach (var item in results)
             {
                 if (string.IsNullOrWhiteSpace(item.ScriptId))
                     continue;
@@ -102,6 +105,19 @@ public static class DailyResetSchedule
             }
         }
         return latest;
+    }
+
+    public static void PreserveQueueProgress(IReadOnlyList<RunHistoryEntry> history, DateTimeOffset now, AppState state)
+    {
+        var day = GetLogicalDate(now, state.DailyResetHour);
+        var queued = GetQueueProgress(history, day, state);
+        // Read the prior snapshot before replacing its date, including on repeated cleanups.
+        state.ClearedSuccessfulProjects = [.. GroupSchedulePlanner.SuccessfulProjects(history, day, state)];
+        state.ClearedQueueTasks = queued.Values
+            .Where(item => item.Status == RunHistoryItemStatus.Succeeded)
+            .Select(item => new CompletedQueueTask(item.ScriptId, item.TaskName, item.March7thAccountKey))
+            .ToList();
+        state.ClearedProgressAt = now;
     }
 
     private static bool IsNewer(RunHistoryItem candidate, RunHistoryItem existing)

@@ -607,7 +607,9 @@ internal static partial class Translations
         ["Settings_UpToDate"] = "已是最新版本。",
         ["Settings_NoUpdatePackage"] = "该版本没有更新包，请前往发布页下载完整安装包。",
         ["Settings_UpdateFoundFmt"] = "发现新版本 {0}（{1}更新包 {2}）。",
-        ["Settings_UpdateFoundUpToFmt"] = "发现新版本 {0}（{1}只下载有变化的文件，最多 {2}）。",
+        ["Settings_UpdateFoundUpToFmt"] = "发现新版本 {0}（{1}只下载有变化的文件，最多 {2}）。",
+        ["Settings_UpdateFoundSourceFmt"] = "发现新版本 {0}（{1}）。",
+        ["Settings_UpdateFoundNoSizeFmt"] = "发现新版本 {0}。",
         ["Settings_CheckUpdateFailed"] = "检查更新失败: {0}",
         ["Settings_ConfirmUpdateTitle"] = "更新 OK脚本管家",
         ["Settings_ConfirmUpdateBusy"] = "更新到 {0} 后 OK脚本管家 会自动重启，正在运行的项目和队列将被停止。是否继续？",
@@ -797,9 +799,9 @@ internal static partial class Translations
         ["Sched_WarnQueueEmpty"] = "队列为空。请在项目卡片上选择要运行的任务，否则自动运行时无事可做。",
         ["Sched_WarnWakeTimersOff"] = "Windows 唤醒定时器已关闭，电脑不会为定时运行而唤醒。请在下方「唤醒电脑」中开启。",
         ["Sched_WarnShutdownWake"] = "关机后的电脑无法被定时唤醒。如需为下次定时运行唤醒，请选择「睡眠」或「休眠」。",
-        ["Sched_DailyTimeLabel"] = "运行时间",
-        ["Sched_TimesTitle"] = "每天定时运行",
-        ["Sched_TimesDesc"] = "Windows 可在 {0} 打开管家，队列会等到 {1} 再运行。错过的任务只在当天补跑。",
+        ["Sched_DailyTimeLabel"] = "启动时间",
+        ["Sched_TimesTitle"] = "按任务计划运行",
+        ["Sched_TimesDesc"] = "可在 {0} 唤醒电脑，{1} 启动任务。错过不补跑。",
         ["Sched_AutoRunTitle"] = "队列启动方式",
         ["Sched_AutoRunDesc"] = "每天最多自动运行一次，以设置中的「每日刷新时间」为准。",
         ["Sched_WakeTitle"] = "唤醒电脑",
@@ -814,8 +816,8 @@ internal static partial class Translations
         ["Sched_WakeTimersEnableFailed"] = "无法开启唤醒定时器: {0}",
         ["Sched_WakeSyncFailed"] = "无法设置唤醒任务: {0}",
         ["Sched_WakeNote"] = "在已登录 Windows 时，可从睡眠和休眠中唤醒；已关机的电脑无法唤醒。部分电脑还需在 BIOS 中允许定时唤醒。",
-        ["Sched_Parallel"] = "并行执行",
-        ["Sched_ParallelDesc"] = "选择两到三个运行位置并行执行。每个位置按卡片顺序逐个运行项目。",
+        ["Sched_Parallel"] = "手动队列并行设置",
+        ["Sched_ParallelDesc"] = "仅适用于项目列表队列。任务计划按每行的项目并行执行。",
         ["Sched_ParallelHint"] = "只要项目包含未勾选的运行位置，整个项目就会在并行任务结束后依次执行。设置从下次队列开始生效。",
         ["Main_ParallelRunning"] = "并行执行中 · {0}",
         ["Sched_AfterTitle"] = "队列完成后",
@@ -849,7 +851,7 @@ internal static partial class Translations
         ["Sched_PowerSkippedBusy"] = "已跳过电源操作：倒计时期间有任务开始运行。",
         ["Sched_PowerExecutingLog"] = "正在执行电源操作：{0}。",
         ["Sched_PowerFailed"] = "{0}失败: {1}",
-        ["Sched_SkippedBusyLog"] = "{0} 的定时运行正在等待：有项目正在运行，结束后再启动队列。",
+        ["Sched_SkippedBusyLog"] = "{0} 到点时队列忙，本次已跳过。",
         ["Sched_SkippedEmptyLog"] = "已跳过 {0} 的定时运行：队列为空。",
         ["Sched_SkippedDoneLog"] = "已跳过 {0} 的定时运行：队列中的项目今天都已完成。",
         ["Sched_TriggeredLog"] = "开始定时运行队列（{0}）。",

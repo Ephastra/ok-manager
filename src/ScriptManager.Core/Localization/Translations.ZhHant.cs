@@ -607,7 +607,9 @@ internal static partial class Translations
         ["Settings_UpToDate"] = "已是最新版本。",
         ["Settings_NoUpdatePackage"] = "該版本沒有更新包，請前往發布頁下載完整安裝包。",
         ["Settings_UpdateFoundFmt"] = "發現新版本 {0}（{1}更新包 {2}）。",
-        ["Settings_UpdateFoundUpToFmt"] = "發現新版本 {0}（{1}只下載有變化的檔案，最多 {2}）。",
+        ["Settings_UpdateFoundUpToFmt"] = "發現新版本 {0}（{1}只下載有變化的檔案，最多 {2}）。",
+        ["Settings_UpdateFoundSourceFmt"] = "發現新版本 {0}（{1}）。",
+        ["Settings_UpdateFoundNoSizeFmt"] = "發現新版本 {0}。",
         ["Settings_CheckUpdateFailed"] = "檢查更新失敗: {0}",
         ["Settings_ConfirmUpdateTitle"] = "更新 OK腳本管家",
         ["Settings_ConfirmUpdateBusy"] = "更新到 {0} 後 OK腳本管家 會自動重啟，正在執行的專案和佇列將被停止。是否繼續？",
@@ -797,9 +799,9 @@ internal static partial class Translations
         ["Sched_WarnQueueEmpty"] = "佇列為空。請在專案卡片上選擇要執行的任務，否則自動執行時無事可做。",
         ["Sched_WarnWakeTimersOff"] = "Windows 喚醒計時器已關閉，電腦不會為定時執行而喚醒。請在下方「喚醒電腦」中開啟。",
         ["Sched_WarnShutdownWake"] = "關機後的電腦無法被定時喚醒。如需為下次定時執行喚醒，請選擇「睡眠」或「休眠」。",
-        ["Sched_DailyTimeLabel"] = "執行時間",
-        ["Sched_TimesTitle"] = "每天定時執行",
-        ["Sched_TimesDesc"] = "Windows 可在 {0} 開啟管家，佇列會等到 {1} 再執行。錯過的任務只在當天補跑。",
+        ["Sched_DailyTimeLabel"] = "啟動時間",
+        ["Sched_TimesTitle"] = "依任務計畫執行",
+        ["Sched_TimesDesc"] = "可在 {0} 喚醒電腦，{1} 啟動任務。錯過不補跑。",
         ["Sched_AutoRunTitle"] = "佇列啟動方式",
         ["Sched_AutoRunDesc"] = "每天最多自動執行一次，以設定中的「每日重新整理時間」為準。",
         ["Sched_WakeTitle"] = "喚醒電腦",
@@ -814,8 +816,8 @@ internal static partial class Translations
         ["Sched_WakeTimersEnableFailed"] = "無法開啟喚醒計時器: {0}",
         ["Sched_WakeSyncFailed"] = "無法設定喚醒任務: {0}",
         ["Sched_WakeNote"] = "在已登入 Windows 時，可從睡眠和休眠中喚醒；已關機的電腦無法喚醒。部分電腦還需在 BIOS 中允許定時喚醒。",
-        ["Sched_Parallel"] = "並行執行",
-        ["Sched_ParallelDesc"] = "選擇兩到三個執行位置並行執行。每個位置按卡片順序逐一執行專案。",
+        ["Sched_Parallel"] = "手動佇列並行設定",
+        ["Sched_ParallelDesc"] = "僅適用於專案清單佇列。任務計畫依每列的專案並行執行。",
         ["Sched_ParallelHint"] = "只要專案包含未勾選的執行位置，整個專案就會在並行工作結束後依序執行。設定從下次佇列開始生效。",
         ["Main_ParallelRunning"] = "並行執行中 · {0}",
         ["Sched_AfterTitle"] = "佇列完成後",
@@ -849,7 +851,7 @@ internal static partial class Translations
         ["Sched_PowerSkippedBusy"] = "已略過電源操作：倒數期間有任務開始執行。",
         ["Sched_PowerExecutingLog"] = "正在進行電源操作：{0}。",
         ["Sched_PowerFailed"] = "{0}失敗: {1}",
-        ["Sched_SkippedBusyLog"] = "{0} 的定時執行正在等待：有專案正在執行，結束後再啟動佇列。",
+        ["Sched_SkippedBusyLog"] = "{0} 時佇列忙，本次已略過。",
         ["Sched_SkippedEmptyLog"] = "已略過 {0} 的定時執行：佇列為空。",
         ["Sched_SkippedDoneLog"] = "已略過 {0} 的定時執行：佇列中的專案今天都已完成。",
         ["Sched_TriggeredLog"] = "開始定時執行佇列（{0}）。",

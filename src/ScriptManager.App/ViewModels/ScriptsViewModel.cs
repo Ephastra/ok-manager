@@ -309,15 +309,51 @@ public partial class ScriptsViewModel : ViewModelBase
 
     /// <summary>Fired when the user changes a project's queue membership.</summary>
     public event Action<ScriptItemViewModel>? QueueItemSelectionChanged;
+    public event Action<string>? ProjectRemoved;
 
     /// <summary>Projects included in the queue, in card order.</summary>
     public IReadOnlyList<ScriptItemViewModel> QueuedScripts => Scripts.Where(s => s.IsInQueue).ToList();
 
     private void UpdateQueueCount()
     {
-        var queued = Scripts.Where(s => s.IsInQueue).ToList();
-        Queue.QueuedCount = queued.Count;
-        Queue.PendingCount = queued.Count(s => !s.IsQueueCompleted);
+        Queue.QueuedCount = Scripts.Count(s => s.IsInQueue);
+    }
+
+    private bool _clearingQueue;
+
+    /// <summary>Keep selections by default. Only remove projects whose targets all succeeded.</summary>
+    public async Task ClearFinishedQueueEntriesAsync(IEnumerable<RunHistoryItem> items)
+    {
+        if (!_appState.Scheduling.RemoveSuccessfulQueueEntries) return;
+        var finished = QueueAttempt.Results(items).GroupBy(x => x.ScriptId, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.All(x => x.Status == RunHistoryItemStatus.Succeeded))
+            .Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var entries = Scripts.Where(x => x.IsInQueue && finished.Contains(x.Id)).ToList();
+        if (entries.Count == 0) return;
+        _clearingQueue = true;
+        try
+        {
+            foreach (var item in entries)
+            {
+                item.IsQueueEnabled = false;
+                var state = GetOrCreateState(item.Id);
+                state.RunTask = item.RunTaskStateValue;
+                state.QueueTask = null;
+            }
+        }
+        finally { _clearingQueue = false; }
+
+        // Stable partition in one pass so a partial run does not reverse the remaining cards.
+        var next = 0;
+        for (var i = 0; i < Scripts.Count; i++)
+        {
+            if (!Scripts[i].IsInQueue) continue;
+            if (next != i) Scripts.Move(i, next);
+            next++;
+        }
+        UpdateQueueCount();
+        UpdateQueueCount();
+        await SaveProjectOrderAsync();
     }
 
     private GameResolution? _childSessionMaxResolution;
@@ -354,10 +390,8 @@ public partial class ScriptsViewModel : ViewModelBase
         {
             switch (e.PropertyName)
             {
-                case nameof(ScriptItemViewModel.IsQueueCompleted):
-                    UpdateQueueCount();
-                    break;
                 case nameof(ScriptItemViewModel.IsInQueue):
+                    if (_clearingQueue) break;
                     UpdateQueueCount();
                     QueueItemSelectionChanged?.Invoke(item);
                     await SaveScriptStateAsync(item);
@@ -772,6 +806,7 @@ public partial class ScriptsViewModel : ViewModelBase
         }
 
         Scripts.Remove(item);
+        ProjectRemoved?.Invoke(item.Id);
         RefreshAvailableProjects();
         UpdateBanner();
     }

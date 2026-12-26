@@ -49,7 +49,9 @@ public enum InstallerType
     InnoSetup,
     Nsis,
     Msi,
-    Executable
+    Executable,
+    // Copy a versioned standalone binary to the catalog launcher path without executing it.
+    PortableExecutable
 }
 
 public sealed class DownloadSource
@@ -295,6 +297,13 @@ public sealed class ScriptManifest
     /// </summary>
     [JsonIgnore]
     public string? FailureLogPattern { get; set; }
+
+    /// <summary>
+    /// True when this manifest was prepared for an unattended queue / single-task run (as opposed to opening the
+    /// project's GUI manually with the Start button).
+    /// </summary>
+    [JsonIgnore]
+    public bool IsQueueRun { get; set; }
 
     /// <summary>
     /// The game window to screenshot for run reports, e.g. { "process": "StarRail.exe" }. Null when the

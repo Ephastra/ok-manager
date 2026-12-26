@@ -60,7 +60,11 @@ public partial class SchedulingView : UserControl
         { Select(W.Plans.FirstOrDefault()); return; }
         foreach (var (id, label) in _planStatuses) label.Text = W.Status(id);
         if (_plan == null) return;
-        foreach (var (id, label) in _statuses) label.Text = W.BlockStatus(_plan.Id, id);
+        foreach (var (id, label) in _statuses)
+        {
+            label.Text = W.BlockStatus(_plan.Id, id);
+            label.IsVisible = !string.IsNullOrEmpty(label.Text);
+        }
         if (_run != null) _run.Content = W.IsRunning(_plan.Id) ? T("■ 停止", "■ Stop", "■ 停止") : T("▶ 运行", "▶ Run", "▶ 執行");
     }
 
@@ -112,10 +116,12 @@ public partial class SchedulingView : UserControl
         var name = source == null ? T("新计划", "New workflow", "新計畫") : source.Name + T(" 副本", " copy", " 副本");
         plan.Name = name;
         for (int n = 2; W.Plans.Any(p => p.Name == plan.Name); n++) plan.Name = $"{name} {n}";
+        plan.IsDefault = false;
         W.Plans.Add(plan);
+        if (source == null && W.Plans.Count == 1) W.SetDefault(plan);
+        else W.Save();
         Search.Text = "";
         Select(plan);
-        W.Save();
         Rename(plan);
     }
     private void RenderPlans()
@@ -127,7 +133,35 @@ public partial class SchedulingView : UserControl
             var status = Text(W.Status(plan.Id), true);
             _planStatuses[plan.Id] = status;
             var detail = !plan.Enabled ? T("已暂停", "Paused", "已暫停") : TriggerSummary(plan);
-            PlansList.Children.Add(Line(new StackPanel { Spacing = 3, Children = { Text(plan.Name), Text(detail, true), status } }, () => Select(plan), plan == _plan));
+            var title = Text(plan.Name);
+            title.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis;
+            var item = Line(new StackPanel { Spacing = 3, Children = { title, Text(detail, true), status } }, () => Select(plan), plan == _plan);
+            item.Padding = new Thickness(12, 10, 40, 10);
+            var tip = plan.IsDefault ? T("默认计划 · --run-queue", "Default workflow · --run-queue", "預設計畫 · --run-queue")
+                : T("设为默认计划", "Set as default workflow", "設為預設計畫");
+            var star = Btn("", () =>
+            {
+                if (_workspace == null || plan.IsDefault || !W.Plans.Contains(plan)) return;
+                W.SetDefault(plan);
+                RenderPlans();
+            }, tip);
+            star.Classes.Add("quiet");
+            star.HorizontalAlignment = HorizontalAlignment.Right;
+            star.VerticalAlignment = VerticalAlignment.Top;
+            star.Margin = new Thickness(0, 5, 6, 0);
+            star.Padding = new Thickness(6);
+            star.Width = star.Height = 32;
+            Avalonia.Automation.AutomationProperties.SetName(star, $"{tip} · {plan.Name}");
+            var ink = Avalonia.Media.Brush.Parse(plan.IsDefault ? "#E9A408" : "#9299A3");
+            star.Content = new Avalonia.Controls.Shapes.Path
+            {
+                Width = 18, Height = 18, Stretch = Avalonia.Media.Stretch.Uniform,
+                Data = Avalonia.Media.Geometry.Parse("M12 2 L15.1 8.45 L22.2 9.4 L17 14.35 L18.3 21.4 L12 18 L5.7 21.4 L7 14.35 L1.8 9.4 L8.9 8.45 Z"),
+                Stroke = ink, StrokeThickness = 1.5, StrokeJoin = Avalonia.Media.PenLineJoin.Round,
+                Fill = plan.IsDefault ? ink : Avalonia.Media.Brushes.Transparent
+            };
+            PlansList.Children.Add(new Grid { Children = { item, star } });
+
         }
     }
     private void Changed()
@@ -148,7 +182,7 @@ public partial class SchedulingView : UserControl
     private bool OpenEditor(string title, object anchor)
     {
         if (_editor == anchor) { CloseEditor(); return false; }
-        _block = null; _editor = anchor; _advanced = null; PropertiesPanel.Children.Clear();
+        _block = null; _editor = anchor; PropertiesPanel.Children.Clear();
         _editorTitle.Text = title; Message();
         if (_dropDown == null)
         {
@@ -233,6 +267,7 @@ public partial class SchedulingView : UserControl
         Flow.Children.Add(buttons);
         InsertEditor(_taskPicker);
         InsertEditor(p.Blocks);
+        RenderEnd(p);
         OnUpdated();
     }
 }

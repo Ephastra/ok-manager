@@ -26,6 +26,12 @@ public sealed class RunHistoryItem
 {
     public string ScriptId { get; set; } = string.Empty;
     public string ScriptName { get; set; } = string.Empty;
+    // Older histories have no attempt metadata. A queue entry can contain several
+    // attempts of one project, and each attempt produces one row per target.
+    public Guid? AttemptId { get; set; }
+    public DateTimeOffset? AttemptStartedAt { get; set; }
+    public int? ExpectedTargetCount { get; set; }
+    public string? TargetKey { get; set; }
     public string TargetName { get; set; } = string.Empty;
     public string? TaskName { get; set; }
     public string? March7thAccountKey { get; set; }

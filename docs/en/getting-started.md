@@ -25,7 +25,7 @@ If GitHub is slow, download from [MirrorChyan](https://mirrorchyan.com/en/projec
 2. **Choose a source**: pick GitHub or MirrorChyan (some projects only offer GitHub) to download and install it. If it is already installed, choose "Use Existing Local Install".
 3. Click **Open UI** to set up the app. Hover over the button to check [where it will open](queue.md#run-targets).
 4. Choose a task or instance if available, select a target, then click **Run task** to test it. You can do this with **In queue** turned off.
-5. Turn on **In queue** for the projects you want to automate together, then click **Start Queue**. To run it every day, set up [scheduling](queue.md#scheduling).
+5. Turn on **In queue** for the projects you want to automate together, then click **Start Queue**. To run it every day, set up [task plans](queue.md#task-plans).
 
 ## Add a custom script
 

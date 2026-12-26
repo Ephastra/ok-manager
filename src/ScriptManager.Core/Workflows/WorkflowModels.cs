@@ -9,7 +9,39 @@ public sealed class WorkflowPlan
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Name { get; set; } = "";
     public bool Enabled { get; set; } = true;
+    public WorkflowPlan ExcludeCompleted(ISet<string> completed)
+    {
+        var copy = (WorkflowPlan)MemberwiseClone();
+        copy.Blocks = Blocks.ConvertAll(b => b.Copy(false));
+        void Filter(List<WorkflowBlock> steps)
+        {
+            foreach (var b in steps)
+            {
+                if (b.Kind == WorkflowBlockKind.Project && completed.Contains(b.ScriptId)) b.Enabled = false;
+                if (b.Children.Count > 0) Filter(b.Children);
+            }
+        }
+        Filter(copy.Blocks);
+        return copy;
+    }
+
+    public string? LastLegacyRunDay { get; set; }
+    public bool SkipCompleted { get; set; }
+    public bool IsDefault { get; set; }
     public bool OncePerDay { get; set; }
+
+    public static WorkflowPlan? ResolveRequest(IEnumerable<WorkflowPlan> plans, string? name, out string error)
+    {
+        var matches = plans.Where(p => name is null ? p.IsDefault : !string.IsNullOrWhiteSpace(name) &&
+            string.Equals(p.Name.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+        error = matches.Length switch
+        {
+            0 => name is null ? "请在任务计划列表右键设置默认计划。" : $"未找到计划：{name}",
+            1 => "",
+            _ => name is null ? "存在多个默认计划，请重新指定。" : $"计划名称不唯一：{name}，请先重命名。"
+        };
+        return matches.Length == 1 ? matches[0] : null;
+    }
     public List<WorkflowTrigger> Triggers { get; set; } = [];
     public List<WorkflowBlock> Blocks { get; set; } = [];
 
@@ -62,7 +94,7 @@ public sealed class WorkflowPlan
     /// <summary>Independent copy with fresh IDs, disabled to prevent duplicate automatic runs.</summary>
     public WorkflowPlan Duplicate() => new()
     {
-        Name = Name, Enabled = false, OncePerDay = OncePerDay,
+        Name = Name, Enabled = false, OncePerDay = OncePerDay, SkipCompleted = SkipCompleted,
         Triggers = Triggers.Select(t => t.Duplicate()).ToList(),
         Blocks = Blocks.Select(b => b.Duplicate()).ToList()
     };
@@ -74,10 +106,15 @@ public sealed class WorkflowTrigger
     public WorkflowTriggerKind Kind { get; set; }
     public bool Enabled { get; set; } = true;
     public string Time { get; set; } = "08:00";
+    public List<DayOfWeek> Days { get; set; } = [.. Enum.GetValues<DayOfWeek>()];
+    public string? LastFiredSlot { get; set; }
+    public int StartDelayMinutes { get; set; }
     public int IdleMinutes { get; set; } = 15;
     public WorkflowTrigger Duplicate()
     {
         var copy = (WorkflowTrigger)MemberwiseClone();
+        copy.Days = [.. Days];
+        copy.LastFiredSlot = null;
         copy.Id = Guid.NewGuid().ToString("N");
         return copy;
     }
@@ -90,6 +127,7 @@ public sealed class WorkflowBlock
     public string Name { get; set; } = "";
     public bool Enabled { get; set; } = true;
     public string ScriptId { get; set; } = "";
+    public bool FollowCardTask { get; set; }
     public string TaskId { get; set; } = "";
     public string AccountId { get; set; } = "";
     public string Location { get; set; } = "childSession";

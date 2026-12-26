@@ -17,6 +17,9 @@ public partial class App : Application
 {
     internal static SingleInstanceGuard? SingleInstance { get; set; }
 
+    internal static WorkflowCommand StartupRequest { get; set; }
+    internal static WorkflowInbox Inbox { get; set; } = new();
+
     private TrayIcon? _trayIcon;
     private NativeMenuItem? _showMenuItem;
     private NativeMenuItem? _schedulingMenuItem;
@@ -36,6 +39,7 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var mainVm = new MainViewModel();
+            mainVm.Workflows.DeferFirstPoll();
             StartupTrace.Mark("viewmodel");
             var mainWindow = new MainWindow
             {
@@ -91,19 +95,12 @@ public partial class App : Application
 
             desktop.MainWindow = mainWindow;
 
-            SingleInstance?.StartListening(command =>
+            void Dispatch(WorkflowCommand request)
             {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    if (_isExiting) return;
-                    BringMainWindowToFront(mainWindow);
-                    if (string.Equals(command, SingleInstanceGuard.ActivateAndRunQueueCommand, StringComparison.OrdinalIgnoreCase))
-                        mainVm.SelectSchedulingCommand.Execute(null);
-                });
-            });
-
-            var openScheduling = desktop.Args is { Length: > 0 } args &&
-                args.Any(a => string.Equals(a, "--run-queue", StringComparison.OrdinalIgnoreCase));
+                if (_isExiting) return;
+                BringMainWindowToFront(mainWindow);
+                if (request.Run) mainVm.Workflows.RunRequested(request.Name);
+            }
 
             var initialized = false;
             mainWindow.Opened += async (_, _) =>
@@ -122,8 +119,9 @@ public partial class App : Application
                 mainWindow.RequestAnimationFrame(_ =>
                     Dispatcher.UIThread.Post(() => CompleteStartupTrace(desktop, mainVm), DispatcherPriority.Background));
                 await initTask;
-                if (openScheduling)
-                    mainVm.SelectSchedulingCommand.Execute(null);
+                if (_isExiting) return;
+                Inbox.Start(StartupRequest, Dispatch, request => Dispatcher.UIThread.Post(() => Dispatch(request)));
+                mainVm.Workflows.BeginPolling();
             };
         }
 

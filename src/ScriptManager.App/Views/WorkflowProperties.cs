@@ -6,44 +6,7 @@ namespace ScriptManager.App.Views;
 
 public partial class SchedulingView
 {
-    private Panel? _advanced;
-    private void Add(Control control) => (_advanced ?? PropertiesPanel).Children.Add(control);
-    private void Field(string caption, Control control)
-    {
-        control.HorizontalAlignment = HorizontalAlignment.Stretch;
-        Add(new StackPanel { Width = _advanced is WrapPanel ? 150 : double.NaN, Spacing = 6, Children = { Text(caption, true), control } });
-    }
-    private void Input(string caption, string value, Action<string> set, bool required = false)
-    {
-        var box = new TextBox { Text = value };
-        box.TextChanged += (_, _) =>
-        {
-            var next = box.Text ?? "";
-            if (next == value || required && string.IsNullOrWhiteSpace(next)) return;
-            value = next; set(next); if (_block == null) Changed(); else W.Save();
-        };
-        box.LostFocus += (_, _) => box.Text = value;
-        Field(caption, box);
-    }
-    private void Number(string caption, int value, Action<int> set, int max = 4294967, int min = 0)
-    {
-        var box = new NumericUpDown { Minimum = min, Maximum = max, Increment = 1, Value = value, FormatString = "0" };
-        box.ValueChanged += (_, _) =>
-        {
-            if (box.Value is not { } next || next < min || next > max || next != decimal.Truncate(next) || next == value) return;
-            value = (int)next; set(value); if (_block == null) Changed(); else W.Save();
-        };
-        box.LostFocus += (_, _) => box.Value = value;
-        Field(caption, box);
-    }
-    private void Toggle(string title, bool value, Action<bool> set)
-    {
-        var check = new CheckBox { Content = Text(title), IsChecked = value };
-        check.Click += (_, _) => { set(check.IsChecked == true); Changed(); };
-        Add(check);
-    }
-    private void Choice(string caption, IEnumerable<(string Id, string Label)> choices, string selected, Action<string> set) =>
-        Field(caption, Selector(choices, selected, set));
+    private void Add(Control control) => PropertiesPanel.Children.Add(control);
 
     private ComboBox Selector(IEnumerable<(string Id, string Label)> choices, string selected, Action<string> set)
     {
@@ -79,7 +42,10 @@ public partial class SchedulingView
                 confirm = true; button.Content = T("确认删除", "Confirm", "確認刪除");
                 button.Classes.Remove("danger"); button.Classes.Add("remove"); return;
             }
-            W.Plans.Remove(p); Select(W.Plans.FirstOrDefault()); W.Save();
+            W.Plans.Remove(p);
+            if (p.IsDefault) W.SetDefault(null);
+            else W.Save();
+            Select(W.Plans.FirstOrDefault());
         };
         return button;
     }
@@ -125,16 +91,27 @@ public partial class SchedulingView
         row.Children.Add(selector);
         Flow.Children.Add(row);
         if (trigger == null) return;
+        if (trigger.StartDelayMinutes > 0)
+            row.Children.Add(Text(T($"延迟 {trigger.StartDelayMinutes} 分钟", $"After {trigger.StartDelayMinutes} min", $"延遲 {trigger.StartDelayMinutes} 分鐘"), true));
         if (kind == WorkflowTriggerKind.Daily)
+        foreach (var slot in plan.Triggers.Where(t => t.Kind == WorkflowTriggerKind.Daily && t.Enabled))
         {
-            TimeOnly.TryParse(trigger.Time, out var time);
+            var line = row;
+            if (slot != trigger)
+            {
+                line = new WrapPanel { ItemSpacing = 10, LineSpacing = 6 };
+                Flow.Children.Add(line);
+            }
+            TimeOnly.TryParse(slot.Time, out var time);
             var picker = new TimePicker { ClockIdentifier = "24HourClock", SelectedTime = time.ToTimeSpan() };
             picker.SelectedTimeChanged += (_, _) =>
             {
                 if (picker.SelectedTime is not { } next) return;
-                trigger.Time = next.ToString(@"hh\:mm"); W.Save(); RenderPlans();
+                slot.Time = next.ToString(@"hh\:mm"); W.Save(); RenderPlans();
             };
-            row.Children.Add(picker);
+            line.Children.Add(picker);
+            if (slot.Days.Count < 7)
+                line.Children.Add(Text(string.Join(" · ", slot.Days.Select(d => System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.GetAbbreviatedDayName(d))), true));
         }
         if (kind == WorkflowTriggerKind.Idle)
         {

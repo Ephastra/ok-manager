@@ -249,6 +249,7 @@ public partial class ScriptsViewModel
         _appState.AddedProjectIds.RemoveAll(id => string.Equals(id, item.Id, StringComparison.OrdinalIgnoreCase));
         _appState.Scripts.Remove(item.Id);
         _customManifests.Remove(item.Id);
+        ProjectRemoved?.Invoke(item.Id);
         await _stateStore.SaveAsync(_appState);
 
         Scripts.Remove(item);

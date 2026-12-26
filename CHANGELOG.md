@@ -3,6 +3,23 @@
 Each release has a `## vX.Y.Z (YYYY-MM-DD)` section. The release workflow copies the section of the
 tagged version into the GitHub release notes, and OK-Manager shows it as the update notes.
 
+## v0.1.63 (2026-12-25)
+- Refresh MirrorChyan download URLs when starting an update to avoid expired 404 links, and fall back to GitHub automatically if MirrorChyan downloads fail.
+- Queue runs of MAA now check `debug/gui.log` entries from the current run and mark the run as failed when MAA reports task errors even if it exits with code 0 (#130).
+- Preserve MAA’s exit PC client setting during and after desktop queue runs.
+- Clean up abandoned Windows Child Sessions before connecting, verify logoff, and stop waiting when RDP disconnects; observe one-shot agent launch tasks while awaiting the pipe, report missing desktop processes immediately, and fall back to the one-shot LocalSystem service if Task Scheduler fails to launch the helper (e.g. `0x80070005` under Huorong) (#125, #127).
+- Fix x64 `POINT` marshaling in Direct View monitor fallback and scope MaaEnd WebView progress checks to the latest launch (#97).
+- Treat BetterGI commission map lookup errors as recovered when the same configuration group completes all 4/4 commissions (#124).
+- Respect the installed Global update route for OK-NTE instead of falling back to the China update source (#129).
+- Avoid duplicate Windows Job termination/disposal and mistargeted stops when stopping or restarting main-desktop runs concurrently (#132).
+
+## v0.1.62 (2026-12-23)
+- Schedule tasks by time or group them into steps that run several projects in parallel. Use **Run plan** in the queue bar to start a plan immediately. Existing groups migrate to step-based plans (#117).
+- The manual queue keeps your selections by default. A project counts as complete for the day only when all targets succeed in the same run. You can retry partial failures, and overlapping plans recheck completion before running the same project (#117).
+- Child Session waits for the desktop to be ready, limits repeated game window resizing and releases the previous run before an immediate retry (#121).
+- Added the portable AzurPilot launcher for Azur Lane. Open it once to set up the runtime and the `ap` profile, then stop its built-in scheduler before running the queue (#120).
+- If Windows 10 reports a CET error at startup, install Windows updates first. Setup selects compatibility shortcuts when `QueueUserAPC2` is missing. Portable users can launch `ScriptManager.App.Compat.exe`. Only the compatibility launcher and its matching agent opt out of CET hardware shadow stacks (#123).
+
 ## v0.1.61 (2026-12-22)
 - In Reports, remove all reports or those older than 3 days, 7 days or one calendar month. Cleanup preserves today’s completed queue tasks. Settings can extend history from 7 to 90 days, with up to 20 reports per project (#115).
 - When Endfield or OK-AP reports that its daily task stopped with an exception, the queue now records a failure even if the launcher exits with code 0. This keeps the task eligible for another run that day. Windows wake and window focus behavior are unchanged (#109).

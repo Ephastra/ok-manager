@@ -10,6 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="ScriptManager.Tests" />
     <ProjectReference Include="..\ScriptManager.Core\ScriptManager.Core.csproj" />
     <ProjectReference Include="..\ScriptManager.Win32\ScriptManager.Win32.csproj" />
   </ItemGroup>

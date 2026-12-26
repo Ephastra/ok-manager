@@ -607,7 +607,9 @@ internal static partial class Translations
         ["Settings_UpToDate"] = "You are up to date.",
         ["Settings_NoUpdatePackage"] = "No update package available for this release. Please download the full installer from the release page.",
         ["Settings_UpdateFoundFmt"] = "New version {0} available ({1}package {2}).",
-        ["Settings_UpdateFoundUpToFmt"] = "New version {0} available ({1}downloads only what changed, at most {2}).",
+        ["Settings_UpdateFoundUpToFmt"] = "New version {0} available ({1}downloads only what changed, at most {2}).",
+        ["Settings_UpdateFoundSourceFmt"] = "New version {0} available ({1}).",
+        ["Settings_UpdateFoundNoSizeFmt"] = "New version {0} available.",
         ["Settings_CheckUpdateFailed"] = "Update check failed: {0}",
         ["Settings_ConfirmUpdateTitle"] = "Update OK-Manager",
         ["Settings_ConfirmUpdateBusy"] = "OK-Manager will restart after updating to {0}. Running projects and queues will be stopped. Continue?",
@@ -797,9 +799,9 @@ internal static partial class Translations
         ["Sched_WarnQueueEmpty"] = "The queue is empty. Choose a task on the project cards, or automatic runs will have nothing to do.",
         ["Sched_WarnWakeTimersOff"] = "Windows wake timers are off, so this PC will not wake for scheduled runs. Turn them on in \"Wake this PC\" below.",
         ["Sched_WarnShutdownWake"] = "A PC that is shut down cannot be woken by a timer. To wake for the next scheduled run, choose Sleep or Hibernate.",
-        ["Sched_DailyTimeLabel"] = "Time",
-        ["Sched_TimesTitle"] = "Daily at a set time",
-        ["Sched_TimesDesc"] = "Windows can open OK-Manager at {0}. The queue waits until {1}. Missed runs can start later the same day.",
+        ["Sched_DailyTimeLabel"] = "Start times",
+        ["Sched_TimesTitle"] = "Run task plans",
+        ["Sched_TimesDesc"] = "Wake at {0} if enabled. Start at {1}. Missed times are skipped.",
         ["Sched_AutoRunTitle"] = "Start the queue",
         ["Sched_AutoRunDesc"] = "Runs at most once per day. The daily reset hour in Settings marks the start of a new day.",
         ["Sched_WakeTitle"] = "Wake this PC",
@@ -814,8 +816,8 @@ internal static partial class Translations
         ["Sched_WakeTimersEnableFailed"] = "Could not allow wake timers: {0}",
         ["Sched_WakeSyncFailed"] = "Could not set up the wake task: {0}",
         ["Sched_WakeNote"] = "Works from sleep and hibernation while you are signed in to Windows; a PC that is shut down cannot be woken. Some PCs also need wake timers allowed in the BIOS.",
-        ["Sched_Parallel"] = "Parallel execution",
-        ["Sched_ParallelDesc"] = "Choose two or three environments to run at the same time. Each runs one project at a time in card order.",
+        ["Sched_Parallel"] = "Manual queue parallelism",
+        ["Sched_ParallelDesc"] = "Applies to the project list queue. Plans use their own parallel rows.",
         ["Sched_ParallelHint"] = "Projects that use any unchecked environment run one at a time afterwards. Changes apply to the next queue.",
         ["Main_ParallelRunning"] = "Running in parallel · {0}",
         ["Sched_AfterTitle"] = "After the queue finishes",
@@ -849,7 +851,7 @@ internal static partial class Translations
         ["Sched_PowerSkippedBusy"] = "Power action skipped: a task started during the countdown.",
         ["Sched_PowerExecutingLog"] = "Running power action: {0}.",
         ["Sched_PowerFailed"] = "{0} failed: {1}",
-        ["Sched_SkippedBusyLog"] = "Scheduled run at {0} waits: a project is running. The queue starts when it ends.",
+        ["Sched_SkippedBusyLog"] = "Skipped {0} because the queue was busy.",
         ["Sched_SkippedEmptyLog"] = "Scheduled run at {0} skipped: the queue is empty.",
         ["Sched_SkippedDoneLog"] = "Scheduled run at {0} skipped: every queued project has already finished today.",
         ["Sched_TriggeredLog"] = "Starting the scheduled queue run ({0}).",

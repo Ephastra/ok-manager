@@ -7,7 +7,7 @@
 ## 它能帮你做什么
 
 - **一处管理所有脚本**：不用到处找下载页，在软件里选好游戏就能安装、更新和启动。
-- **一键清日常**：把多个游戏排进队列，点一次「开始队列」，依次自动完成；今天已完成的会自动跳过。
+- **一键清日常**：把多个游戏排进队列，点一次「开始队列」，依次自动完成；默认保留勾选，可当天重复执行。任务计划可以选择每天成功一次或每次都执行。
 - **不占用你的桌面**：支持的项目可以在 Windows 子会话（相当于本机的另一个独立桌面）里运行，你可以继续用电脑做别的事。
 - **支持安卓模拟器**：自动识别 MuMu 和雷电模拟器，MAA 可以按顺序在多个模拟器实例上运行，也可以运行明日方舟 PC 端。
 - **跑得怎么样一看便知**：运行后生成带截图的报告（可在设置中开关），标出画面卡住、日志停滞和报错的地方。
@@ -24,6 +24,7 @@
 | 明日方舟：终末地 | [OK-EndField](https://github.com/AliceJump/ok-end-field) | 明日方舟：终末地 | [MaaEnd](https://maaend.com/) |
 | 异环 | [OK-NTE](https://github.com/BnanZ0/ok-nte) | 二重螺旋 | [OK-DNA](https://github.com/BnanZ0/ok-duet-night-abyss) |
 | 少女前线2：追放 | [OK-GF2](https://github.com/ok-oldking/ok-gf2) | 蓝色星原：旅谣 | [OK-AP](https://github.com/longer-sausage/ok-ap) |
+| 碧蓝航线 | [AzurPilot](https://github.com/wess09/AzurPilot) | | |
 | 棕色尘埃2 | [OK-BD2](https://github.com/GodRaymond233/ok-bd2) | 卡厄思梦境 | [OK-KES](https://github.com/baoxin1100/ok-kes) |
 | 星痕共鸣 | [OK-Star-Resonance](https://github.com/Sanheiii/ok-star-resonance) | 阴阳师 | [OK-Onmyoji](https://github.com/YunLiuZ/ok-Onmyoji) |
 | 无限暖暖 | [奇想盒](https://nikkigallery.vip/whimbox/) | 战双帕弥什 | [MAA_Punish](https://github.com/overflow65537/MAA_Punish) |
@@ -33,7 +34,7 @@
 | 白银之城 | [ok-sp（Xicheng-Z）](https://github.com/Xicheng-Z/ok-sp) | 白银之城 | [ok-spa（yiboTvT）](https://github.com/yiboTvT/ok-spa) |
 | 任意游戏 | [自定义脚本](getting-started.md#添加自定义脚本) | | |
 
-除 M9A、MaaFgo、MRA、MaaAutoNaruto、NKAS、ALAS 与 BAAH 外，其余项目都支持在[子会话](child-session.md)中运行；MAA、MAA_Punish 与 Maa_bbb 在子会话中运行的是对应的 PC 端。
+除 M9A、MaaFgo、MRA、MaaAutoNaruto、NKAS、ALAS、AzurPilot 与 BAAH 外，其余项目都支持在[子会话](child-session.md)中运行；MAA、MAA_Punish 与 Maa_bbb 在子会话中运行的是对应的 PC 端。
 
 列表里没有你的脚本？可以[添加自定义脚本](getting-started.md#添加自定义脚本)。
 
@@ -42,7 +43,7 @@
 | 页面 | 内容 |
 |---|---|
 | [下载与安装](getting-started.md) | 系统要求、安装、快速上手、添加自定义脚本 |
-| [队列与运行位置](queue.md) | 执行队列、运行位置、运行超时、定时计划、模拟器、运行报告 |
+| [队列与运行位置](queue.md) | 执行队列、运行位置、运行超时、任务计划、模拟器、运行报告 |
 | [子会话](child-session.md) | 第一次连接、登录密码、预览与游戏鼠标、显卡设置 |
 | [常见问题](faq.md) | 下载更新、队列不执行或卡住、子会话连接失败、反馈问题 |
 

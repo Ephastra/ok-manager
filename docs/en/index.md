@@ -7,7 +7,7 @@ Keep your daily game scripts in one place: install with one click, update automa
 ## What it does
 
 - **One place for every script**: choose a game in the app to install, update, and start its script.
-- **Dailies in one click**: put several games in the queue and click "Start Queue". Projects already completed today are skipped.
+- **Dailies in one click**: put several games in the queue and click "Start Queue". Selections persist by default for same-day reruns. Task plans can run once per day on success or at every enabled time.
 - **Keeps your desktop free**: supported projects can run in a Windows child session, a separate desktop on the same PC, while you keep working.
 - **Android emulators**: MuMu Player and LDPlayer are detected automatically, and MAA can run on several emulator instances in turn, or on the Arknights PC client.
 - **Run reports**: each run can produce a report with screenshots that marks frozen screens, stalled logs, and errors.
@@ -24,6 +24,7 @@ Keep your daily game scripts in one place: install with one click, update automa
 | Arknights: Endfield | [OK-EndField](https://github.com/AliceJump/ok-end-field) | Arknights: Endfield | [MaaEnd](https://maaend.com/) |
 | Neverness to Everness | [OK-NTE](https://github.com/BnanZ0/ok-nte) | Duet Night Abyss | [OK-DNA](https://github.com/BnanZ0/ok-duet-night-abyss) |
 | Girls' Frontline 2: Exilium | [OK-GF2](https://github.com/ok-oldking/ok-gf2) | Azur Promilia | [OK-AP](https://github.com/longer-sausage/ok-ap) |
+| Azur Lane | [AzurPilot](https://github.com/wess09/AzurPilot) | | |
 | BrownDust II | [OK-BD2](https://github.com/GodRaymond233/ok-bd2) | Chaos Zero Nightmare | [OK-KES](https://github.com/baoxin1100/ok-kes) |
 | Star Resonance | [OK-Star-Resonance](https://github.com/Sanheiii/ok-star-resonance) | Onmyoji | [OK-Onmyoji](https://github.com/YunLiuZ/ok-Onmyoji) |
 | Infinity Nikki | [Whimbox](https://nikkigallery.vip/whimbox/) | Punishing: Gray Raven | [MAA_Punish](https://github.com/overflow65537/MAA_Punish) |
@@ -33,7 +34,7 @@ Keep your daily game scripts in one place: install with one click, update automa
 | Silver Palace | [ok-sp (Xicheng-Z)](https://github.com/Xicheng-Z/ok-sp) | Silver Palace | [ok-spa (yiboTvT)](https://github.com/yiboTvT/ok-spa) |
 | Any game | [Custom script](getting-started.md#add-a-custom-script) | | |
 
-Every project except M9A, MaaFgo, MRA, MaaAutoNaruto, NKAS, ALAS and BAAH can run in a [child session](child-session.md); for MAA, MAA_Punish and Maa_bbb, that means their PC clients.
+Every project except M9A, MaaFgo, MRA, MaaAutoNaruto, NKAS, ALAS, AzurPilot and BAAH can run in a [child session](child-session.md); for MAA, MAA_Punish and Maa_bbb, that means their PC clients.
 
 Your script is not listed? [Add it as a custom script](getting-started.md#add-a-custom-script).
 

@@ -97,12 +97,14 @@ public sealed class SchedulingTests
                 { "QueueAutoRunMode": "immediateOnStart", "AutoStartWithWindows": true,
                   "Scheduling": { "Times": [ { "Time": "09:30", "Enabled": true } ], "WakeToRun": true } }
                 """, ManifestService.JsonOptions)!;
+            state.AddedProjectIds.Add("daily");
+            state.Scripts["daily"] = new() { QueueTask = "daily" };
             var vm = new SchedulingViewModel(store, state, new PowerCountdownViewModel());
             Assert.Equal(QueueAutoRunMode.Scheduled, vm.AutoRunMode);
             Assert.Contains("09:30", vm.SummaryText);
             Assert.Contains("09:28", vm.StartRuleHint);
             Assert.Contains("09:30", vm.StartRuleHint);
-            Assert.Equal(QueueAutoRunMode.Never, state.QueueAutoRunMode);
+            Assert.Equal(QueueAutoRunMode.Scheduled, state.QueueAutoRunMode);
             foreach (var mode in new[] { QueueAutoRunMode.After15MinutesIdle, QueueAutoRunMode.Never,
                          QueueAutoRunMode.ImmediateOnStart, QueueAutoRunMode.Scheduled })
             {
@@ -111,12 +113,12 @@ public sealed class SchedulingTests
                 var scheduled = mode == QueueAutoRunMode.Scheduled;
                 Assert.Equal(scheduled, vm.DailyRunEnabled);
                 Assert.Equal(scheduled, vm.HasNextRun);
-                Assert.Equal(scheduled, ScheduledRunPlanner.BuildWakeTriggers(state.Scheduling.Times, 2).Any());
+                Assert.Equal(scheduled, ScheduledRunPlanner.BuildWakeTriggers(state.ActiveSchedule(), 2).Any());
                 await store.SaveAsync(state);
                 var saved = store.Load();
                 Assert.Equal(mode, saved.QueueStartMode);
-                Assert.Equal(scheduled ? QueueAutoRunMode.Never : mode, saved.QueueAutoRunMode);
-                Assert.Equal("09:30", Assert.Single(saved.Scheduling.Times).Time);
+                Assert.Equal(mode, saved.QueueAutoRunMode);
+                Assert.Equal("09:30", Assert.Single(Assert.Single(saved.Scheduling.Groups).Times).Time);
                 Assert.True(saved.AutoStartWithWindows);
             }
         }

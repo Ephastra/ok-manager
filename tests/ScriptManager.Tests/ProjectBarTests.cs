@@ -240,6 +240,27 @@ public sealed class ProjectBarTests : IDisposable
     }
 
     [Fact]
+    public void PartialScanOrDeviceChangedWhileWaitingCannotCompleteAQueueAttempt()
+    {
+        _manifest.SupportsEmulator = true;
+        var first = new EmulatorInstanceInfo("mumu", EmulatorType.MuMu, "MuMu", "", "0", "A",
+            EmulatorInstanceStatus.Offline, "127.0.0.1:16384");
+        var second = first with { Index = "1", Name = "B" };
+        var item = new ScriptItemViewModel(_manifest, new InstalledScriptState
+        {
+            SelectedEmulatorInstanceKeys = [first.InstanceKey, second.InstanceKey]
+        }, _paths);
+        var reserved = item.SelectedEmulatorInstanceKeys.ToArray();
+        item.SyncEmulatorInstances([first]);
+        Assert.False(item.HasCompleteEmulatorSelection(item.ResolveExecutionTargets(), null));
+        item.SyncEmulatorInstances([first, second]);
+        Assert.True(item.HasCompleteEmulatorSelection(item.ResolveExecutionTargets(), reserved));
+        item.EmulatorTargetOptions[0].IsSelected = false;
+        Assert.False(item.HasCompleteEmulatorSelection(item.ResolveExecutionTargets(), reserved));
+        Assert.True(item.HasCompleteEmulatorSelection(item.ResolveExecutionTargets(), null));
+    }
+
+    [Fact]
     public void Alas_LegacyDesktopSettingDoesNotAddAnExtraRunOrFallbackWhenMissing()
     {
         _manifest.AppAdapter = ScriptAppAdapter.Alas;
@@ -285,6 +306,61 @@ public sealed class ProjectBarTests : IDisposable
         Assert.Equal(emu, Assert.Single(item.ResolveExecutionTargets()).EmulatorInstance);
         Assert.Contains("MuMu #2", item.RunTasksTooltip);
         Assert.False(item.IsInQueue);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FailedProjectCanBeRetriedWithoutReselectingIt(bool removeSuccessful)
+    {
+        var state = new AppState();
+        Assert.False(state.Scheduling.RemoveSuccessfulQueueEntries);
+        state.Scheduling.RemoveSuccessfulQueueEntries = removeSuccessful;
+        var list = CreateList(state);
+        var item = new ScriptItemViewModel(_manifest, new InstalledScriptState { QueueTask = "" }, _paths);
+        list.Scripts.Add(item);
+        var attempts = 0;
+        list.Queue.RunQueueHandler = async () =>
+        {
+            Assert.True(item.IsInQueue);
+            var success = ++attempts == 2;
+            item.QueueStatus = success ? QueueItemStatus.Succeeded : QueueItemStatus.Failed;
+            var ok = new RunHistoryItem { ScriptId = item.Id, Status = RunHistoryItemStatus.Succeeded };
+            var failed = new RunHistoryItem { ScriptId = item.Id, Status = RunHistoryItemStatus.Failed };
+            await list.ClearFinishedQueueEntriesAsync(success ? [ok] : [ok, failed]);
+        };
+        await list.Queue.StartQueueCommand.ExecuteAsync(null);
+        Assert.True(item.IsInQueue);
+        Assert.True(list.Queue.CanStartQueue);
+        await list.Queue.StartQueueCommand.ExecuteAsync(null);
+        Assert.Equal(2, attempts);
+        Assert.Equal(!removeSuccessful, item.IsInQueue);
+        Assert.Equal(!removeSuccessful, list.Queue.CanStartQueue);
+    }
+
+    [Fact]
+    public async Task FinishedEntriesLeaveQueueAndCanRejoinOnSameDay()
+    {
+        var state = new AppState();
+        state.Scheduling.RemoveSuccessfulQueueEntries = true;
+        var list = CreateList(state);
+        var item = new ScriptItemViewModel(_manifest, new InstalledScriptState { QueueTask = "" }, _paths);
+        list.Scripts.Add(item);
+        var result = new RunHistoryItem { ScriptId = item.Id, Status = RunHistoryItemStatus.Cancelled };
+        await list.ClearFinishedQueueEntriesAsync([result]);
+        Assert.True(item.IsInQueue);
+        result.Status = RunHistoryItemStatus.Succeeded;
+        item.QueueStatus = QueueItemStatus.Succeeded;
+        await list.ClearFinishedQueueEntriesAsync([result]);
+        Assert.False(item.IsInQueue);
+        var saved = new StateStoreService(_paths).Load().Scripts[item.Id];
+        Assert.Null(saved.QueueTask);
+        Assert.Equal(item.RunTaskStateValue, saved.RunTask);
+        item.IsQueueEnabled = true;
+        Assert.True(item.IsInQueue);
+        Assert.False(item.IsQueueCompleted);
+        await list.ClearFinishedQueueEntriesAsync([new RunHistoryItem { ScriptId = "unrelated", Status = RunHistoryItemStatus.Succeeded }]);
+        Assert.True(item.IsInQueue);
     }
 
     [Fact]

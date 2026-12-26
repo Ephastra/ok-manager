@@ -52,6 +52,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private DispatcherTimer? _dayRolloverTimer;
     private DispatcherTimer? _autoRunTimer;
     private DateOnly _lastLogicalDate;
+    private IReadOnlyList<RunHistoryEntry> _workflowHistory = [];
     private KeepAwakeHold? _queueKeepAwake;
     private Task? _initializeTask;
     private Task<ManifestLoadResult>? _manifestLoadTask;
@@ -123,20 +124,24 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         _appUpdateService = new AppUpdateService(Paths, _gitHubReleaseService, _mirrorChyanService);
         _appUpdateService.Log = message => _logHub.LogInfo("system", message, "更新");
         SettingsVm = new SettingsViewModel(StateStore, AppState, _appUpdateService);
-        AboutVm = new AboutViewModel(StateStore, AppState, _appUpdateService);
+        AboutVm = new AboutViewModel(StateStore, AppState, _appUpdateService, _logHub);
         _notificationService = new NotificationService(
             new NotificationSender(systemNotify: SystemToastService.ShowAsync),
             () => AppState.Notification,
             _logHub);
         NotificationsVm = new NotificationsViewModel(StateStore, AppState, _notificationService);
-        SchedulingVm = new SchedulingViewModel(StateStore, AppState, PowerCountdownVm);
-        SettingsVm.Startup = SchedulingVm;
         Workflows = new WorkflowWorkspace(Paths.BaseDirectory, ScriptsVm, AppState.DailyResetHour,
             () => _disposed || QueueVm.IsSingleRunActive || QueueVm.IsQueueRunning,
             message => { StatusBarText = message; _logHub.LogInfo("system", message, "任务计划"); },
             (block, token) => block.Kind == ScriptManager.Core.Workflows.WorkflowBlockKind.Project
-                ? RunWorkflowProjectAsync(block, token) : RunWorkflowActionAsync(block, token))
-        { ReleaseSession = ReleaseWorkflowSessionAsync };
+                ? RunWorkflowProjectAsync(block, token) : RunWorkflowActionAsync(block, token), AppState)
+        {
+            ReleaseSession = ReleaseWorkflowSessionAsync,
+            CompletedProjects = () => GroupSchedulePlanner.SuccessfulProjects(_workflowHistory,
+                DailyResetSchedule.GetLogicalDate(DateTimeOffset.Now, AppState.DailyResetHour), AppState)
+        };
+        SchedulingVm = new SchedulingViewModel(StateStore, AppState, PowerCountdownVm);
+        SettingsVm.Startup = SchedulingVm;
 
         _childController = new ChildSessionController(
             Paths,
@@ -240,6 +245,14 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         if (_manifestsApplied || _disposed) return;
         _manifestsApplied = true;
         ScriptsVm.ApplyManifests(manifestResult);
+        foreach (var block in Workflows.Plans.SelectMany(p => p.Blocks).SelectMany(g => g.Children)
+                     .Where(b => b.Location == "auto"))
+        {
+            var card = ScriptsVm.Scripts.FirstOrDefault(s => s.Id.Equals(block.ScriptId, StringComparison.OrdinalIgnoreCase));
+            if (card == null) continue;
+            block.Location = card.IsChildSessionSelected ? "childSession" : "desktop";
+            Workflows.Save();
+        }
         foreach (var script in ScriptsVm.Scripts)
         {
             LogsVm.EnsureScriptFilter(script.Id);
@@ -284,11 +297,14 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             _runHistoryStore.PruneExpired();
         }); // also after each run
         _ = SyncWindowsStartupInBackgroundAsync();
-        _ = InitializeReportsAndAutoRunAsync();
+        if (AppState.Scheduling.WakeToRun && Workflows.Plans.Count > 0) _ = SyncWakeTaskAsync();
+        var reportsReady = InitializeReportsAndAutoRunAsync();
         _ = RunStartupDiscoveryAsync(manifestResult.Manifests);
-        _ = RefreshChildEnvironmentAsync();
         _ = EmulatorVm.RefreshAsync();
         _ = AboutVm.CheckOnStartupAsync();
+        await _childController.CleanupOnStartupAsync().ConfigureAwait(false);
+        await reportsReady.ConfigureAwait(false);
+        if (!_disposed) await RefreshChildEnvironmentAsync().ConfigureAwait(false);
     }
 
     private async Task SyncWindowsStartupInBackgroundAsync()
@@ -316,7 +332,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             return;
 
         var s = AppState.Scheduling;
-        var triggers = ScheduledRunPlanner.BuildWakeTriggers(s.Times, s.WakeLeadMinutes);
+        var triggers = ScheduledRunPlanner.BuildWakeTriggers(Workflows.DailySlots(), s.WakeLeadMinutes);
         var wake = s.WakeToRun;
 
         await _wakeSyncGate.WaitAsync();
@@ -503,6 +519,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         };
         ReportsVm.HistoryUpdated += entries =>
         {
+            _workflowHistory = entries;
             if (QueueVm.IsQueueRunning) return;
             var today = DailyResetSchedule.GetLogicalDate(DateTimeOffset.Now, AppState.DailyResetHour);
             var latestToday = DailyResetSchedule.GetLatestItemPerScriptForDay(entries, today, AppState.DailyResetHour);
@@ -636,10 +653,10 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     private Task CheckUpdateAsync(ScriptItemViewModel item) => CheckUpdateAsync(item, CancellationToken.None);
 
-    private async Task CheckUpdateAsync(ScriptItemViewModel item, CancellationToken ct)
+    private async Task<bool> CheckUpdateAsync(ScriptItemViewModel item, CancellationToken ct)
     {
         // A custom script is the user's own file: there is nothing to check.
-        if (item.IsCustom) return;
+        if (item.IsCustom) return false;
 
         item.RunState = ScriptRunState.CheckingUpdate;
         item.StatusMessage = Loc.Get("Main_CheckingLatest");
@@ -657,7 +674,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 await ScriptsVm.SaveScriptStateAsync(item);
             }
 
+            ct.ThrowIfCancellationRequested();
             var release = await _releaseService.CheckLatestReleaseAsync(item.Manifest, ct);
+            ct.ThrowIfCancellationRequested();
             item.LatestRelease = release;
             item.RefreshInstallStatus();
             item.RunState = ScriptRunState.Idle;
@@ -666,6 +685,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 : Loc.Format("Main_UpToDateVersion", release.TagName);
             _logHub.LogInfo(item.Id, $"检测到最新版本: {release.TagName} -> {release.AssetName}", "更新检查");
             StatusBarText = $"{item.Name}: {item.StatusMessage}";
+            return true;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -679,6 +699,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             _logHub.LogError(item.Id, $"检查更新失败: {ex.Message}", "更新检查");
             StatusBarText = Loc.Format("Main_CheckUpdateFailedStatus", item.Name);
         }
+        return false;
     }
 
     /// <summary>Set by the main window: shows the install window (main window content disabled) and completes when it closes.</summary>
@@ -720,6 +741,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 dialog?.Report(report);
             });
 
+            using var queueDownloads = dialog is null ? _installerService.ForQueueDownloads() : null;
+            var installer = queueDownloads ?? _installerService;
             string installedVersion;
             if (item.UsesGit)
             {
@@ -746,15 +769,13 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 item.LatestRelease = release;
                 dialog?.SetStage(Loc.Format("Main_IncrementalUpdatingTo", release.TagName));
                 await _pyAppifyService.UpdateReleaseAsync(item.Manifest, pyApp, release,
-                    _mirrorChyanService, _installerService, progress, ct);
+                    _mirrorChyanService, installer, progress, ct);
                 installedVersion = release.TagName;
             }
             else
             {
                 dialog?.SetDownloadSource(item.Manifest.Source);
-                var release = item.LatestRelease is { AssetDownloadUrl.Length: > 0 } known
-                    ? known
-                    : await _releaseService.CheckLatestReleaseAsync(item.Manifest, ct);
+                var release = await _releaseService.ResolveForInstallAsync(item.Manifest, item.LatestRelease, ct);
                 item.LatestRelease = release;
 
                 // Updating a MirrorChyan install: download only the changed files when MirrorChyan has
@@ -774,15 +795,31 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 dialog?.SetStage(Loc.Format("Main_PreparingDownload", toInstall.TagName));
                 try
                 {
-                    await _installerService.InstallAsync(installManifest, toInstall, progress, ct);
+                    await installer.InstallAsync(installManifest, toInstall, progress, ct);
                 }
-                catch (Exception ex) when (toInstall.IsIncremental && ex is not OperationCanceledException)
+                catch (HttpRequestException ex) when (!toInstall.IsIncremental
+                    && installManifest.Source.Type == DownloadSourceType.MirrorChyan
+                    && MirrorChyanService.IsExpiredDownloadStatus(ex.StatusCode)
+                    && !ct.IsCancellationRequested)
                 {
-                    // As MirrorChyan recommends, fall back to the full package when an incremental update fails.
-                    _logHub.LogWarning(item.Id, $"增量更新失败（{ex.Message}），改为下载完整安装包。", "安装器");
+                    _logHub.LogWarning(item.Id, $"Mirror酱 下载链接已失效（HTTP {(int)ex.StatusCode!.Value}），正在重新获取下载地址并重试。", "安装器");
+                    release = await _releaseService.CheckLatestReleaseAsync(item.Manifest, ct);
+                    item.LatestRelease = release;
                     installManifest = _releaseService.CreateInstallManifest(item.Manifest, release);
                     dialog?.SetDownloadSource(installManifest.Source);
-                    await _installerService.InstallAsync(installManifest, release, progress, ct);
+                    await installer.InstallAsync(installManifest, release, progress, ct);
+                }
+                catch (Exception ex) when (toInstall.IsIncremental && !ct.IsCancellationRequested &&
+                    ex is not (OperationCanceledException or QueueDownloadStalledException))
+                {
+                    // As MirrorChyan recommends, fall back to the full package when an incremental update fails.
+                    var safeMessage = MirrorChyanService.SanitizeLogMessage(ex.Message);
+                    _logHub.LogWarning(item.Id, $"增量更新失败（{safeMessage}），改为下载完整安装包。", "安装器");
+                    release = await _releaseService.ResolveForInstallAsync(item.Manifest, release, ct);
+                    item.LatestRelease = release;
+                    installManifest = _releaseService.CreateInstallManifest(item.Manifest, release);
+                    dialog?.SetDownloadSource(installManifest.Source);
+                    await installer.InstallAsync(installManifest, release, progress, ct);
                 }
                 installedVersion = release.TagName;
             }
@@ -815,15 +852,16 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         }
         catch (Exception ex)
         {
+            var safeMessage = MirrorChyanService.SanitizeLogMessage(ex.Message);
             item.RunState = ScriptRunState.Error;
-            item.StatusMessage = Loc.Format("Main_InstallFailedFmt", ex.Message);
-            _logHub.LogError(item.Id, $"安装失败: {ex.Message}", "安装器");
+            item.StatusMessage = Loc.Format("Main_InstallFailedFmt", safeMessage);
+            _logHub.LogError(item.Id, $"安装失败: {safeMessage}", "安装器");
             StatusBarText = Loc.Format("Main_InstallFailedStatus", item.Name);
 
             // Keep the window open showing the error until the user closes it (interactive runs only).
-            dialog?.Fail(ex.Message);
+            dialog?.Fail(safeMessage);
             await dialogClosed;
-            return InstallResult.Failed(ex.Message);
+            return InstallResult.Failed(safeMessage);
         }
     }
 
@@ -843,9 +881,20 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                     break;
 
                 QueueVm.QueueStatusText = Loc.Format("Main_QueueCheckingUpdate", script.Name);
-                await CheckUpdateAsync(script, ct);
-                if (ct.IsCancellationRequested)
-                    break;
+                // A previous check can leave HasUpdate set. Only a successful check in this queue may install.
+                using (var check = CancellationTokenSource.CreateLinkedTokenSource(ct))
+                {
+                    check.CancelAfter(InstallerService.QueueNetworkTimeout);
+                    var fresh = await CheckUpdateAsync(script, check.Token);
+                    if (ct.IsCancellationRequested) break;
+                    if (!fresh || check.IsCancellationRequested)
+                    {
+                        if (check.IsCancellationRequested)
+                            _logHub.LogWarning(script.Id, "队列前检查更新超时，已跳过本次更新。", "队列");
+                        if (script.IsInstalled) script.RunState = ScriptRunState.Idle;
+                        continue;
+                    }
+                }
 
                 if (script.HasUpdate)
                 {
@@ -857,11 +906,6 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                         if (script.IsInstalled)
                             script.RunState = ScriptRunState.Idle;
                     }
-                }
-                else if (script.RunState == ScriptRunState.Error && script.IsInstalled)
-                {
-                    // Check failed (e.g. network hiccup): still run the installed version in the queue.
-                    script.RunState = ScriptRunState.Idle;
                 }
             }
         }

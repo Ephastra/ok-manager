@@ -10,12 +10,15 @@ public sealed class WorkflowScheduler(WorkflowStore store, int resetHour = Daily
     private Dictionary<string, DateOnly> _history = store.LoadHistory();
     private readonly HashSet<string> _running = [];
     private readonly HashSet<(string Plan, string Trigger)> _idle = [];
+    private DateTime? _started;
     private bool _firstPoll = true;
 
-    public List<WorkflowPlan> TakeDue(IEnumerable<WorkflowPlan> plans, DateTime now, TimeSpan idle)
+    public List<WorkflowPlan> TakeDue(IEnumerable<WorkflowPlan> plans, DateTime now, TimeSpan idle, IEnumerable<WorkflowPlan>? requested = null)
     {
         lock (_gate)
         {
+            _started ??= now;
+            var commands = requested?.ToHashSet() ?? [];
             var today = DateOnly.FromDateTime(now);
             var minute = now.ToString("HH:mm", CultureInfo.InvariantCulture);
             var history = _history;
@@ -31,10 +34,13 @@ public sealed class WorkflowScheduler(WorkflowStore store, int resetHour = Daily
                     if (!trigger.Enabled) continue;
                     switch (trigger.Kind)
                     {
-                        case WorkflowTriggerKind.FirstStartOfDay when _firstPoll:
+                        case WorkflowTriggerKind.FirstStartOfDay when _firstPoll || trigger.StartDelayMinutes > 0:
+                            if (trigger.StartDelayMinutes > 0 && !commands.Contains(plan) &&
+                                (now - _started.Value).TotalMinutes < trigger.StartDelayMinutes) break;
+                            if (!_firstPoll && DailyResetSchedule.GetLogicalDate(_started.Value, resetHour) != DailyResetSchedule.GetLogicalDate(now, resetHour)) break;
                             var day = DailyResetSchedule.GetLogicalDate(now, resetHour);
                             var startupKey = "first-start:" + plan.Id;
-                            if (history.GetValueOrDefault(startupKey) == day) break;
+                            if (history.GetValueOrDefault(startupKey) == day || plan.LastLegacyRunDay == day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)) break;
                             if (history == _history) history = new(_history);
                             history[startupKey] = day;
                             fired = true;
@@ -42,7 +48,8 @@ public sealed class WorkflowScheduler(WorkflowStore store, int resetHour = Daily
                         case WorkflowTriggerKind.AppStart:
                             fired |= _firstPoll;
                             break;
-                        case WorkflowTriggerKind.Daily when trigger.Time == minute:
+                        case WorkflowTriggerKind.Daily when trigger.Time == minute && trigger.Days.Contains(now.DayOfWeek):
+                            if (trigger.LastFiredSlot == ScheduledRunPlanner.FormatSlot(now)) break;
                             var key = $"daily:{plan.Id}:{minute}";
                             if (history.GetValueOrDefault(key) == today) break;
                             if (history == _history) history = new(_history);
@@ -50,6 +57,7 @@ public sealed class WorkflowScheduler(WorkflowStore store, int resetHour = Daily
                             fired = true;
                             break;
                         case WorkflowTriggerKind.Idle when trigger.IdleMinutes > 0 && idle.TotalMinutes >= trigger.IdleMinutes:
+                            if (plan.LastLegacyRunDay == DailyResetSchedule.GetLogicalDate(now, resetHour).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)) break;
                             var edge = (plan.Id, trigger.Id);
                             idleNow.Add(edge);
                             fired |= !_idle.Contains(edge);
@@ -68,7 +76,7 @@ public sealed class WorkflowScheduler(WorkflowStore store, int resetHour = Daily
             _firstPoll = false;
             _idle.Clear();
             _idle.UnionWith(idleNow);
-            return due.Where(plan => _running.Add(plan.Id)).ToList();
+            return commands.Concat(due).Where(plan => _running.Add(plan.Id)).ToList();
         }
     }
 

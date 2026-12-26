@@ -47,7 +47,7 @@ function Publish-Application {
     New-Item -ItemType Directory -Force $publishDir | Out-Null
 
     if (-not $SkipTests) {
-        # Build the whole solution first: the pipe test runs the real agent, which the test project does not reference.
+        # Build the whole solution first: the pipe test runs the real agent from its build output.
         Invoke-Checked 'dotnet' @('build', (Join-Path $repo 'ScriptManager.sln'), '-c', 'Release', '-nologo', '-v', 'minimal')
         Invoke-Checked 'dotnet' @('test', (Join-Path $repo 'ScriptManager.sln'), '-c', 'Release', '--no-build', '-nologo', '-v', 'minimal')
     }
@@ -60,6 +60,11 @@ function Publish-Application {
                 '-p:PublishReadyToRun=true', '-p:DebugType=none', '-o', $publishDir, '-nologo', '-v', 'minimal')
     Invoke-Checked 'dotnet' (@('publish', (Join-Path $repo 'src\ScriptManager.App\ScriptManager.App.csproj')) + $common)
     Invoke-Checked 'dotnet' (@('publish', (Join-Path $repo 'src\ScriptManager.Agent\ScriptManager.Agent.csproj')) + $common)
+
+    # CI runs PowerShell 7, which includes System.Reflection.Metadata.
+    if ($PSVersionTable.PSEdition -eq 'Core') {
+        & (Join-Path $PSScriptRoot 'test-published-hosts.ps1') -PublishDir $publishDir
+    }
 
     # Native packages (SkiaSharp, HarfBuzzSharp) ship ~100 MB of .pdb files that users never need.
     Get-ChildItem -Path $publishDir -Recurse -File -Filter '*.pdb' | Remove-Item -Force

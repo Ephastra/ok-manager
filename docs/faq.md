@@ -2,6 +2,12 @@
 
 ## 下载与更新
 
+### Windows 10 启动时出现 CET 错误怎么办？
+
+如果窗口出现前就退出，且提示 “Your Windows doesn’t fully support CET”，请先安装可用的 Windows 更新。安装程序检测不到 `QueueUserAPC2` 时会为快捷方式选择兼容启动程序。使用便携版时，可在解压目录中运行 `ScriptManager.App.Compat.exe`，子会话也会使用对应的兼容代理。
+
+兼容版不启用 CET 硬件影子栈。系统更新后，请重新运行安装程序以刷新快捷方式，或直接运行标准版 `ScriptManager.App.exe`。无需更改系统的漏洞利用防护设置。
+
 ### GitHub 下载很慢怎么办？
 
 改用 [Mirror酱](https://mirrorchyan.com/zh/projects?rid=ok-manager&source=ok-manager_docs) 高速下载。它需要 CDK，同一个 CDK 适用于所有支持 Mirror酱 的项目，在「设置」中填写即可，仅保存在本机。不使用 Mirror酱 时不需要 CDK。

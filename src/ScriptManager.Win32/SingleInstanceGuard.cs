@@ -132,14 +132,14 @@ public sealed class SingleInstanceGuard : IDisposable
         {
             using var client = new NamedPipeClientStream(".", resolvedPipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
             client.Connect(connectTimeoutMs);
-            var bytes = Encoding.UTF8.GetBytes(command + "\n");
-            client.Write(bytes, 0, bytes.Length);
-            client.Flush();
+            if (string.IsNullOrWhiteSpace(command) || command.Length >= 1024 || command.Any(char.IsControl)) return false;
+            var bytes = new UTF8Encoding(false, true).GetBytes(command + "\n");
+            using var ackCts = new CancellationTokenSource(connectTimeoutMs);
+            client.WriteAsync(bytes.AsMemory(), ackCts.Token).AsTask().GetAwaiter().GetResult();
 
             // Stay connected until the primary has read the command. Closing right after the write can
             // drop it: if the client disconnects before the server's ConnectNamedPipe returns, Windows
             // fails the connection with ERROR_NO_DATA and the buffered command is lost.
-            using var ackCts = new CancellationTokenSource(connectTimeoutMs);
             var ack = new byte[1];
             var read = client.ReadAsync(ack, ackCts.Token).AsTask().GetAwaiter().GetResult();
             return read == 1 && ack[0] == AckByte;
@@ -186,44 +186,31 @@ public sealed class SingleInstanceGuard : IDisposable
                 server = CreateActivationPipeServer(_pipeName);
                 await server.WaitForConnectionAsync(ct).ConfigureAwait(false);
 
-                using var reader = new StreamReader(server, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, bufferSize: 256, leaveOpen: true);
-                var line = await reader.ReadLineAsync(ct).ConfigureAwait(false);
-                if (!string.IsNullOrWhiteSpace(line))
+                using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                deadline.CancelAfter(TimeSpan.FromSeconds(5));
+                using var reader = new StreamReader(server, new UTF8Encoding(false, true), false, 256, true);
+                var buffer = new char[1024];
+                int used = 0;
+                while (used < buffer.Length)
                 {
-                    try
-                    {
-                        await server.WriteAsync(new[] { AckByte }, ct).ConfigureAwait(false);
-                        await server.FlushAsync(ct).ConfigureAwait(false);
-                    }
-                    catch (IOException)
-                    {
-                        // The sender gave up waiting; the command was still read, so handle it.
-                    }
-
-                    try
-                    {
-                        onCommand(line.Trim());
-                    }
-                    catch
-                    {
-                        // Never tear down the listener loop due to a handler exception.
-                    }
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                break;
-            }
-            catch
-            {
-                try
-                {
-                    await Task.Delay(200, ct).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException)
-                {
+                    int count = await reader.ReadAsync(buffer.AsMemory(used), deadline.Token).ConfigureAwait(false);
+                    if (count == 0) break;
+                    int end = Array.IndexOf(buffer, '\n', used, count);
+                    used += count;
+                    if (end < 0) continue;
+                    if (end == 0 || end != used - 1) break;
+                    // Acknowledge only after the primary accepted the complete request for dispatch.
+                    onCommand(new string(buffer, 0, end).TrimEnd('\r'));
+                    await server.WriteAsync(new[] { AckByte }, deadline.Token).ConfigureAwait(false);
                     break;
                 }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
+            catch (Exception) when (server?.IsConnected == true) { /* Discard a failed client, not the listener. */ }
+            catch
+            {
+                try { await Task.Delay(200, ct).ConfigureAwait(false); }
+                catch (OperationCanceledException) { break; }
             }
             finally
             {

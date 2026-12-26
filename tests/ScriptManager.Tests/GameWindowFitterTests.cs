@@ -128,13 +128,13 @@ public sealed class GameWindowFitterTests
     }
 
     [Fact]
-    public void OtherScripts_RepeatedBorderlessShrinks_StillRecoverAfterFiveFits()
+    public void OtherScripts_RepeatedBorderlessShrinks_StopAfterStableFit()
     {
         var fitter = new GameWindowFitter(() => EndfieldRules, (_, _) => { });
         var fits = 0;
         Size? Apply(GameWindowFitter.WindowCandidate window, Rectangle target, string? script)
         {
-            Assert.Equal(Monitor, target);
+            Assert.Equal(fits == 0 ? Monitor : new Rectangle(48, 3, 1824, 1026), target);
             Assert.Equal("other", script);
             fits++;
             return target.Size;
@@ -143,8 +143,8 @@ public sealed class GameWindowFitterTests
         // #96: the first fit removed the frame. Later the client repeatedly lost 48 px.
         Assert.True(fitter.TryFitWindow(Endfield, EndfieldRules, 0, Apply));
         foreach (var second in new[] { 2, 6, 13, 22, 35, 50 })
-            Assert.True(fitter.TryFitWindow(Shrunk, EndfieldRules, second * 1000, Apply));
-        Assert.Equal(7, fits);
+            Assert.Equal(second == 2, fitter.TryFitWindow(Shrunk, EndfieldRules, second * 1000, Apply));
+        Assert.Equal(2, fits);
     }
 
     [Fact]
@@ -159,8 +159,8 @@ public sealed class GameWindowFitterTests
         Assert.True(Fit(Shrunk, 2000));
         Assert.False(Fit(Shrunk, 4000));
         Assert.False(Fit(Shrunk with { Handle = 2 }, 6000));
-        Assert.True(Fit(Shrunk, 6000));
-        Assert.Equal(3, fits);
+        Assert.False(Fit(Shrunk, 6000));
+        Assert.Equal(2, fits);
     }
 
     [Fact]
@@ -190,7 +190,7 @@ public sealed class GameWindowFitterTests
 
         Assert.False(Fit(Endfield, 0, WorkArea.Size));
         Assert.False(Fit(Shrunk, 2, WorkArea.Size));
-        Assert.True(Fit(Shrunk, 6, Monitor.Size));
+        Assert.False(Fit(Shrunk, 6, Monitor.Size));
         for (var i = 1; i <= GameWindowFitter.MaxAttemptsPerWindow; i++)
             Assert.False(Fit(Shrunk, 6 + 4 * i, WorkArea.Size));
         Assert.False(Fit(Shrunk, 60, Monitor.Size));
@@ -224,7 +224,7 @@ public sealed class GameWindowFitterTests
                 false, false, [new GameWindowFitRule(new GameWindowSpec { Process = "Endfield.exe" }, enabled)],
                 true, previous).Target;
 
-        Assert.Equal(Monitor, Fit(WorkArea, Monitor));
+        Assert.Equal(new Rectangle(48, 3, 1824, 1026), Fit(WorkArea, Monitor));
         Assert.Null(Fit(WorkArea, null));
         Assert.Null(Fit(WorkArea, Monitor, false));
         Assert.Null(Fit(Monitor, Monitor));

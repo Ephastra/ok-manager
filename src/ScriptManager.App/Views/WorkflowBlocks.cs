@@ -59,10 +59,10 @@ public partial class SchedulingView
                 Child = Text($"⠿   {rows.Count + 1:D2}") };
             if (group.Kind != Kind.Parallel)
             {
-                var end = Power(group.Kind) || group.Kind == Kind.Exit;
-                var action = new Border { Child = Member(list, group, end ? Text(T("结束", "End", "結束"), true) : handle) };
+                if (IsEnd(group)) continue;
+                var action = new Border { Child = Member(list, group, handle) };
                 action.Classes.Add("step");
-                if (end) Flow.Children.Add(action); else AddRow(group, handle, action);
+                AddRow(group, handle, action);
                 continue;
             }
             var items = group.Children;
@@ -110,6 +110,7 @@ public partial class SchedulingView
     }
     private Control Member(List<WorkflowBlock> list, WorkflowBlock b, Control? leading = null)
     {
+        if (b.Kind is not (Kind.Project or Kind.Parallel)) return ActionRow(list, b, leading);
         var script = b.Kind == Kind.Project ? W.Scripts.Scripts.FirstOrDefault(s => s.Id == b.ScriptId) : null;
         var open = b == _block;
         void ToggleDetails() { if (open) CloseEditor(); else EditBlock(list, b); }
@@ -118,7 +119,7 @@ public partial class SchedulingView
             name += $" · {list.TakeWhile(x => x != b).Count(x => x.ScriptId == b.ScriptId) + 1}";
         var title = Text(name);
         title.FontWeight = Avalonia.Media.FontWeight.SemiBold; title.FontSize = 15;
-        var status = Text("", true); _statuses[b.Id] = status;
+        var status = Text("", true); status.IsVisible = false; _statuses[b.Id] = status;
         var labels = new StackPanel { Spacing = 3, Children = { title } };
         if (!b.Enabled) labels.Children.Add(Text(T("已停用", "Disabled", "已停用"), true));
         else if (script == null) labels.Children.Add(Text(Summary(b, script), true));
@@ -200,7 +201,7 @@ public partial class SchedulingView
         if (list == _plan!.Blocks)
         {
             if (!OpenEditor(T("添加操作", "Add action", "新增操作"), list)) return;
-            var end = list.FindIndex(b => Power(b.Kind) || b.Kind == Kind.Exit);
+            var end = list.FindIndex(IsEnd);
             void Category(string label, params Kind[] kinds)
             {
                 var panel = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
@@ -209,14 +210,14 @@ public partial class SchedulingView
                     var button = Btn(KindName(kind), () =>
                     {
                         var step = new WorkflowBlock { Kind = kind };
-                        list.Insert(end < 0 ? list.Count : end, step); W.Save(); EditBlock(list, step);
+                        list.Insert(end < 0 ? list.Count : end, step); W.Save(); CloseEditor();
                     });
                     button.Classes.Add("secondary"); panel.Children.Add(button);
                 }
                 Add(Row("Auto,*", Text(label, true), panel));
             }
             Category(T("流程控制", "Flow", "流程控制"), Kind.Delay, Kind.WaitUntil, Kind.CallPlan, Kind.Notify);
-            if (end < 0) Category(T("结束操作", "Finish", "結束操作"), Kind.Shutdown, Kind.Restart, Kind.Sleep, Kind.Hibernate, Kind.Exit);
+
             return;
         }
         PickTasks(_plan, list);
@@ -235,7 +236,7 @@ public partial class SchedulingView
             var task = ProjectStep(script);
             if (members == null)
             {
-                var end = plan.Blocks.FindIndex(b => Power(b.Kind) || b.Kind == Kind.Exit);
+                var end = plan.Blocks.FindIndex(IsEnd);
                 plan.Blocks.Insert(end < 0 ? plan.Blocks.Count : end,
                     new WorkflowBlock { Kind = Kind.Parallel, Children = [task] });
                 CloseEditor(); W.Save();
@@ -267,7 +268,29 @@ public partial class SchedulingView
         search.TextChanged += (_, _) => Filter(); Filter();
         Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (_editor == anchor) items.BringIntoView(); }, Avalonia.Threading.DispatcherPriority.Loaded);
     }
-    private static bool Power(Kind k) => k is Kind.Shutdown or Kind.Restart or Kind.Sleep or Kind.Hibernate;
+    private static readonly Kind[] EndKinds = [Kind.Shutdown, Kind.Restart, Kind.Sleep, Kind.Hibernate, Kind.Exit];
+    private static bool IsEnd(WorkflowBlock block) => EndKinds.Contains(block.Kind);
+
+    private void RenderEnd(WorkflowPlan plan)
+    {
+        var current = plan.Blocks.LastOrDefault(b => b.Enabled && IsEnd(b));
+        var choices = EndKinds.Select(k => (k.ToString(), KindName(k)))
+            .Prepend(("", T("无操作", "Do nothing", "無操作")));
+        var select = Selector(choices, current?.Kind.ToString() ?? "", id =>
+        {
+            plan.Blocks.RemoveAll(IsEnd);
+            if (id.Length == 0) return;
+            plan.Blocks.Add(new WorkflowBlock { Kind = Enum.Parse<Kind>(id),
+                DelaySeconds = Math.Clamp(current?.DelaySeconds ?? 30, 10, 600) });
+        });
+        select.MinWidth = 180;
+        var row = new WrapPanel { ItemSpacing = 10, LineSpacing = 6, Margin = new Thickness(0, 12, 0, 0) };
+        row.Children.Add(Text(T("结束操作", "On success", "結束操作")));
+        row.Children.Add(select);
+        if (current != null) row.Children.Add(SecondsField(current, true));
+        Footer.Children.Add(new Separator());
+        Footer.Children.Add(row);
+    }
     private IEnumerable<WorkflowPlan> CallTargets(WorkflowPlan origin)
     {
         var invalid = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { origin.Id };
@@ -296,7 +319,7 @@ public partial class SchedulingView
             Avalonia.Automation.AutomationProperties.SetName(box, caption);
             return box;
         }
-        var task = Field(T("任务 / 实例", "Task / instance", "任務 / 執行個體"), script.QueueTaskOptions.Where(o => o.MissingValue == null).Select(o => (o.StateValue, o.Label)), b.TaskId, v => b.TaskId = v);
+        var task = Field(T("任务 / 实例", "Task / instance", "任務 / 執行個體"), script.QueueTaskOptions.Where(o => o.MissingValue == null).Select(o => (o.StateValue, o.Label)), b.FollowCardTask ? script.RunTaskStateValue : b.TaskId, v => { b.FollowCardTask = false; b.TaskId = v; });
         var location = Field(T("运行位置", "Location", "執行位置"), Locations(script), b.Location, v => b.Location = v);
         fields.Children.Add(Row("*,*", task, location));
         if (script.ShowMarch7thAccounts)
@@ -310,52 +333,108 @@ public partial class SchedulingView
     private Control BuildDetails(List<WorkflowBlock> list, WorkflowBlock b)
     {
         var details = new StackPanel { Spacing = 10 };
-        _advanced = details;
-        var terminal = Power(b.Kind) || b.Kind == Kind.Exit;
-        if (terminal)
-            Number(T("倒计时（秒）", "Countdown (seconds)", "倒數（秒）"), b.DelaySeconds, v => b.DelaySeconds = v, 600, 10);
-        switch (b.Kind)
-        {
-            case Kind.WaitUntil:
-                var picker = new TimePicker { ClockIdentifier = "24HourClock", SelectedTime = b.WaitTime.ToTimeSpan() };
-                picker.SelectedTimeChanged += (_, _) => { if (picker.SelectedTime is { } value) { b.WaitTime = TimeOnly.FromTimeSpan(value); W.Save(); } };
-                Field(T("本地时间（已过则等到明天）", "Local time (next occurrence)", "本地時間（已過則等到明天）"), picker);
-                break;
-            case Kind.Delay: Number(T("等待秒数", "Seconds", "等待秒數"), b.DelaySeconds, v => b.DelaySeconds = v); break;
-            case Kind.Notify: Input(T("通知内容", "Message", "通知內容"), b.Message, v => b.Message = v); break;
-            case Kind.CallPlan:
-                Choice(T("目标计划", "Workflow", "目標計畫"), CallTargets(_plan!).Select(p => (p.Id, p.Name)), b.TargetPlanId, v => b.TargetPlanId = v);
-                break;
-            case Kind.Parallel:
-                Add(Btn(T("＋ 并行操作", "+ Parallel action", "＋ 並行操作"), () => { _collapsed.Remove(b.Id); Pick(b.Children); })); break;
-        }
-        _advanced = null;
         var options = new WrapPanel { ItemSpacing = 8, LineSpacing = 6 };
         void Preset(IEnumerable<int> values, int current, Func<int,string> label, Action<int> set)
         {
             var choices = values.Append(current).Distinct().Select(n => (n.ToString(), label(n)));
             options.Children.Add(Selector(choices, current.ToString(), id => set(int.Parse(id))));
         }
-        if (!terminal)
+        if (b.Kind == Kind.Project)
         {
             Preset(QueueTimeout.Presets, b.TimeoutMinutes, n => QueueTimeoutOption.For(n).Label, n => b.TimeoutMinutes = n);
             Preset([0,1,2,3,5,10], b.Retries, n => n == 0 ? T("不重试", "No retries", "不重試") : T($"重试 {n} 次", $"Retries: {n}", $"重試 {n} 次"), n => b.Retries = n);
             if (b.Retries > 0)
                 Preset([0,5,10,30,60,120,300], b.RetryDelaySeconds, n => T($"间隔 {n} 秒", $"Delay: {n}s", $"間隔 {n} 秒"), n => b.RetryDelaySeconds = n);
         }
-        var confirm = false;
+        details.Children.Add(Row("*,Auto", options, RemoveTask(list, b)));
+        return details;
+    }
+
+    private Button RemoveTask(List<WorkflowBlock> list, WorkflowBlock b)
+    {
         var remove = Btn(T("删除", "Delete", "刪除"), () => { });
-        remove.Classes.Add("remove");
+        remove.Classes.Add("danger");
         remove.Click += (_, _) =>
         {
-            if (!confirm) { confirm = true; remove.Content = T("确认删除", "Confirm", "確認刪除"); return; }
-            var i = list.IndexOf(b);
-            if (i < 0) return;
-            list.RemoveAt(i);
-
-            CloseEditor(); Changed();
+            if (remove.Classes.Remove("danger"))
+            {
+                remove.Classes.Add("remove");
+                remove.Content = T("确认删除", "Confirm", "確認刪除");
+                return;
+            }
+            if (list.Remove(b)) { CloseEditor(); Changed(); }
         };
-        details.Children.Add(Row("*,Auto", options, remove));
-        return details;
+        return remove;
+    }
+
+    private Control ActionRow(List<WorkflowBlock> list, WorkflowBlock b, Control? leading)
+    {
+        var title = Text(KindName(b.Kind));
+        title.FontWeight = Avalonia.Media.FontWeight.SemiBold;
+        title.FontSize = 15;
+        var status = Text("", true); status.IsVisible = false; _statuses[b.Id] = status;
+        var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 3, Children = { title } };
+        if (!b.Enabled) labels.Children.Add(Text(T("已停用", "Disabled", "已停用"), true));
+        labels.Children.Add(status);
+        leading ??= new Border();
+        leading.VerticalAlignment = VerticalAlignment.Center;
+        leading.MinWidth = 46;
+        Control field;
+        switch (b.Kind)
+        {
+            case Kind.Notify:
+                var message = new TextBox { Text = b.Message, PlaceholderText = T("输入通知内容", "Notification message", "輸入通知內容") };
+                message.TextChanged += (_, _) =>
+                {
+                    var value = message.Text ?? "";
+                    if (b.Message == value) return;
+                    b.Message = value; W.Save();
+                };
+                field = message;
+                break;
+            case Kind.CallPlan:
+                var plans = Selector(CallTargets(_plan!).Select(p => (p.Id, p.Name)), b.TargetPlanId, v => b.TargetPlanId = v);
+                plans.PlaceholderText = T("选择计划", "Select workflow", "選擇計畫");
+                plans.HorizontalAlignment = HorizontalAlignment.Stretch;
+                field = plans;
+                break;
+            case Kind.WaitUntil:
+                var clock = new TimePicker { MinWidth = 0, Width = 142, ClockIdentifier = "24HourClock", SelectedTime = b.WaitTime.ToTimeSpan(), HorizontalAlignment = HorizontalAlignment.Right };
+                clock.SelectedTimeChanged += (_, _) =>
+                {
+                    if (clock.SelectedTime is not { } time) return;
+                    b.WaitTime = TimeOnly.FromTimeSpan(time); W.Save();
+                };
+                ToolTip.SetTip(clock, T("本地时间，已过则等到明天", "Next occurrence in local time", "本地時間，已過則等到明天"));
+                field = clock;
+                break;
+            default:
+                field = SecondsField(b, false);
+                break;
+        }
+        field.VerticalAlignment = VerticalAlignment.Center;
+        field.MaxWidth = 350;
+        if (field is TextBox or ComboBox) field.HorizontalAlignment = HorizontalAlignment.Stretch;
+        var remove = RemoveTask(list, b);
+        remove.VerticalAlignment = VerticalAlignment.Center;
+        var row = Row("Auto,Auto,*,Auto", leading, labels, field, remove);
+        row.ColumnSpacing = 10;
+        row.MinHeight = 38;
+        return row;
+    }
+
+    private Control SecondsField(WorkflowBlock b, bool end)
+    {
+        var seconds = new NumericUpDown { Minimum = end ? 10 : 0, Maximum = end ? 600 : 4294967,
+            Value = b.DelaySeconds, Width = 130, FormatString = "0", Increment = 1 };
+        seconds.ValueChanged += (_, _) =>
+        {
+            if (seconds.Value is not { } n || n < seconds.Minimum || n > seconds.Maximum || n != decimal.Truncate(n)) return;
+            b.DelaySeconds = (int)n; W.Save();
+        };
+        seconds.LostFocus += (_, _) => seconds.Value = b.DelaySeconds;
+        var value = Row("Auto,Auto,Auto", end ? Text(T("倒计时", "Countdown", "倒數"), true) : new Border(), seconds, Text(T("秒", "sec", "秒"), true));
+        value.HorizontalAlignment = HorizontalAlignment.Right;
+        return value;
     }
 }
