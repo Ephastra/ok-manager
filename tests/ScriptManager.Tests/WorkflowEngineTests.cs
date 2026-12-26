@@ -180,6 +180,7 @@ public sealed class WorkflowEngineTests
     }
 
     [Theory]
+    [InlineData("first", "childSession")]
     [InlineData("second", "childSession")]
     [InlineData("FIRST", "mainSession")]
     public async Task ConcurrentPlansSerializeSharedResourcesAndCancelledWaiterReleasesLocks(string script, string location)

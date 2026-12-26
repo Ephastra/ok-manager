@@ -3,6 +3,8 @@ using Avalonia.Threading;
 using ScriptManager.Core.Workflows;
 using ScriptManager.Win32;
 
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("ScriptManager.Tests")]
+
 namespace ScriptManager.App.ViewModels;
 
 public sealed class WorkflowWorkspace : ViewModelBase
@@ -25,6 +27,8 @@ public sealed class WorkflowWorkspace : ViewModelBase
     internal Func<HashSet<string>>? CompletedProjects { get; init; }
     internal Func<Task>? ReleaseSession { get; init; }
     private readonly bool _keepAwake;
+    internal Func<DateTime> LocalNow { get; init; } = () => DateTime.Now;
+    private readonly Queue<DateTime> _pendingMinutes = new();
     private bool _releasing;
     public bool IsBusy => _releasing || _runs.Count != 0;
     public bool IsRunning(string id) => _runs.ContainsKey(id);
@@ -128,7 +132,20 @@ public sealed class WorkflowWorkspace : ViewModelBase
     internal void Poll()
     {
         if (_deferred || _scheduler is null || _busy()) return;
-        var now = DateTime.Now;
+        var now = LocalNow();
+        if (_releasing)
+        {
+            // Do not consume trigger history until the previous child session is gone.
+            var minute = now.Date.AddHours(now.Hour).AddMinutes(now.Minute);
+            if (_pendingMinutes.Count == 0 || _pendingMinutes.Last() != minute) _pendingMinutes.Enqueue(minute);
+            return;
+        }
+        while (_pendingMinutes.TryDequeue(out var missed))
+        {
+            if (missed.Date == now.Date && missed.Hour == now.Hour && missed.Minute == now.Minute) continue;
+            Dispatch(missed, TimeSpan.Zero, [], dailyOnly: true);
+            if (_releasing) return;
+        }
         if (_keepAwake && ScriptManager.Core.Services.ScheduledRunPlanner.IsAwaitingRun(
                 ScriptManager.Core.Services.ScheduledRunPlanner.NextRun(DailySlots(), now), now, TimeSpan.FromMinutes(_wakeLead + 1)))
             _preRunKeepAwake ??= new KeepAwakeHold("workflow:waiting", keepDisplayOn: false);
@@ -139,15 +156,21 @@ public sealed class WorkflowWorkspace : ViewModelBase
         }
         var requested = _startupRequests.ToArray();
         _startupRequests.Clear();
+        Dispatch(now, SystemIdleService.GetIdleTime(), requested);
+    }
+
+    private void Dispatch(DateTime now, TimeSpan idle, WorkflowPlan[] requested, bool dailyOnly = false)
+    {
         List<WorkflowPlan> batch;
-        try { batch = _scheduler.TakeDue(Plans, now, SystemIdleService.GetIdleTime(), requested); }
+        try { batch = _scheduler!.TakeDue(Plans, now, idle, requested, dailyOnly); }
         catch (Exception e)
         {
             _log($"自动触发检查失败：{e.Message}");
             foreach (var plan in requested) _ = RunAsync(plan);
             return;
         }
-        foreach (var plan in batch) _ = StartAsync(plan, null, true, requested.Contains(plan));
+        for (int i = 0; i < batch.Count; i++)
+            _ = StartAsync(batch[i], null, true, requested.Contains(batch[i]), i == batch.Count - 1);
     }
     public void Stop(string id) => _runs.GetValueOrDefault(id)?.Cancel();
     internal void StopAll()
@@ -160,7 +183,7 @@ public sealed class WorkflowWorkspace : ViewModelBase
 
     public Task RunAsync(WorkflowPlan plan, WorkflowBlock? only = null) => StartAsync(plan, only, false);
 
-    private async Task StartAsync(WorkflowPlan plan, WorkflowBlock? only, bool automatic, bool explicitRequest = false)
+    private async Task StartAsync(WorkflowPlan plan, WorkflowBlock? only, bool automatic, bool explicitRequest = false, bool lastInBatch = true)
     {
         var id = plan.Id;
         using var cts = new CancellationTokenSource();
@@ -203,21 +226,28 @@ public sealed class WorkflowWorkspace : ViewModelBase
         finally
         {
             _runs.Remove(id);
-            if (_runs.Count == 0 && ReleaseSession != null)
+            var repoll = false;
+            if (lastInBatch && _runs.Count == 0 && ReleaseSession != null)
             {
                 _releasing = true;
-                try { await ReleaseSession(); }
+                try
+                {
+                    var release = ReleaseSession();
+                    repoll = !release.IsCompleted;
+                    await release;
+                }
                 catch (Exception e) { _log($"释放子会话失败：{e.Message}"); }
                 finally { _releasing = false; }
             }
             if (automatic)
             {
-                try { _scheduler?.Complete(id, result.Success, DateTime.Now); }
+                try { _scheduler?.Complete(id, result.Success, LocalNow()); }
                 catch (Exception e) { _log($"保存执行记录失败：{e.Message}"); }
             }
             _status[id] = $"{Label(result.Status)} {result.Message}".Trim();
             _log($"{plan.Name}：{_status[id]}");
             Updated?.Invoke();
+            if (repoll || _pendingMinutes.Count > 0) Poll();
         }
     }
 

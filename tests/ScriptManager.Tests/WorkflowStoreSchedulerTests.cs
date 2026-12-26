@@ -82,6 +82,49 @@ public sealed class WorkflowStoreSchedulerTests : IDisposable
     }
 
     [Fact]
+    public void IdleSuccessSurvivesMidnightButRearmsAtResetAcrossRestart()
+    {
+        var plan = new WorkflowPlan { OncePerDay = true, Triggers = [new() { Kind = WorkflowTriggerKind.Idle, IdleMinutes = 15 }] };
+        var night = new DateTime(2026, 12, 27, 1, 0, 0);
+        var idle = TimeSpan.FromMinutes(20);
+        var scheduler = new WorkflowScheduler(new(_dir), 4);
+        Assert.Single(scheduler.TakeDue([plan], night, idle));
+        scheduler.Complete(plan.Id, true, night);
+        scheduler = new(new(_dir), 4);
+        Assert.Empty(scheduler.TakeDue([plan], night.AddHours(2), idle));
+        Assert.Empty(scheduler.TakeDue([plan], night.AddHours(2.5), default));
+        Assert.Single(scheduler.TakeDue([plan], night.AddHours(4), idle));
+        scheduler.Complete(plan.Id, true, night.AddHours(4));
+        Assert.Empty(new WorkflowScheduler(new(_dir), 4).TakeDue([plan], night.AddDays(1), idle));
+    }
+
+    [Theory]
+    [InlineData(15)]
+    [InlineData(65)]
+    public async Task ReleaseDefersScheduledMinuteWithoutConsumingIt(int seconds)
+    {
+        var now = new DateTime(2026, 12, 27, 7, 59, 55);
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var messages = new List<string>();
+        var workspace = new ScriptManager.App.ViewModels.WorkflowWorkspace(_dir, null!, 4, () => false, messages.Add,
+            (_, _) => Task.FromResult(WorkflowResult.Ok()), new() { Scheduling = new() { KeepAwakeWhileRunning = false } })
+            { LocalNow = () => now, ReleaseSession = () => gate.Task };
+        var plan = new WorkflowPlan { Name = "scheduled", Triggers = [new() { Kind = WorkflowTriggerKind.Daily, Time = "08:00" }] };
+        workspace.Plans.Add(plan);
+        var run = workspace.RunAsync(new() { Name = "previous" });
+        Assert.False(run.IsCompleted);
+        now = now.AddSeconds(6);
+        workspace.Poll(); workspace.Poll();
+        Assert.False(File.Exists(Path.Combine(_dir, "workflows", "schedule.json")));
+        now = now.AddSeconds(seconds);
+        gate.SetResult();
+        await run.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Single(messages, m => m == "scheduled：自动执行");
+        workspace.Poll();
+        Assert.Single(messages, m => m == "scheduled：自动执行");
+    }
+
+    [Fact]
     public void IdleRearmsOnlyAfterActivityAndNeverOverlaps()
     {
         var plan = new WorkflowPlan { Triggers = [new() { Kind = WorkflowTriggerKind.Idle, IdleMinutes = 5 }] };
